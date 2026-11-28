@@ -13,7 +13,7 @@ export default function WhatsAppButton({
       href={whatsappUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="nt-wa fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-green-500 shadow-[0_14px_30px_-10px_rgba(37,211,102,0.7)] transition hover:scale-110 hover:bg-green-600"
+      className="nt-wa fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-green-500 shadow-[0_14px_30px_-10px_rgba(37,211,102,0.7)] transition hover:scale-110 hover:bg-green-600"
       aria-label="Contact us on WhatsApp"
     >
       <svg

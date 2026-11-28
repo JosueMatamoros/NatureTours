@@ -48,24 +48,50 @@ export default function TourImageCarousel({ images = [] }) {
   const prev = () => ir(current - 1);
   const next = () => ir(current + 1);
 
-  // Deslizar con el dedo en el teléfono
-  const toqueX = useRef(null);
-  const onTouchStart = (e) => (toqueX.current = e.touches[0].clientX);
-  const onTouchEnd = (e) => {
-    if (toqueX.current == null) return;
-    const dx = e.changedTouches[0].clientX - toqueX.current;
-    toqueX.current = null;
-    if (Math.abs(dx) > 40) (dx < 0 ? next : prev)();
+  // Deslizar con el dedo en el teléfono: la foto sigue al dedo y al soltar
+  // pasa a la siguiente (o vuelve a su lugar si el gesto fue corto).
+  const toque = useRef(null);
+  const [arrastre, setArrastre] = useState(0);
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    toque.current = { x: t.clientX, y: t.clientY, horizontal: null };
+  };
+  const onTouchMove = (e) => {
+    const ini = toque.current;
+    if (!ini) return;
+    const t = e.touches[0];
+    const dx = t.clientX - ini.x;
+    const dy = t.clientY - ini.y;
+    if (ini.horizontal === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+      ini.horizontal = Math.abs(dx) > Math.abs(dy);
+    }
+    if (ini.horizontal) setArrastre(dx);
+  };
+  const onTouchEnd = () => {
+    const ini = toque.current;
+    toque.current = null;
+    const dx = arrastre;
+    setArrastre(0);
+    if (!ini?.horizontal) return;
+    if (dx < -50) next();
+    else if (dx > 50) prev();
+    else setAnimar(true);
   };
 
   if (!visibleImages.length) return null;
 
   return (
     <section className="space-y-4">
-      <div className="group relative overflow-hidden rounded-2xl" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div
+        className="group relative touch-pan-y overflow-hidden rounded-2xl"
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
+      >
         <div
-          className={`flex ${animar ? "transition-transform duration-500 ease-out motion-reduce:transition-none" : ""}`}
-          style={{ transform: `translateX(-${current * 100}%)` }}
+          className={`flex ${animar && arrastre === 0 ? "transition-transform duration-500 ease-out motion-reduce:transition-none" : ""}`}
+          style={{ transform: `translateX(calc(-${current * 100}% + ${arrastre}px))` }}
         >
           {visibleImages.map((img, i) => (
             <img

@@ -88,7 +88,6 @@ export const TOURS = {
       { src: "/booking/horse/image13.webp" },
       { src: "/photos/img-9791.webp" },
       { src: "/photos/img-8604.webp" },
-      { src: "/photos/sloth-2314.webp" },
       { src: "/photos/img-9979.webp" },
       { src: "/photos/img-0029.webp" },
       { src: "/photos/img-9801.webp" },
