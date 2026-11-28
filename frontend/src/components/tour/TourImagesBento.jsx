@@ -134,7 +134,7 @@ const TourImagesBento = ({ images }) => {
 
             {/* Top right */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[1]} alt="Visitor swimming with a water buffalo in a river near La Fortuna" className={imgClass} />
+              <img src={images[1]} alt="Girl resting on a water buffalo in the river in La Fortuna" className={imgClass} />
             </div>
 
             {/* Bottom right */}
@@ -144,7 +144,7 @@ const TourImagesBento = ({ images }) => {
 
             {/* Bottom left small */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[3]} alt="Group of riders resting their horses in the river" className={imgClass} />
+              <img src={images[3]} alt="Nature Tours guide leading riders on a country road in La Fortuna" className={imgClass} />
             </div>
 
             {/* Bottom center wide */}
@@ -154,7 +154,7 @@ const TourImagesBento = ({ images }) => {
 
             {/* Bottom right tall */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[5]} alt="Riders on a rainforest trail in La Fortuna Costa Rica" className={imgClass} />
+              <img src={images[5]} alt="Visitors taking a selfie with a water buffalo in the river" className={imgClass} />
             </div>
           </div>
         </div>

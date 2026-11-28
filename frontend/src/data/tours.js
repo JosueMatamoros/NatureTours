@@ -86,6 +86,11 @@ export const TOURS = {
       { src: "/booking/horse/image11.webp", mobileOrder: 6 },
       { src: "/booking/horse/image12.webp", mobileOrder: 2 },
       { src: "/booking/horse/image13.webp", mobileOrder: 7 },
+      { src: "/photos/img-3309.webp", mobileOrder: 8 },
+      { src: "/photos/img-2908.webp", mobileOrder: 9 },
+      { src: "/photos/img-3339.webp", mobileOrder: 10 },
+      { src: "/photos/img-8982.webp", desktopOnly: true },
+      { src: "/photos/img-9968.webp", desktopOnly: true },
     ],
     about: [
       "This horseback riding tour lasts approximately two hours, although the exact duration may vary depending on the pace of the group and the time spent enjoying the ride, taking breaks, and appreciating the surrounding natural beauty.",

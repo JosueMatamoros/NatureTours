@@ -33,11 +33,11 @@ export default function Home() {
       <Reveal><TourImagesBento
         images={[
           "/tours/bento/group-cheering.webp",
-          "/tours/bento/buffalo-river.webp",
+          "/tours/bento/buffalo-hug.webp",
           "/tours/bento/couple-river.webp",
-          "/tours/bento/group-river.webp",
+          "/tours/bento/guide-trail.webp",
           "/tours/bento/kids-river.webp",
-          "/tours/bento/forest-trail.webp",
+          "/tours/bento/buffalo-selfie.webp",
         ]}
       /></Reveal>
       <div className="w-full  flex justify-center sm:-mt-8">
