@@ -423,7 +423,8 @@ router.patch("/movimientos/:id/categoria", h(async (req, res) => {
 }));
 
 // Mandar un gasto a un grupo (o devolverlo a personal con grupoId = null).
-// Editar un gasto agregado a mano (incluye pagos de guías): descripción, monto y, en grupos, quién pagó
+// Editar un gasto agregado a mano (incluye pagos de guías): descripción, monto y, en grupos, quién pagó.
+// Los de la tarjeta solo cambian quién pagó (dueño de la tarjeta ↔ caja chica).
 router.patch("/movimientos/:id", h(async (req, res) => {
   const id = validar(uuid, req.params.id);
   const b = validar(z.object({
@@ -433,7 +434,14 @@ router.patch("/movimientos/:id", h(async (req, res) => {
     moneda: nuevoMov.shape.moneda,
   }), req.body);
   const m = await movimientoPermitido(pool, id, req.usuario.id);
-  if (m.origen !== "manual") throw err("Los gastos que vienen del banco no se pueden editar");
+  if (m.origen !== "manual") {
+    // De la tarjeta solo se cambia quién pagó: la caja chica o de vuelta el dueño de la tarjeta
+    // (el gasto sigue siendo de esa persona, así el correo del banco no lo duplica).
+    if (b.comercio !== undefined || b.monto !== undefined || b.moneda !== undefined)
+      throw err("Los gastos que vienen del banco no se pueden editar");
+    if (b.pagadoPor && b.pagadoPor !== CAJA && b.pagadoPor !== m.usuario_id)
+      throw err("Un gasto de tarjeta solo lo pudo pagar el dueño de la tarjeta o la caja chica");
+  }
   // Monto y/o moneda: el monto viene en la moneda elegida; sin monto se reusa el original.
   let c = null;
   if (b.monto !== undefined || b.moneda !== undefined) {
