@@ -81,6 +81,7 @@ export const TOURS = {
     images: [
       { src: "/booking/horse/image7.webp" },
       { src: "/photos/img-9819.webp" },
+      { src: "/tours/bento/buffalo-hug.webp" },
       { src: "/booking/horse/image12.webp" },
       { src: "/photos/sloth-dsc9426.webp" },
       { src: "/booking/horse/image8.webp" },
