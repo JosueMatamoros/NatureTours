@@ -39,6 +39,14 @@ export default function Home() {
           "/tours/bento/kids-river.webp",
           "/tours/bento/buffalo-selfie.webp",
         ]}
+        mobileImages={[
+          "/photos/img-9966.webp",
+          "/photos/img-3309.webp",
+          "/photos/img-2908.webp",
+          "/photos/img-8923.webp",
+          "/photos/img-3339.webp",
+          "/photos/img-9968.webp",
+        ]}
       /></Reveal>
       <div className="w-full  flex justify-center sm:-mt-8">
         <Link

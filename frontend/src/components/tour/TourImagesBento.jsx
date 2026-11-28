@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { PiHandTap } from "react-icons/pi";
 
-const TourImagesBento = ({ images }) => {
+const TourImagesBento = ({ images, mobileImages }) => {
+  // En el teléfono la foto va vertical (4:5): mejor fotos verticales para que
+  // no salga gente cortada.
+  const mobile = mobileImages?.length ? mobileImages : images;
+  const total = mobile.length;
   if (!images || images.length < 6) return null;
 
   const imgClass = "h-full w-full object-cover rounded-2xl";
@@ -28,7 +32,7 @@ const TourImagesBento = ({ images }) => {
     if (phase === "out") return; // evita spam taps durante salida
 
     setHasInteracted(true);
-    const next = (active + 1) % 6;
+    const next = (active + 1) % total;
     setPending(next);
     setPhase("out");
   };
@@ -74,7 +78,7 @@ const TourImagesBento = ({ images }) => {
           >
             <div className="relative aspect-[4/5] w-full">
               <img
-                src={images[active]}
+                src={mobile[active]}
                 alt={`Horseback riding adventure La Fortuna photo ${active + 1}`}
                 className={`${imgClass} absolute inset-0 shadow-lg ring-1 ring-black/10 transition-all duration-300 ease-out`}
                 style={{
@@ -106,7 +110,7 @@ const TourImagesBento = ({ images }) => {
               )}
 
               <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs text-white">
-                {active + 1} / 6
+                {active + 1} / {total}
               </div>
             </div>
           </button>

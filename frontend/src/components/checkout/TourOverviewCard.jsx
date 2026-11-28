@@ -21,7 +21,7 @@ export default function TourOverviewCard({ tour }) {
     <section className="w-full space-y-4 lg:space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <h1 className="nt-display text-3xl font-semibold tracking-tight text-gray-900 md:text-4xl">{tour.name}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900 md:text-3xl">{tour.name}</h1>
         <ul className="flex flex-wrap gap-2">
           {datos.map((d) => (
             <li
@@ -65,7 +65,7 @@ function Bloque({ icon, title, hint, defaultOpen = false, children, className = 
           <Icon className="h-4 w-4" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="nt-display block text-[17px] font-semibold text-gray-900 lg:text-xl">{title}</span>
+          <span className="block text-[17px] font-semibold text-gray-900 lg:text-xl">{title}</span>
           {hint && !abierto && <span className="block truncate text-xs text-gray-500 lg:hidden">{hint}</span>}
         </span>
         <FiChevronDown

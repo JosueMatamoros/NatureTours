@@ -39,6 +39,14 @@ export default function ToursPage() {
           "/tours/bento/kids-river.webp",
           "/tours/bento/buffalo-selfie.webp",
         ]}
+        mobileImages={[
+          "/photos/img-9966.webp",
+          "/photos/img-3309.webp",
+          "/photos/img-2908.webp",
+          "/photos/img-8923.webp",
+          "/photos/img-3339.webp",
+          "/photos/img-9968.webp",
+        ]}
       />
 
       <HorsebackRoutes />
