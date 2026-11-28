@@ -5,8 +5,7 @@ const TourImagesBento = ({ images, mobileImages }) => {
   // En el teléfono la foto va vertical (4:5): mejor fotos verticales para que
   // no salga gente cortada.
   const mobile = mobileImages?.length ? mobileImages : images;
-  const total = mobile.length;
-  if (!images || images.length < 6) return null;
+  const total = mobile?.length ?? 0;
 
   const imgClass = "h-full w-full object-cover rounded-2xl";
 
@@ -28,28 +27,39 @@ const TourImagesBento = ({ images, mobileImages }) => {
     []
   );
 
+  // Mazo de fotos: la de arriba sale volando y deja ver la siguiente, que ya
+  // estaba cargada debajo. Así nunca reaparece la misma foto antes de cambiar.
   const onNext = () => {
-    if (phase === "out") return; // evita spam taps durante salida
-
+    if (phase === "out") return; // evita toques repetidos durante la salida
     setHasInteracted(true);
-    const next = (active + 1) % total;
-    setPending(next);
+    setPending((active + 1) % total);
     setPhase("out");
   };
 
   useEffect(() => {
     if (phase !== "out") return;
-
     const t = setTimeout(() => {
       setActive(pending ?? 0);
       setPhase("in");
       setPending(null);
-    }, 220); // duración salida
-
+    }, 300); // duración de la salida
     return () => clearTimeout(t);
   }, [phase, pending]);
 
+  // Precarga todas las fotos del teléfono para que el cambio sea instantáneo.
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia("(max-width: 767px)").matches) return;
+    (mobile || []).forEach((src) => {
+      const im = new Image();
+      im.src = src;
+    });
+  }, [mobile]);
+
+  if (!images || images.length < 6) return null;
+
   const pose = mobilePoses[active % mobilePoses.length];
+  const nextIdx = (active + 1) % total;
+  const nextPose = mobilePoses[nextIdx % mobilePoses.length];
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-6 sm:py-10 sm:px-6 lg:px-8 space-y-6">
@@ -77,17 +87,27 @@ const TourImagesBento = ({ images, mobileImages }) => {
             aria-label="Cambiar imagen"
           >
             <div className="relative aspect-[4/5] w-full">
+              {/* Debajo: la siguiente foto, ya cargada */}
               <img
+                key={`b-${nextIdx}`}
+                src={mobile[nextIdx]}
+                alt=""
+                aria-hidden
+                className={`${imgClass} absolute inset-0 shadow-lg ring-1 ring-black/10`}
+                style={{ transform: `translate(${nextPose.x}px, ${nextPose.y}px) rotate(${nextPose.r}deg)` }}
+                draggable={false}
+              />
+              {/* Arriba: la foto actual; al tocar sale volando a la derecha */}
+              <img
+                key={`t-${active}`}
                 src={mobile[active]}
                 alt={`Horseback riding adventure La Fortuna photo ${active + 1}`}
-                className={`${imgClass} absolute inset-0 shadow-lg ring-1 ring-black/10 transition-all duration-300 ease-out`}
+                className={`${imgClass} absolute inset-0 shadow-xl ring-1 ring-black/10 transition-[transform,opacity] duration-300 ease-in motion-reduce:transition-none`}
                 style={{
                   transform:
                     phase === "in"
-                      ? `translate(${pose.x}px, ${pose.y}px) rotate(${pose.r}deg) scale(1)`
-                      : `translate(${pose.x + 18}px, ${pose.y + 10}px) rotate(${
-                          pose.r + 6
-                        }deg) scale(0.96)`,
+                      ? `translate(${pose.x}px, ${pose.y}px) rotate(${pose.r}deg)`
+                      : `translate(${pose.x + 140}px, ${pose.y - 10}px) rotate(${pose.r + 14}deg)`,
                   opacity: phase === "in" ? 1 : 0,
                 }}
                 draggable={false}
