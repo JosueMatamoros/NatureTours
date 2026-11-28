@@ -36,19 +36,35 @@ export default function TourImageCarousel({ images = [] }) {
     }
   }, [current]);
 
-  const prev = () =>
-    setCurrent((c) => (c === 0 ? visibleImages.length - 1 : c - 1));
+  // Al dar la vuelta (última → primera y al revés) se salta sin animación,
+  // para que no se vea pasar todo el carrusel de regreso.
+  const [animar, setAnimar] = useState(true);
+  const ir = (i) => {
+    const n = visibleImages.length;
+    const destino = (i + n) % n;
+    setAnimar(Math.abs(destino - current) === 1);
+    setCurrent(destino);
+  };
+  const prev = () => ir(current - 1);
+  const next = () => ir(current + 1);
 
-  const next = () =>
-    setCurrent((c) => (c === visibleImages.length - 1 ? 0 : c + 1));
+  // Deslizar con el dedo en el teléfono
+  const toqueX = useRef(null);
+  const onTouchStart = (e) => (toqueX.current = e.touches[0].clientX);
+  const onTouchEnd = (e) => {
+    if (toqueX.current == null) return;
+    const dx = e.changedTouches[0].clientX - toqueX.current;
+    toqueX.current = null;
+    if (Math.abs(dx) > 40) (dx < 0 ? next : prev)();
+  };
 
   if (!visibleImages.length) return null;
 
   return (
     <section className="space-y-4">
-      <div className="group relative overflow-hidden rounded-2xl">
+      <div className="group relative overflow-hidden rounded-2xl" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <div
-          className="flex transition-transform duration-500 ease-out"
+          className={`flex ${animar ? "transition-transform duration-500 ease-out motion-reduce:transition-none" : ""}`}
           style={{ transform: `translateX(-${current * 100}%)` }}
         >
           {visibleImages.map((img, i) => (
@@ -65,12 +81,14 @@ export default function TourImageCarousel({ images = [] }) {
 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-black/0 to-black/0" />
 
-        <ArrowButton side="left" onClick={prev} icon={FiChevronLeft} />
-        <ArrowButton side="right" onClick={next} icon={FiChevronRight} />
-
-        {/* Contador (con muchas fotos los puntitos no caben) */}
-        <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-xs font-semibold tabular-nums text-white backdrop-blur-sm">
-          {current + 1} / {visibleImages.length}
+        {/* Controles: una sola pastilla abajo al centro (flechas + contador),
+            así no tapan la foto. */}
+        <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-black/45 p-1 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+          <NavButton onClick={prev} label="Previous photo" icon={FiChevronLeft} />
+          <span className="min-w-[3.25rem] px-1 text-center text-xs font-semibold tabular-nums">
+            {current + 1} / {visibleImages.length}
+          </span>
+          <NavButton onClick={next} label="Next photo" icon={FiChevronRight} />
         </div>
       </div>
 
@@ -79,7 +97,7 @@ export default function TourImageCarousel({ images = [] }) {
           <button
             key={i}
             ref={(el) => (thumbRefs.current[i] = el)}
-            onClick={() => setCurrent(i)}
+            onClick={() => ir(i)}
             className={[
               "relative shrink-0 overflow-hidden rounded-lg transition-all duration-300",
               i === current ? "ring-2 ring-emerald-600" : "opacity-80 hover:opacity-100",
@@ -117,24 +135,16 @@ function useIsMobile(breakpoint = 768) {
   return isMobile;
 }
 
-function ArrowButton({ side, onClick, icon: Icon }) {
-  const position = side === "left" ? "left-4" : "right-4";
-
+function NavButton({ onClick, label, icon }) {
+  const Icon = icon;
   return (
     <button
+      type="button"
       onClick={onClick}
-      aria-label={`${side} arrow`}
-      className={[
-        "absolute top-1/2 z-10 -translate-y-1/2",
-        position,
-        "group/arrow flex h-11 w-11 items-center justify-center rounded-full",
-        "bg-white/70 backdrop-blur-md shadow-md",
-        "transition-all duration-300",
-        "hover:scale-110 hover:bg-white",
-        "active:scale-95",
-      ].join(" ")}
+      aria-label={label}
+      className="grid h-9 w-9 place-items-center rounded-full transition hover:bg-white/20 active:scale-90"
     >
-      <Icon className="h-5 w-5 text-gray-900 transition-transform duration-300 group-hover/arrow:scale-110" />
+      <Icon className="h-[18px] w-[18px]" />
     </button>
   );
 }

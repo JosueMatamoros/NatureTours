@@ -90,7 +90,7 @@ function Bloque({ icon, title, hint, defaultOpen = false, children, className = 
 function About({ parrafos = [] }) {
   const [primero, ...resto] = parrafos;
   return (
-    <Bloque icon={FiInfo} title="About the tour" hint="Duration, pace and what it's like" defaultOpen className="bg-white">
+    <Bloque icon={FiInfo} title="About the tour" hint="Duration, pace and what it's like" className="bg-white">
       <div className="space-y-3 text-[15px] leading-relaxed text-gray-700">
         <p className="text-base text-gray-800 lg:text-[17px]">{primero}</p>
         {resto.map((p, i) => <p key={i}>{p}</p>)}
@@ -105,7 +105,7 @@ function Rutas({ parrafos = [], destacados = [] }) {
       icon={FiMap}
       title="Routes and experience"
       hint="Forest trails, farms and river crossings"
-      className="bg-gradient-to-br from-emerald-50 via-[#F7F5EE] to-[#F7F5EE]"
+      className="bg-white"
     >
       <div className="space-y-3 text-[15px] leading-relaxed text-gray-700">
         {parrafos.map((p, i) => <p key={i}>{p}</p>)}
@@ -134,8 +134,8 @@ function Llevar({ items = [] }) {
         {items.map((r) => {
           const Icon = r.icon;
           return (
-            <li key={r.title} className="rounded-2xl bg-[#F7F5EE] p-3 md:p-4">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-emerald-700 shadow-sm">
+            <li key={r.title} className="rounded-2xl bg-white p-3 ring-1 ring-emerald-900/10 md:p-4">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
                 <Icon className="h-[18px] w-[18px]" aria-hidden />
               </span>
               <p className="mt-2.5 text-sm font-semibold text-gray-900">{r.title}</p>
