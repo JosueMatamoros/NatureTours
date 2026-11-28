@@ -28,14 +28,14 @@ export default function ToursSection() {
         description="Enjoy an authentic horseback riding experience through natural trails, crossing rivers and exploring the forest while discovering the beauty of the surroundings alongside experienced local guides."
         stats={{
           duration: "2 hrs",
-          group: "2–20 people",
-          location: "Tropical Forest Trails",
+          group: "Up to 12 people",
+          location: "Forest trails",
         }}
         highlights={[
-          "Experienced local guide",
-          "Bilingual guide available",
-          "Calm, well-trained horses",
-          "All riding equipment included",
+          "Local guides",
+          "Bilingual guides",
+          "Calm, trained horses",
+          "Gear included",
         ]}
         price={50}
         currency="$"

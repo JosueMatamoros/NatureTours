@@ -106,3 +106,27 @@ html, body, #root {
   .nt-sr-hidden { opacity: 1; transform: none; }
   .nt-reveal, .nt-pop, .nt-glow, .nt-nc-backdrop, .nt-nc-panel, .nt-nc-card { animation: none; }
 }
+
+/* Botón flotante de WhatsApp: flota suave + anillo que pulsa (solo CSS) */
+@keyframes nt-wa-float {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-8px) rotate(1deg); }
+}
+@keyframes nt-wa-pulse {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+.nt-wa { animation: nt-wa-float 4.5s ease-in-out infinite; }
+.nt-wa::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: rgb(34 197 94);
+  z-index: -1;
+  animation: nt-wa-pulse 2.2s ease-out infinite;
+}
+.nt-wa:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .nt-wa, .nt-wa::before { animation: none; }
+}

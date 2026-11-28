@@ -1,6 +1,6 @@
 import { pool } from "../db.js";
 import { todayYmdInBusinessZone } from "../utils/businessTime.js";
-import { slotsForTour, TOUR2_CAPACITY, isSlotClosed } from "../utils/tourSlots.js";
+import { slotsForTour, TOUR2_CAPACITY, isSlotClosed, slotCapacity } from "../utils/tourSlots.js";
 
 function getBlockedLeadTimeSlots(tourId, date, candidateSlots) {
   return candidateSlots.filter((slot) => isSlotClosed(tourId, date, slot));
@@ -129,12 +129,12 @@ export async function getBlockedByRange(req, res) {
         const startTime = String(r.start_time).trim();
         const guestsTaken = Number(r.guests_taken ?? 0);
         const phantom = phantomGuests(date, startTime);
-        const remaining = Math.max(0, TOUR2_CAPACITY - guestsTaken - phantom);
+        const remaining = Math.max(0, slotCapacity(tourId, startTime) - guestsTaken - phantom);
 
         if (!slotRemainingMap.has(date)) {
           const bySlot = new Map();
           for (const slot of candidateSlots) {
-            bySlot.set(slot, Math.max(0, TOUR2_CAPACITY - phantomGuests(date, slot)));
+            bySlot.set(slot, Math.max(0, slotCapacity(tourId, slot) - phantomGuests(date, slot)));
           }
           slotRemainingMap.set(date, bySlot);
         }
@@ -150,7 +150,7 @@ export async function getBlockedByRange(req, res) {
       for (const [date, bySlot] of slotRemainingMap.entries()) {
         let dayRemaining = 0;
         for (const slot of candidateSlots) {
-          dayRemaining += Number(bySlot.get(slot) ?? Math.max(0, TOUR2_CAPACITY - phantomGuests(date, slot)));
+          dayRemaining += Number(bySlot.get(slot) ?? Math.max(0, slotCapacity(tourId, slot) - phantomGuests(date, slot)));
         }
         remainingMap.set(date, dayRemaining);
       }
@@ -179,7 +179,7 @@ export async function getBlockedByRange(req, res) {
           if (!slotRemainingMap.has(todayYMD)) {
             const bySlot = new Map();
             for (const slot of candidateSlots) {
-              bySlot.set(slot, Math.max(0, TOUR2_CAPACITY - phantomGuests(todayYMD, slot)));
+              bySlot.set(slot, Math.max(0, slotCapacity(tourId, slot) - phantomGuests(todayYMD, slot)));
             }
             slotRemainingMap.set(todayYMD, bySlot);
           }
@@ -210,13 +210,13 @@ export async function getBlockedByRange(req, res) {
                   slot,
                   isAdminOrFullyBlockedWithoutRows
                     ? 0
-                    : Number(slotRemainingMap.get(date)?.get(slot) ?? Math.max(0, TOUR2_CAPACITY - phantomGuests(date, slot))),
+                    : Number(slotRemainingMap.get(date)?.get(slot) ?? Math.max(0, slotCapacity(tourId, slot) - phantomGuests(date, slot))),
                 ])
               )
             : undefined;
         const slotCap =
           tourId === 2
-            ? Object.fromEntries(candidateSlots.map((slot) => [slot, TOUR2_CAPACITY]))
+            ? Object.fromEntries(candidateSlots.map((slot) => [slot, slotCapacity(tourId, slot)]))
             : undefined;
         return {
           date,
@@ -236,9 +236,9 @@ export async function getBlockedByRange(req, res) {
         const slotRemaining = {};
         const slotCap = {};
         for (const slot of candidateSlots) {
-          const value = Number(bySlot.get(slot) ?? Math.max(0, TOUR2_CAPACITY - phantomGuests(date, slot)));
+          const value = Number(bySlot.get(slot) ?? Math.max(0, slotCapacity(tourId, slot) - phantomGuests(date, slot)));
           slotRemaining[slot] = value;
-          slotCap[slot] = TOUR2_CAPACITY;
+          slotCap[slot] = slotCapacity(tourId, slot);
           dayRemaining += value;
         }
 

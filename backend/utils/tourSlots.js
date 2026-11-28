@@ -12,6 +12,12 @@ export const MIN_BOOKING_LEAD_TIME_MS = 2 * 60 * 60 * 1000;
 export const SUNSET_SLOT = "18:00";
 export const SUNSET_SURCHARGE = 20;
 export const SUNSET_SAME_DAY_CUTOFF = "15:00";
+export const SUNSET_CAPACITY = 8;
+
+// Lugares por horario (tour 2): 16, salvo la de las 6 PM que lleva 8.
+export function slotCapacity(tourId, slot) {
+  return isSunset(tourId, slot) ? SUNSET_CAPACITY : TOUR2_CAPACITY;
+}
 
 export function slotsForTour(tourId) {
   if (tourId === 1) return TOUR1_SLOTS;

@@ -71,7 +71,7 @@ export default function Navbar({ variant = "overlay" }) {
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* ── NAV BAR ─────────────────────────────────── */}
-      <div className="mx-auto w-[min(1100px,94%)] pt-3">
+      <div className="mx-auto w-[min(1100px,94%)] pt-[max(0.75rem,env(safe-area-inset-top))]">
         <motion.nav
           className={[
             "flex items-center justify-between gap-4 rounded-2xl border px-4 h-16 backdrop-blur-xl",
@@ -270,7 +270,7 @@ export default function Navbar({ variant = "overlay" }) {
     </motion.header>
 
     {/* Spacer for non-overlay pages so content doesn't hide under the fixed navbar */}
-    {!isOverlay && <div className="h-20" />}
+    {!isOverlay && <div className="h-[calc(5rem+env(safe-area-inset-top))]" />}
     </>
   );
 }

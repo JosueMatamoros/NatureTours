@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FiUsers, FiCalendar, FiClock, FiSunset } from "react-icons/fi";
+import { FiUsers, FiCalendar, FiClock } from "react-icons/fi";
 import GuestCounterRow from "../ui/GuestCounterRow";
 import BookingCalendar from "./BookingCalendar";
 import { useNavigate } from "react-router-dom";
 import { createBooking } from "../../../services/bookings.api";
 import { getAvailabilityBlocked } from "../../../services/availability.api";
-import { toWhatsAppE164 } from "../../utils/phone";
 
 // Tour 1 (Night Walk): slots fijos PM
 const fixedSlotsTour1 = [
@@ -20,7 +19,7 @@ const fixedSlotsTour2 = [
   { id: 1, startTime: "08:00", time: "8:00 AM", until: "until 10:00 AM" },
   { id: 2, startTime: "12:00", time: "12:00 PM", until: "until 2:00 PM" },
   { id: 3, startTime: "15:00", time: "3:00 PM", until: "until 5:00 PM" },
-  { id: 4, startTime: "18:00", time: "6:00 PM", until: "until 8:00 PM", sunset: true, cutoff: "15:00" },
+  { id: 4, startTime: "18:00", time: "6:00 PM", until: "until 8:00 PM", sunset: true, cutoff: "15:00", capacity: 8 },
 ];
 
 const MIN_BOOKING_LEAD_TIME_MS = 2 * 60 * 60 * 1000;
@@ -50,7 +49,6 @@ function monthRangeYMD(dateObj) {
 // del reseller a los precios y asocia el booking a su id. El botón de
 // WhatsApp escribe al teléfono del reseller (o al nuestro si no tiene).
 export default function ReserveTourCard({ tour, reseller = null }) {
-  const whatsappPhoneE164 = toWhatsAppE164(reseller?.phone);
   const isTour2 = Number(tour?.id) === 2;
   const baseCapacity = isTour2 ? Number(tour?.capacity) || 16 : 12;
 
@@ -105,10 +103,13 @@ export default function ReserveTourCard({ tour, reseller = null }) {
     return new Set((blockedByDay.get(selectedDate) ?? []).map((s) => String(s).trim()));
   }, [blockedByDay, selectedDate]);
 
+  // Días sin reservas no vienen en la respuesta: ahí queda la capacidad
+  // completa del horario (16, o 8 a las 6 PM).
   const remainingFor = (ymd, startTime) => {
     if (!isTour2) return null;
+    const cap = timeSlots.find((t) => t.startTime === startTime)?.capacity ?? dayCapacity;
     const bySlot = remainingByDateAndSlot.get(ymd);
-    return Number(bySlot?.get(startTime) ?? dayCapacity);
+    return Number(bySlot?.get(startTime) ?? cap);
   };
 
   const remainingForSelectedSlot =
@@ -118,7 +119,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
     ? 12
     : remainingForSelectedSlot == null
     ? dayCapacity
-    : Math.max(0, Math.min(dayCapacity, remainingForSelectedSlot));
+    : Math.max(0, Math.min(selectedSlot?.capacity ?? dayCapacity, remainingForSelectedSlot));
 
   async function loadMonthAvailability(monthDate) {
     if (!tourId) return;
@@ -206,15 +207,6 @@ export default function ReserveTourCard({ tour, reseller = null }) {
   useEffect(() => {
     setBabies((prev) => Math.min(prev, adults));
   }, [adults]);
-
-  const customScheduleWhatsAppUrl = useMemo(() => {
-    if (!selectedDate) return null;
-    const tourName = tour?.title || tour?.name || "the tour";
-    const message =
-      `Hello! I selected ${selectedDate} for ${tourName}. ` +
-      "Do you have a custom time or a private tour available for that day?";
-    return `https://wa.me/${whatsappPhoneE164}?text=${encodeURIComponent(message)}`;
-  }, [selectedDate, tour, whatsappPhoneE164]);
 
   async function handleConfirm() {
     setError("");
@@ -350,11 +342,6 @@ export default function ReserveTourCard({ tour, reseller = null }) {
                         : "border-gray-200 bg-white hover:-translate-y-0.5 hover:border-emerald-400 active:scale-[0.97]",
                     ].join(" ")}
                   >
-                    {t.sunset && (
-                      <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-700">
-                        <FiSunset className="h-3 w-3" /> Sunset
-                      </span>
-                    )}
                     <span className={["text-[15px] font-bold leading-tight", st.disabled ? "text-gray-400" : "text-gray-900"].join(" ")}>
                       {t.time}
                     </span>
@@ -374,20 +361,10 @@ export default function ReserveTourCard({ tour, reseller = null }) {
 
             {isSunsetSelected && (
               <p className="nt-fade-in rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-800">
-                Sunset ride: ${fmtPrice(sunsetPrice)} per adult. Adults only (ages 12+). Same-day bookings close at 3 PM.
+                6 PM ride: ${fmtPrice(sunsetPrice)} per adult. Adults only (ages 12+). Same-day bookings close at 3 PM.
               </p>
             )}
 
-            {customScheduleWhatsAppUrl && !slot && (
-              <a
-                href={customScheduleWhatsAppUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block text-center text-xs font-semibold text-emerald-700 underline decoration-emerald-300 underline-offset-4 hover:decoration-emerald-600"
-              >
-                Want a private tour or another time? Ask on WhatsApp
-              </a>
-            )}
           </section>
         )}
 
@@ -400,7 +377,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
           <div className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
             <GuestCounterRow
               label="Adults"
-              sublabel={`Ages 13+ · $${fmtPrice(adultPriceNow)}`}
+              sublabel={`${isSunsetSelected ? "Ages 12+" : "Ages 13+"} · $${fmtPrice(adultPriceNow)}`}
               value={adults}
               onDecrease={() => setAdults((a) => Math.max(1, a - 1))}
               onIncrease={() => setAdults((a) => a + 1)}

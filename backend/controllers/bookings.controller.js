@@ -3,7 +3,7 @@ import { pool } from "../db.js";
 import { createBookingSchema, bookingIdSchema} from "../schemas/bookings.schema.js";
 import {
   slotsForTour,
-  TOUR2_CAPACITY,
+  slotCapacity,
   isSlotClosed,
   isSunset,
   SUNSET_SURCHARGE,
@@ -143,7 +143,7 @@ export async function insertPendingBooking({
         // table may not exist yet — no phantom guests
       }
 
-      const effectiveCapacity = TOUR2_CAPACITY - phantom;
+      const effectiveCapacity = slotCapacity(tourId, startTime) - phantom;
       const remaining = Math.max(0, effectiveCapacity - guestsTaken);
 
       if (seats > remaining) {

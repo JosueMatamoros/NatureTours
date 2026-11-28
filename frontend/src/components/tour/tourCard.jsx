@@ -1,6 +1,6 @@
 // components/tour/TourCard.jsx
-// Tarjeta del tour (home). Compacta en el celular: precio y duración sobre la
-// foto, datos en chips y la descripción recortada.
+// Tarjeta del tour (home). La foto va limpia (nada encima que tape gente o
+// caballos); los datos van en una franja ordenada de 3 columnas.
 import {
   HiCheckCircle,
   HiOutlineClock,
@@ -25,6 +25,12 @@ export default function TourCard({
   onMoreInfo,
   reverse = false,
 }) {
+  const facts = [
+    { icon: HiOutlineClock, label: "Duration", value: stats.duration },
+    { icon: HiOutlineUsers, label: "Group", value: stats.group },
+    { icon: HiOutlineMapPin, label: "Where", value: stats.location },
+  ];
+
   return (
     <article className="group w-full overflow-hidden rounded-3xl bg-white shadow-[0_10px_30px_rgba(6,78,59,0.10)] ring-1 ring-black/5 transition duration-500 hover:-translate-y-1 hover:shadow-[0_22px_50px_rgba(6,78,59,0.16)]">
       <div
@@ -32,105 +38,87 @@ export default function TourCard({
           reverse ? "lg:grid-cols-[1fr_440px]" : "lg:grid-cols-[440px_1fr]"
         } lg:min-h-[400px]`}
       >
-        {/* IMAGE */}
-        <div
-          className={`relative overflow-hidden ${reverse ? "lg:order-2" : "lg:order-1"} h-52 sm:h-64 lg:h-full`}
-        >
+        {/* IMAGE (sin nada encima) */}
+        <div className={`relative overflow-hidden ${reverse ? "lg:order-2" : "lg:order-1"} aspect-[4/3] sm:aspect-auto sm:h-72 lg:h-full`}>
           <picture>
             <source media="(min-width: 1024px)" srcSet={imageSrcDesktop} />
             <img
               src={imageSrcMobile}
               alt={imageAlt}
-              className="h-full w-full object-cover object-[50%_30%] transition duration-700 ease-out group-hover:scale-105"
+              className="h-full w-full object-cover object-[50%_40%] transition duration-700 ease-out group-hover:scale-105"
               loading="lazy"
             />
           </picture>
-
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-black/0 to-transparent" />
-
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-emerald-800 shadow-sm backdrop-blur">
-            <HiOutlineClock className="h-4 w-4" />
-            {stats.duration}
-          </span>
-
-          <div className="absolute bottom-3 left-3 rounded-2xl bg-white/95 px-3 py-1.5 shadow-sm backdrop-blur lg:hidden">
-            <span className="text-[10px] uppercase tracking-wide text-slate-500">From </span>
-            <span className="text-lg font-bold text-emerald-700">
-              {currency}
-              {price}
-            </span>
-            <span className="text-xs text-slate-500"> {per}</span>
-          </div>
         </div>
 
         {/* CONTENT */}
-        <div
-          className={`flex h-full flex-col gap-4 p-5 lg:gap-6 lg:p-8 ${reverse ? "lg:order-1" : "lg:order-2"}`}
-        >
+        <div className={`flex h-full flex-col gap-4 p-5 lg:gap-5 lg:p-8 ${reverse ? "lg:order-1" : "lg:order-2"}`}>
           <div>
             <h3 className="text-2xl font-bold tracking-tight text-emerald-700 lg:text-3xl">{title}</h3>
             <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600 lg:line-clamp-none">{description}</p>
+            <button
+              type="button"
+              onClick={onMoreInfo}
+              className="group/more mt-1 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700"
+            >
+              More details
+              <HiArrowRight className="h-4 w-4 transition-transform group-hover/more:translate-x-1" />
+            </button>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Chip icon={HiOutlineUsers} value={stats.group} />
-            <Chip icon={HiOutlineMapPin} value={stats.location} />
+          {/* Franja de datos: 3 columnas iguales */}
+          <div className="grid grid-cols-3 divide-x divide-emerald-100 rounded-2xl bg-[#F5F5F0] py-3">
+            {facts.map((f) => {
+              const Icon = f.icon;
+              return (
+                <div key={f.label} className="flex flex-col items-center gap-0.5 px-2 text-center">
+                  <Icon className="h-5 w-5 text-emerald-700" />
+                  <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    {f.label}
+                  </span>
+                  <span className="text-[13px] font-semibold leading-tight text-slate-800">{f.value}</span>
+                </div>
+              );
+            })}
           </div>
 
           <ul className="grid grid-cols-2 gap-x-3 gap-y-2">
             {highlights.map((item, i) => (
-              <li key={i} className="flex items-start gap-1.5 text-[13px] leading-5 text-slate-600">
-                <HiCheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{item}</span>
+              <li key={i} className="flex items-center gap-1.5 text-[13px] text-slate-600">
+                <HiCheckCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span className="truncate">{item}</span>
               </li>
             ))}
           </ul>
 
-          <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-            <div className="hidden lg:block">
-              <div className="text-xs text-slate-500">From</div>
-              <div className="flex items-baseline gap-2">
+          <div className="mt-auto flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-wide text-slate-400">From</div>
+              <div className="flex items-baseline gap-1.5">
                 {oldPrice && (
-                  <span className="text-lg text-slate-400 line-through">
+                  <span className="text-base text-slate-400 line-through">
                     {currency}
                     {oldPrice}
                   </span>
                 )}
-                <span className="text-3xl font-bold text-emerald-600">
+                <span className="text-2xl font-bold text-emerald-600 lg:text-3xl">
                   {currency}
                   {price}
                 </span>
-                <span className="text-sm text-slate-500">{per}</span>
+                <span className="text-xs text-slate-500">{per}</span>
               </div>
             </div>
 
-            <div className="flex w-full gap-2 lg:w-auto">
-              <button
-                onClick={onMoreInfo}
-                className="flex-1 rounded-xl border border-emerald-700/30 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:border-emerald-700 hover:bg-emerald-50 active:scale-95 lg:flex-none"
-              >
-                Details
-              </button>
-              <button
-                onClick={onReserve}
-                className="group/btn inline-flex flex-[2] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-700/20 transition hover:bg-emerald-800 active:scale-95 lg:flex-none"
-              >
-                Book Now
-                <HiArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
-              </button>
-            </div>
+            <button
+              onClick={onReserve}
+              className="group/btn inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-700/20 transition hover:bg-emerald-800 active:scale-95"
+            >
+              Book Now
+              <HiArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
+            </button>
           </div>
         </div>
       </div>
     </article>
-  );
-}
-
-function Chip({ icon: Icon, value }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F0] px-3 py-1.5 text-xs font-semibold text-slate-700">
-      <Icon className="h-4 w-4 text-emerald-700" />
-      {value}
-    </span>
   );
 }
