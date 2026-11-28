@@ -52,9 +52,11 @@ export default function TourCard({
         </div>
 
         {/* CONTENT */}
-        <div className={`flex h-full flex-col gap-4 p-5 lg:gap-5 lg:p-8 ${reverse ? "lg:order-1" : "lg:order-2"}`}>
+        <div className={`relative flex h-full flex-col gap-4 p-5 lg:gap-5 lg:p-8 ${reverse ? "lg:order-1" : "lg:order-2"}`}>
+          <span className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-gradient-to-r from-emerald-600 via-emerald-400 to-amber-300 lg:inset-x-8" />
           <div>
-            <h3 className="text-2xl font-bold tracking-tight text-emerald-700 lg:text-3xl">{title}</h3>
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600/80">La Fortuna · Arenal</p>
+            <h3 className="text-2xl font-bold tracking-tight text-emerald-800 lg:text-3xl">{title}</h3>
             <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600 lg:line-clamp-none">{description}</p>
             <button
               type="button"
@@ -67,16 +69,19 @@ export default function TourCard({
           </div>
 
           {/* Franja de datos: 3 columnas iguales */}
-          <div className="grid grid-cols-3 divide-x divide-emerald-100 rounded-2xl bg-[#F5F5F0] py-3">
-            {facts.map((f) => {
+          <div className="grid grid-cols-3 rounded-2xl bg-gradient-to-br from-emerald-50 via-[#F5F5F0] to-[#F5F5F0] p-1.5 ring-1 ring-emerald-100/70">
+            {facts.map((f, i) => {
               const Icon = f.icon;
               return (
-                <div key={f.label} className="flex flex-col items-center gap-0.5 px-2 text-center">
-                  <Icon className="h-5 w-5 text-emerald-700" />
-                  <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    {f.label}
+                <div
+                  key={f.label}
+                  className={`flex flex-col items-center px-1 py-2 text-center ${i > 0 ? "border-l border-emerald-100" : ""}`}
+                >
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-100 transition duration-300 group-hover:-translate-y-0.5">
+                    <Icon className="h-[18px] w-[18px]" />
                   </span>
-                  <span className="text-[13px] font-semibold leading-tight text-slate-800">{f.value}</span>
+                  <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{f.label}</span>
+                  <span className="whitespace-nowrap text-[13px] font-bold text-slate-800">{f.value}</span>
                 </div>
               );
             })}

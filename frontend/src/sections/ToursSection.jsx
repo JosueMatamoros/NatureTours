@@ -28,7 +28,7 @@ export default function ToursSection() {
         description="Enjoy an authentic horseback riding experience through natural trails, crossing rivers and exploring the forest while discovering the beauty of the surroundings alongside experienced local guides."
         stats={{
           duration: "2 hrs",
-          group: "Up to 12 people",
+          group: "Up to 12",
           location: "Forest trails",
         }}
         highlights={[
