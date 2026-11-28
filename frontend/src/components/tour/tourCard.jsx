@@ -45,7 +45,7 @@ export default function TourCard({
             <img
               src={imageSrcMobile}
               alt={imageAlt}
-              className="h-full w-full object-cover object-[50%_40%] transition duration-700 ease-out group-hover:scale-105"
+              className="h-full w-full object-cover object-[50%_40%] lg:object-[50%_72%] transition duration-700 ease-out group-hover:scale-105"
               loading="lazy"
             />
           </picture>
@@ -70,12 +70,12 @@ export default function TourCard({
 
           {/* Franja de datos: 3 columnas iguales */}
           <div className="grid grid-cols-3 rounded-2xl bg-gradient-to-br from-emerald-50 via-[#F5F5F0] to-[#F5F5F0] p-1.5 ring-1 ring-emerald-100/70">
-            {facts.map((f, i) => {
+            {facts.map((f) => {
               const Icon = f.icon;
               return (
                 <div
                   key={f.label}
-                  className={`flex flex-col items-center px-1 py-2 text-center ${i > 0 ? "border-l border-emerald-100" : ""}`}
+                  className="flex flex-col items-center px-1 py-2 text-center"
                 >
                   <span className="grid h-9 w-9 place-items-center rounded-full bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-100 transition duration-300 group-hover:-translate-y-0.5">
                     <Icon className="h-[18px] w-[18px]" />
