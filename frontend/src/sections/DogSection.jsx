@@ -18,9 +18,9 @@ export default function DogSection() {
           <div className="grid grid-cols-3 grid-rows-2 gap-2.5 sm:gap-3">
             <figure className="col-span-2 row-span-2 overflow-hidden rounded-2xl">
               <img
-                src="/dog/dog2.webp"
-                alt="Muñeca the dog walking through the rainforest in La Fortuna"
-                className="h-full w-full object-cover transition duration-700 hover:scale-105"
+                src="/dog/muneca-sentada.webp"
+                alt="Muñeca, the Nature Tours dog, sitting at the ranch in La Fortuna"
+                className="h-full w-full object-cover object-[50%_40%] transition duration-700 hover:scale-105"
                 loading="lazy"
               />
             </figure>
@@ -34,8 +34,8 @@ export default function DogSection() {
             </figure>
             <figure className="overflow-hidden rounded-2xl">
               <img
-                src="/dog/dog3.webp"
-                alt="Pet friendly horse tours in Costa Rica"
+                src="/dog/dog2.webp"
+                alt="Muñeca the dog walking through the rainforest in La Fortuna"
                 className="aspect-square h-full w-full object-cover transition duration-700 hover:scale-105"
                 loading="lazy"
               />
