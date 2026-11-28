@@ -26,35 +26,26 @@ export async function getBlockedByRange(req, res) {
 
   // Fetch slot overrides separately so a missing table doesn't break availability
   const overrideMap = new Map();
-  try {
-    const ovRows = await pool.query(
+  const overridesQ = pool.query(
       `SELECT to_char(tour_date, 'YYYY-MM-DD') AS date,
               to_char(start_time, 'HH24:MI') AS start_time,
               capacity_override
        FROM tour_slot_overrides
        WHERE tour_id = $1 AND tour_date BETWEEN $2::date AND $3::date`,
       [tourId, from.trim(), to.trim()]
-    );
-    for (const r of ovRows.rows) {
-      const d = String(r.date).trim();
-      const s = String(r.start_time).trim();
-      if (!overrideMap.has(d)) overrideMap.set(d, new Map());
-      overrideMap.get(d).set(s, Number(r.capacity_override));
-    }
-  } catch (_) {
+    )
     // table may not exist yet — continue with no overrides
-  }
+    .catch(() => ({ rows: [] }));
 
   function phantomGuests(date, slot) {
     return overrideMap.get(date)?.get(slot) ?? 0;
   }
 
-  const client = await pool.connect();
   try {
-    await client.query("BEGIN");
-
-    // Expirar pendientes vencidas (igual que ya tenías)
-    await client.query(
+    // Expirar pendientes vencidas: sin esperarlo. Las consultas de abajo ya
+    // descartan las pendientes vencidas (expires_at > now()), así que el
+    // resultado es el mismo y el calendario no paga ese viaje a la base.
+    pool.query(
       `
       UPDATE bookings
       SET status = 'expired',
@@ -65,11 +56,12 @@ export async function getBlockedByRange(req, res) {
         AND expires_at <= now();
       `,
       [tourId, from.trim(), to.trim()]
-    );
+    ).catch((e) => console.error("expire pending error:", e));
 
-    const bookingsBlockedQ =
+    // Las tres lecturas a la vez (antes iban una detrás de otra).
+    const bookingsQ =
       tourId === 2
-        ? await client.query(
+        ? pool.query(
             `
             SELECT
               to_char(b.tour_date, 'YYYY-MM-DD') AS date,
@@ -85,7 +77,7 @@ export async function getBlockedByRange(req, res) {
             `,
             [tourId, from.trim(), to.trim()]
           )
-        : await client.query(
+        : pool.query(
             `
             SELECT
               to_char(b.tour_date, 'YYYY-MM-DD') AS date,
@@ -104,7 +96,7 @@ export async function getBlockedByRange(req, res) {
           );
 
     // 2) Bloqueos admin
-    const dayBlocksQ = await client.query(
+    const dayBlocksP = pool.query(
       `
       SELECT to_char(day, 'YYYY-MM-DD') AS date
       FROM tour_day_blocks
@@ -115,7 +107,13 @@ export async function getBlockedByRange(req, res) {
       [tourId, from.trim(), to.trim()]
     );
 
-    await client.query("COMMIT");
+    const [bookingsBlockedQ, dayBlocksQ, ovRows] = await Promise.all([bookingsQ, dayBlocksP, overridesQ]);
+    for (const r of ovRows.rows) {
+      const d = String(r.date).trim();
+      const st = String(r.start_time).trim();
+      if (!overrideMap.has(d)) overrideMap.set(d, new Map());
+      overrideMap.get(d).set(st, Number(r.capacity_override));
+    }
 
     const map = new Map();
 
@@ -263,14 +261,9 @@ export async function getBlockedByRange(req, res) {
       days,
     });
   } catch (err) {
-    try {
-      await client.query("ROLLBACK");
-    } catch (_) {}
     console.error("getBlockedByRange error:", err);
     return res
       .status(500)
       .json({ ok: false, message: "Error consultando disponibilidad" });
-  } finally {
-    client.release();
   }
 }
