@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FaHorse, FaWhatsapp, FaInstagram } from "react-icons/fa";
-import { GiHorseshoe } from "react-icons/gi";
 import { FiPhone, FiMapPin } from "react-icons/fi";
 import FAQModal from "../ui/FAQModal";
 import { PATHS } from "../../seo/seoData";
@@ -17,7 +16,7 @@ const FAMILY = [
   { label: "Contact", to: "/contact" },
 ];
 
-// Footer verde bosque, borde recto; herraduras como separadores.
+// Footer verde bosque, borde recto.
 export default function Footer() {
   const [faqOpen, setFaqOpen] = useState(false);
 
@@ -112,16 +111,8 @@ export default function Footer() {
             </FooterCol>
           </div>
 
-          {/* Separador con herraduras */}
-          <div className="my-8 flex items-center gap-4" aria-hidden>
-            <span className="h-px flex-1 bg-white/10" />
-            <GiHorseshoe className="h-4 w-4 text-amber-300/60" />
-            <GiHorseshoe className="h-5 w-5 rotate-180 text-amber-300/80" />
-            <GiHorseshoe className="h-4 w-4 text-amber-300/60" />
-            <span className="h-px flex-1 bg-white/10" />
-          </div>
 
-          <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:justify-between">
+          <div className="mt-12 flex flex-col items-center gap-3 text-center sm:flex-row sm:justify-between">
             <p className="text-sm text-emerald-100/60">
               © {new Date().getFullYear()} Nature Tours La Fortuna.
             </p>
