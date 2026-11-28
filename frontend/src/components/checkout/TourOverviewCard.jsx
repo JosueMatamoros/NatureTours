@@ -95,13 +95,6 @@ function About({ parrafos = [] }) {
         <p className="text-base text-gray-800 lg:text-[17px]">{primero}</p>
         {resto.map((p, i) => <p key={i}>{p}</p>)}
       </div>
-      <Fotos
-        items={[
-          { src: "/photos/img-4979.webp", alt: "Girl galloping through the river on horseback in La Fortuna", caption: "Splashing through the river" },
-          { src: "/booking/horse/image5.webp", alt: "Local guide leading a horse with kids on the trail", caption: "Kids ride with a guide" },
-          { src: "/photos/img-9728.webp", alt: "Rider next to his saddled horse in the forest", caption: "Your horse, ready to go" },
-        ]}
-      />
     </Bloque>
   );
 }
@@ -130,14 +123,6 @@ function Rutas({ parrafos = [], destacados = [] }) {
           ))}
         </ul>
       )}
-      <Fotos
-        items={[
-          { src: "/photos/sloth-dsc9430.webp", alt: "Three-toed sloth in a tree seen during the horseback tour", caption: "Sloths along the way" },
-          { src: "/photos/img-4960.webp", alt: "Mother and kids crossing the river on horseback", caption: "River crossings" },
-          { src: "/photos/img-9274.webp", alt: "Guest in the river with two water buffalos", caption: "Our water buffalos" },
-          { src: "/photos/img-8545.webp", alt: "Guide pointing out wildlife in the trees", caption: "Spotting wildlife" },
-        ]}
-      />
     </Bloque>
   );
 }
@@ -163,29 +148,3 @@ function Llevar({ items = [] }) {
   );
 }
 
-/**
- * Tira de fotos dentro de un bloque: en el teléfono se desliza de lado (con la
- * siguiente asomando); en la computadora, en grilla.
- */
-function Fotos({ items }) {
-  return (
-    <ul className={`-mx-4 mt-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden ${items.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
-      {items.map((f) => (
-        <li key={f.src} className="w-[62%] shrink-0 snap-start lg:w-auto">
-          <figure className="group/foto relative overflow-hidden rounded-2xl">
-            <img
-              src={f.src}
-              alt={f.alt}
-              loading="lazy"
-              decoding="async"
-              className="aspect-[4/3] w-full object-cover transition duration-700 ease-out group-hover/foto:scale-105"
-            />
-            <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-3 pb-2 pt-6 text-xs font-semibold text-white">
-              {f.caption}
-            </figcaption>
-          </figure>
-        </li>
-      ))}
-    </ul>
-  );
-}
