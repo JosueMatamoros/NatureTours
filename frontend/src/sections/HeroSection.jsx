@@ -8,7 +8,7 @@ export default function HeroSection() {
       className="
         relative h-dvh overflow-hidden
         bg-[url('/hero/rioHorse_mobile.webp')] bg-cover bg-[center_15%]
-        md:bg-[url('/hero/tourGroup.webp')] md:bg-cover md:bg-[center_20%]
+        md:bg-[url('/tours/familyHorsebackRiding.webp')] md:bg-cover md:bg-[center_64%]
       "
     >
       {/* Mobile overlay: stronger at top for navbar + title contrast */}

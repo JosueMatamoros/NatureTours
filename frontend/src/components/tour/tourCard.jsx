@@ -36,7 +36,7 @@ export default function TourCard({
       <div
         className={`grid items-stretch grid-cols-1 ${
           reverse ? "lg:grid-cols-[1fr_440px]" : "lg:grid-cols-[440px_1fr]"
-        } lg:min-h-[400px]`}
+        }`}
       >
         {/* IMAGE (sin nada encima) */}
         <div className={`relative overflow-hidden ${reverse ? "lg:order-2" : "lg:order-1"} aspect-[4/3] sm:aspect-auto sm:h-72 lg:h-full`}>
@@ -45,15 +45,14 @@ export default function TourCard({
             <img
               src={imageSrcMobile}
               alt={imageAlt}
-              className="h-full w-full object-cover object-[50%_40%] lg:object-[50%_72%] transition duration-700 ease-out group-hover:scale-105"
+              className="h-full w-full object-cover object-[50%_40%] transition duration-700 ease-out group-hover:scale-105"
               loading="lazy"
             />
           </picture>
         </div>
 
         {/* CONTENT */}
-        <div className={`relative flex h-full flex-col gap-4 p-5 lg:gap-5 lg:p-8 ${reverse ? "lg:order-1" : "lg:order-2"}`}>
-          <span className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-gradient-to-r from-emerald-600 via-emerald-400 to-amber-300 lg:inset-x-8" />
+        <div className={`relative flex h-full flex-col gap-4 p-5 lg:gap-4 lg:p-7 ${reverse ? "lg:order-1" : "lg:order-2"}`}>
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600/80">La Fortuna · Arenal</p>
             <h3 className="text-2xl font-bold tracking-tight text-emerald-800 lg:text-3xl">{title}</h3>

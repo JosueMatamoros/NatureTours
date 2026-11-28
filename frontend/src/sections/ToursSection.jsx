@@ -22,7 +22,7 @@ export default function ToursSection() {
 
       <TourCard
         imageSrcMobile="/tours/horsebackCoverMobile.webp"
-        imageSrcDesktop="/tours/familyHorsebackRiding.webp"
+        imageSrcDesktop="/tours/horsebackCoverDesktop.webp"
         imageAlt="Horseback riding tour"
         title="Horseback Riding Tour"
         description="Enjoy an authentic horseback riding experience through natural trails, crossing rivers and exploring the forest while discovering the beauty of the surroundings alongside experienced local guides."

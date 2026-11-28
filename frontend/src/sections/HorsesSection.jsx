@@ -66,41 +66,6 @@ const HORSES = [
     greeting: "Greetings! I'm Josefina, the youngest in the family.",
     centerX: 50,
   },
-  {
-    id: 10,
-    name: "Vaya",
-    image: "/horses/caballo3.webp",
-    greeting: "Hey! I'm Vaya. I have a black stripe on my tail.",
-    centerX: 50,
-  },
-  {
-    id: 11,
-    name: "India",
-    image: "/horses/caballo11.webp",
-    greeting: "Hey there! I'm India. I love adventure.",
-    centerX: 50,
-  },
-  {
-    id: 12,
-    name: "Peresoza",
-    image: "/horses/caballo8.webp",
-    greeting: "Hi! I'm Peresoza, and I don't like to rush.",
-    centerX: 30,
-  },
-  {
-    id: 13,
-    name: "Quebrada",
-    image: "/horses/caballo12.webp",
-    greeting: "Hello! I'm Quebrada, and I love the water.",
-    centerX: 50,
-  },
-  {
-    id: 14,
-    name: "Abuela",
-    image: "/horses/caballo4.webp",
-    greeting: "Hello! I'm Abuela, the oldest in the family.",
-    centerX: 25,
-  },
 ];
 
 const CardWrap = ({ children }) => (
@@ -111,14 +76,6 @@ export default function HorsesSection({ limit }) {
   const hasLimit = typeof limit === "number" && limit > 0;
 
   const horsesToShow = hasLimit ? HORSES.slice(0, limit) : HORSES;
-
-  // Layout especial SOLO si NO hay limit
-  const useSpecialLayout = !hasLimit;
-
-  const normalHorses = useSpecialLayout
-    ? horsesToShow.slice(0, -2)
-    : horsesToShow;
-  const lastTwoHorses = useSpecialLayout ? horsesToShow.slice(-2) : [];
 
   return (
     <section
@@ -157,23 +114,20 @@ export default function HorsesSection({ limit }) {
 
       {/* Grid principal */}
       <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-3 justify-items-center">
-        {normalHorses.map((horse) => (
+        {horsesToShow.map((horse) => (
           <CardWrap key={horse.id}>
             <HorseCard horse={horse} />
           </CardWrap>
         ))}
       </div>
 
-      {/* SOLO cuando NO hay limit */}
-      {useSpecialLayout && lastTwoHorses.length > 0 && (
-        <div className="mt-8 flex justify-center">
-          <div className="grid gap-8 sm:flex sm:gap-8 sm:justify-center">
-            {lastTwoHorses.map((horse) => (
-              <CardWrap key={horse.id}>
-                <HorseCard horse={horse} />
-              </CardWrap>
-            ))}
-          </div>
+      {/* La familia sigue creciendo (hay más caballos que fotos) */}
+      {!hasLimit && (
+        <div className="mx-auto mt-12 max-w-xl rounded-3xl bg-gradient-to-br from-emerald-50 to-amber-50/60 px-6 py-8 text-center ring-1 ring-emerald-100">
+          <p className="text-2xl font-bold tracking-tight text-slate-900">…and our family keeps growing</p>
+          <p className="mt-2 text-slate-600">
+            New horses have joined the herd. Their photos are on the way. Come meet them in person!
+          </p>
         </div>
       )}
     </section>
