@@ -16,6 +16,7 @@
     "express-rate-limit": "^8.2.1",
     "framer-motion": "^12.26.1",
     "helmet": "^8.1.0",
+    "libphonenumber-js": "^1.13.17",
     "lite-youtube-embed": "^0.3.4",
     "react": "^19.2.0",
     "react-day-picker": "^9.13.0",
