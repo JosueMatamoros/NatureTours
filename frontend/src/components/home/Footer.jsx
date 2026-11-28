@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { FaHorse, FaWhatsapp, FaInstagram } from "react-icons/fa";
 import { GiHorseshoe } from "react-icons/gi";
@@ -17,8 +17,8 @@ const FAMILY = [
   { label: "Contact", to: "/contact" },
 ];
 
-// Footer verde bosque: arriba la silueta del Arenal y las lomas, con una cerca
-// y un caballo; herraduras como separadores.
+// Footer verde bosque: el borde de arriba es una línea que dibuja la cabeza de
+// un caballo; herraduras como separadores.
 export default function Footer() {
   const [faqOpen, setFaqOpen] = useState(false);
 
@@ -164,38 +164,70 @@ function FooterLink({ to, children }) {
 }
 
 /**
- * La silueta de arriba del footer, sencilla y fiel al lugar: el Volcán Arenal
- * al fondo, las lomas de la finca, una cerca y un caballo junto a ella.
- * Se recorta desde el centro: en el teléfono volcán, cerca y caballo siguen a la
- * vista.
+ * El borde de arriba del footer es una sola línea: corre por la loma y, al
+ * centro, se levanta para dibujar la cabeza de un caballo (estilo dibujo de un
+ * solo trazo) y vuelve a la loma. Al aparecer en pantalla la línea se dibuja
+ * sola (quieta con prefers-reduced-motion). Se recorta desde el centro: en el
+ * teléfono el caballo sigue a la vista.
  */
+const CRESTA_IZQ = "M0 122C220 112 430 126 600 118";
+const CRESTA_DER = "C900 112 1160 126 1440 116";
+const CABALLO =
+  "C625 84 655 40 705 26" + // cuello y crin
+  "C735 17 760 17 778 24" + // nuca
+  "C780 16 784 10 789 7C791 13 791 19 790 25" + // oreja
+  "C794 18 799 13 804 11C804 18 803 24 801 30" + // otra oreja
+  "C806 52 813 76 820 92" + // frente y caña nasal
+  "C824 102 820 110 810 111" + // hocico
+  "C801 112 794 108 788 104" + // boca
+  "C782 100 776 98 770 98" + // barbilla
+  "C758 98 748 86 746 72" + // quijada
+  "C745 66 742 66 740 72" + // garganta
+  "C736 86 738 104 742 118"; // cuello hasta la loma
+
 function Hills() {
-  const FAR = "#cdd7c9"; // volcán con bruma, en tono suave
-  const BACK = "#163d2e";
-  const FRONT = "#0f2e22";
-  // Cerca sobre la loma de adelante: postes y dos travesaños.
-  const posts = [600, 628, 656, 684, 712, 740];
-  const fenceY = (x) => 106 - (x - 600) * 0.05;
+  const COLOR = "#0f2e22";
+  const ref = useRef(null);
+
+  // Solo se anima si el footer empieza fuera de pantalla (el HTML prerenderizado
+  // siempre muestra la línea completa).
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    el.classList.add("nt-draw");
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        el.classList.add("nt-draw-in");
+        io.disconnect();
+      }
+    }, { threshold: 0.4 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
     <svg
+      ref={ref}
       viewBox="0 0 1440 140"
       preserveAspectRatio="xMidYMax slice"
       className="pointer-events-none absolute inset-x-0 bottom-[calc(100%-1px)] h-20 w-full sm:h-32"
       aria-hidden
       focusable="false"
     >
-      {/* Volcán Arenal: cono casi perfecto, cima un poco achatada */}
-      <path d="M520 140L738 40C749 35 761 35 772 40L1000 140Z" fill={FAR} />
-      {/* Lomas de atrás */}
-      <path d="M0 140V96C120 84 240 80 360 88S560 104 680 98 880 82 1000 86 1240 100 1440 90V140Z" fill={BACK} />
-      {/* Loma de adelante (el color del footer), con la cerca y el caballo */}
-      <path d="M0 140V114C140 106 280 104 420 108S620 112 760 104 980 96 1120 104 1340 114 1440 110V140Z" fill={FRONT} />
-      <g stroke={FRONT} strokeWidth="2.5" strokeLinecap="round">
-        {posts.map((x) => <line key={x} x1={x} y1={fenceY(x) - 14} x2={x} y2={fenceY(x) + 3} />)}
-        <line x1="596" y1={fenceY(596) - 11} x2="744" y2={fenceY(744) - 11} />
-        <line x1="596" y1={fenceY(596) - 5} x2="744" y2={fenceY(744) - 5} />
-      </g>
-      <FaHorse x="776" y="70" size="34" color={FRONT} />
+      {/* Relleno: la loma (sin el caballo) */}
+      <path d={`${CRESTA_IZQ}L742 118${CRESTA_DER}V140H0Z`} fill={COLOR} />
+      {/* La línea: loma → cabeza de caballo → loma */}
+      <path
+        className="nt-draw-line"
+        d={`${CRESTA_IZQ}${CABALLO}${CRESTA_DER}`}
+        pathLength="1"
+        fill="none"
+        stroke={COLOR}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

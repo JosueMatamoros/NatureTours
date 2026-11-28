@@ -27,16 +27,14 @@ html, body, #root {
 /* Fondo crema cálido (en vez de blanco puro) */
 body { background-color: #FBF9F4; }
 
-/* Footer: caballito que camina por las colinas */
-@keyframes nt-horse-walk { from { transform: translateX(-40px); } to { transform: translateX(calc(100vw + 40px)); } }
-/* La nube de la silueta del footer: se mece muy despacio. */
-@keyframes nt-horse-trot { 0%,100% { translate: 0 0; } 50% { translate: 0 -2px; } }
-.nt-horse-walk { animation: nt-horse-walk 38s linear infinite; }
-.nt-horse-trot { animation: nt-horse-trot 0.5s ease-in-out infinite; }
+/* Footer: la línea del caballo se dibuja al aparecer */
+.nt-draw .nt-draw-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.nt-draw.nt-draw-in .nt-draw-line { transition: stroke-dashoffset 2.2s cubic-bezier(0.45, 0, 0.2, 1); stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .nt-horse-walk { animation: none; transform: translateX(70vw); }
-  .nt-horse-trot { animation: none; }
+  .nt-draw .nt-draw-line { stroke-dashoffset: 0; transition: none; }
 }
+
+
 
 /* CAVEAT */
 @font-face {
