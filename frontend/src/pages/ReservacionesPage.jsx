@@ -24,7 +24,7 @@ import {
 } from "../../services/reservations.api";
 
 const TOUR = { id: 2, name: "Horseback Riding", capacity: 16 };
-const SLOTS = ["08:00", "12:00", "15:00"];
+const SLOTS = ["08:00", "12:00", "15:00", "18:00"];
 
 const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];

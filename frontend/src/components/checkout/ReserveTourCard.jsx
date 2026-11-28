@@ -1,60 +1,49 @@
-import { useEffect, useMemo, useState } from "react";
-import { FiUsers, FiCalendar, FiClock } from "react-icons/fi";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FiUsers, FiCalendar, FiClock, FiSunset } from "react-icons/fi";
 import GuestCounterRow from "../ui/GuestCounterRow";
-import CalendarPicker from "./CalendarPicker";
+import BookingCalendar from "./BookingCalendar";
 import { useNavigate } from "react-router-dom";
 import { createBooking } from "../../../services/bookings.api";
 import { getAvailabilityBlocked } from "../../../services/availability.api";
 import { toWhatsAppE164 } from "../../utils/phone";
 
-// Tour 1: slots fijos PM
+// Tour 1 (Night Walk): slots fijos PM
 const fixedSlotsTour1 = [
-  { id: 1, startHour: 18, label: "6:00 PM - 8:00 PM" },
-  { id: 2, startHour: 20, label: "8:00 PM - 10:00 PM" },
+  { id: 1, startTime: "18:00", time: "6:00 PM", until: "until 8:00 PM" },
+  { id: 2, startTime: "20:00", time: "8:00 PM", until: "until 10:00 PM" },
 ];
 
+// Tour 2 (cabalgata). El de las 6 PM cuesta $20 más por adulto, es solo
+// para adultos y el mismo día se vende solo hasta las 3 PM.
+const SUNSET_EXTRA = 20;
 const fixedSlotsTour2 = [
-  { id: 1, startHour: 8, label: "8:00 AM - 10:00 AM" },
-  { id: 2, startHour: 12, label: "12:00 MD - 2:00 PM" },
-  { id: 3, startHour: 15, label: "3:00 PM - 5:00 PM" },
+  { id: 1, startTime: "08:00", time: "8:00 AM", until: "until 10:00 AM" },
+  { id: 2, startTime: "12:00", time: "12:00 PM", until: "until 2:00 PM" },
+  { id: 3, startTime: "15:00", time: "3:00 PM", until: "until 5:00 PM" },
+  { id: 4, startTime: "18:00", time: "6:00 PM", until: "until 8:00 PM", sunset: true, cutoff: "15:00" },
 ];
 
 const MIN_BOOKING_LEAD_TIME_MS = 2 * 60 * 60 * 1000;
+// Con 4 o menos lugares mostramos "Almost full". Nunca mostramos el número
+// exacto: así no se nota si el horario ya tiene gente o está vacío.
+const ALMOST_FULL_AT = 4;
 
-function parseLocalDateTime(ymd, startTime) {
-  if (!ymd || !startTime) return NaN;
-  return new Date(`${ymd}T${startTime}:00`).getTime();
-}
+const localMs = (ymd, hm) => new Date(`${ymd}T${hm}:00`).getTime();
 
-function isWithinMinimumLeadTime(ymd, startTime) {
-  const slotTime = parseLocalDateTime(ymd, startTime);
-  if (!Number.isFinite(slotTime)) return false;
-  return slotTime - Date.now() <= MIN_BOOKING_LEAD_TIME_MS;
+// ¿Ya cerró la venta de ese horario?
+function isSlotClosed(ymd, slot) {
+  if (!ymd || !slot) return false;
+  if (slot.cutoff) return Date.now() >= localMs(ymd, slot.cutoff);
+  const t = localMs(ymd, slot.startTime);
+  return !Number.isFinite(t) || t - Date.now() <= MIN_BOOKING_LEAD_TIME_MS;
 }
 
 function monthRangeYMD(dateObj) {
   const y = dateObj.getFullYear();
-  const m = dateObj.getMonth(); // 0-based
-
-  const first = new Date(y, m, 1, 12, 0, 0, 0);
-  const last = new Date(y, m + 1, 0, 12, 0, 0, 0);
-
-  const toYMD = (d) => {
-    const yy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${yy}-${mm}-${dd}`;
-  };
-
-  return { from: toYMD(first), to: toYMD(last) };
-}
-
-function isSameLocalDayYMD(ymd, dateObj) {
-  if (!ymd || !dateObj) return false;
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-  const d = String(dateObj.getDate()).padStart(2, "0");
-  return ymd === `${y}-${m}-${d}`;
+  const m = dateObj.getMonth();
+  const pad = (n) => String(n).padStart(2, "0");
+  const last = new Date(y, m + 1, 0).getDate();
+  return { from: `${y}-${pad(m + 1)}-01`, to: `${y}-${pad(m + 1)}-${pad(last)}` };
 }
 
 // `reseller` (opcional): { id, name, phone, discount } — aplica el descuento
@@ -77,19 +66,15 @@ export default function ReserveTourCard({ tour, reseller = null }) {
 
   const [blockedByDay, setBlockedByDay] = useState(() => new Map());
   const [fullDays, setFullDays] = useState(() => new Set());
-  const [remainingByDateAndSlot, setRemainingByDateAndSlot] = useState(
-    () => new Map()
-  );
+  const [remainingByDateAndSlot, setRemainingByDateAndSlot] = useState(() => new Map());
   const [dayCapacity, setDayCapacity] = useState(baseCapacity);
-  const [visibleMonth, setVisibleMonth] = useState(() => {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    return d;
-  });
+  const [monthLoading, setMonthLoading] = useState(true);
+  const reqId = useRef(0);
 
-  const [now, setNow] = useState(() => new Date());
+  // Re-render cada minuto para que los horarios se cierren a tiempo.
+  const [, setTick] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60 * 1000); // cada minuto
+    const t = setInterval(() => setTick((n) => n + 1), 60 * 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -99,106 +84,70 @@ export default function ReserveTourCard({ tour, reseller = null }) {
   // Descuento del reseller: (30 - commission)%. Sin reseller no hay descuento.
   const discountPct = Number(reseller?.discount) || 0;
   const round2 = (n) => Math.round(n * 100) / 100;
-  const applyDiscount = (p) => round2((Number(p) || 0) * (100 - discountPct) / 100);
+  const applyDiscount = (p) => round2(((Number(p) || 0) * (100 - discountPct)) / 100);
+  const fmtPrice = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
+  const timeSlots = tourId === 2 ? fixedSlotsTour2 : fixedSlotsTour1;
+  const selectedSlot = timeSlots.find((t) => t.id === slot) || null;
+  const isSunsetSelected = Boolean(selectedSlot?.sunset);
 
   const adultPrice = applyDiscount(tour?.price);
+  const sunsetPrice = applyDiscount(Number(tour?.price) + SUNSET_EXTRA);
   const childPrice = applyDiscount(tour?.childPrice ?? tour?.price);
-  // "45" se muestra tal cual; "31.5" se muestra "31.50".
-  const fmtPrice = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+  const adultPriceNow = isSunsetSelected ? sunsetPrice : adultPrice;
+
   // Los bebés van con un adulto: no pagan ni ocupan espacio.
   const seats = adults + children;
-  const total = useMemo(
-    () => round2(adults * adultPrice + children * childPrice),
-    [adultPrice, childPrice, adults, children]
-  );
-
-  const timeSlots = useMemo(() => {
-    if (tourId === 1) {
-      return fixedSlotsTour1.map((s) => ({
-        ...s,
-        startTime: `${String(s.startHour).padStart(2, "0")}:00`,
-      }));
-    }
-
-    if (tourId === 2) {
-      return fixedSlotsTour2.map((s) => ({
-        ...s,
-        startTime: `${String(s.startHour).padStart(2, "0")}:00`,
-      }));
-    }
-
-    return fixedSlotsTour1.map((s) => ({
-      ...s,
-      startTime: `${String(s.startHour).padStart(2, "0")}:00`,
-    }));
-  }, [tourId]);
-
-  const selectedSlot = useMemo(
-    () => timeSlots.find((t) => t.id === slot) || null,
-    [timeSlots, slot]
-  );
-
-  const visibleSlots = useMemo(() => {
-    if (!slot) return timeSlots;
-    return selectedSlot ? [selectedSlot] : timeSlots;
-  }, [slot, selectedSlot, timeSlots]);
+  const total = round2(adults * adultPriceNow + children * childPrice);
 
   const blockedSlotsForSelectedDay = useMemo(() => {
     if (!selectedDate) return new Set();
-    const arr = blockedByDay.get(String(selectedDate).trim()) ?? [];
-    return new Set(arr.map((s) => String(s).trim()));
+    return new Set((blockedByDay.get(selectedDate) ?? []).map((s) => String(s).trim()));
   }, [blockedByDay, selectedDate]);
 
-  const remainingForSelectedSlot = useMemo(() => {
-    if (!selectedDate || !selectedSlot?.startTime || !isTour2) return null;
-    const dateKey = String(selectedDate).trim();
-    const bySlot = remainingByDateAndSlot.get(dateKey);
-    if (!bySlot) return dayCapacity;
-    return Number(bySlot.get(selectedSlot.startTime) ?? dayCapacity);
-  }, [selectedDate, selectedSlot, isTour2, remainingByDateAndSlot, dayCapacity]);
+  const remainingFor = (ymd, startTime) => {
+    if (!isTour2) return null;
+    const bySlot = remainingByDateAndSlot.get(ymd);
+    return Number(bySlot?.get(startTime) ?? dayCapacity);
+  };
 
-  const maxGuestsSelectable = useMemo(() => {
-    if (!isTour2) return 12;
-    if (remainingForSelectedSlot == null) return dayCapacity;
-    return Math.max(0, Math.min(dayCapacity, remainingForSelectedSlot));
-  }, [isTour2, remainingForSelectedSlot, dayCapacity]);
+  const remainingForSelectedSlot =
+    selectedDate && selectedSlot ? remainingFor(selectedDate, selectedSlot.startTime) : null;
+
+  const maxGuestsSelectable = !isTour2
+    ? 12
+    : remainingForSelectedSlot == null
+    ? dayCapacity
+    : Math.max(0, Math.min(dayCapacity, remainingForSelectedSlot));
 
   async function loadMonthAvailability(monthDate) {
     if (!tourId) return;
-
+    const id = ++reqId.current;
+    setMonthLoading(true);
     const { from, to } = monthRangeYMD(monthDate);
 
     try {
       const data = await getAvailabilityBlocked({ tourId, from, to });
+      if (id !== reqId.current) return; // llegó tarde: ya se pidió otro mes
 
       const map = new Map();
       const set = new Set();
       const remainingSlotMap = new Map();
 
-      if (Number.isFinite(Number(data?.capacity))) {
-        setDayCapacity(Number(data.capacity));
-      } else {
-        setDayCapacity(baseCapacity);
-      }
+      setDayCapacity(Number.isFinite(Number(data?.capacity)) ? Number(data.capacity) : baseCapacity);
 
       for (const day of data?.days ?? []) {
         const date = String(day.date).trim();
         const blocked = (day.blocked ?? []).map((s) => String(s).trim());
-        const slotRemaining = day.slotRemaining || {};
-
         if (blocked.length > 0) map.set(date, blocked);
         if (day.isFull) set.add(date);
 
         const bySlot = new Map();
-        for (const [slotTime, remaining] of Object.entries(slotRemaining)) {
+        for (const [slotTime, remaining] of Object.entries(day.slotRemaining || {})) {
           const n = Number(remaining);
-          if (Number.isFinite(n)) {
-            bySlot.set(String(slotTime).trim(), Math.max(0, n));
-          }
+          if (Number.isFinite(n)) bySlot.set(String(slotTime).trim(), Math.max(0, n));
         }
-        if (bySlot.size > 0) {
-          remainingSlotMap.set(date, bySlot);
-        }
+        if (bySlot.size > 0) remainingSlotMap.set(date, bySlot);
       }
 
       setBlockedByDay(map);
@@ -206,54 +155,51 @@ export default function ReserveTourCard({ tour, reseller = null }) {
       setRemainingByDateAndSlot(remainingSlotMap);
     } catch (e) {
       console.error("availability error:", e);
+    } finally {
+      if (id === reqId.current) setMonthLoading(false);
     }
   }
 
   useEffect(() => {
     if (!tourId) return;
-    loadMonthAvailability(visibleMonth);
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    loadMonthAvailability(d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourId]);
 
-  const isTodaySelected = selectedDate && isSameLocalDayYMD(selectedDate, now);
+  function slotState(t) {
+    if (!selectedDate) return { disabled: true, label: "" };
+    if (isSlotClosed(selectedDate, t)) return { disabled: true, label: "Closed", tone: "off" };
+    if (blockedSlotsForSelectedDay.has(t.startTime)) return { disabled: true, label: "Sold out", tone: "off" };
+    const left = remainingFor(selectedDate, t.startTime);
+    if (left === 0) return { disabled: true, label: "Sold out", tone: "off" };
+    if (left != null && left < seats) return { disabled: true, label: "Not enough spots", tone: "off" };
+    if (left != null && left <= ALMOST_FULL_AT) return { disabled: false, label: "Almost full", tone: "low" };
+    return { disabled: false, label: "Available", tone: "ok" };
+  }
 
-  const isSelectedWithinLeadTime = Boolean(
-    selectedDate &&
-      selectedSlot?.startTime &&
-      isWithinMinimumLeadTime(selectedDate, selectedSlot.startTime)
-  );
-
-  const isSelectedBlocked = selectedSlot?.startTime
-    ? blockedSlotsForSelectedDay.has(selectedSlot.startTime)
-    : false;
-
+  const selectedState = selectedSlot ? slotState(selectedSlot) : null;
   const isComplete = Boolean(
-    selectedDate &&
-      slot &&
-      !isSelectedBlocked &&
-      !isSelectedWithinLeadTime &&
-      seats >= 2 &&
-      seats <= maxGuestsSelectable
+    selectedDate && selectedSlot && !selectedState?.disabled && seats >= 2 && seats <= maxGuestsSelectable
   );
+
+  // 6 PM: solo adultos.
+  useEffect(() => {
+    if (!isSunsetSelected) return;
+    setChildren(0);
+    setBabies(0);
+  }, [isSunsetSelected]);
 
   // Ajustar el desglose cuando cambia la disponibilidad del slot.
   useEffect(() => {
-    if (!isTour2) return;
-
-    if (maxGuestsSelectable <= 0) {
-      setAdults(1);
-      setChildren(0);
-      setBabies(0);
-      return;
-    }
-
+    if (!isTour2 || maxGuestsSelectable <= 0) return;
     setAdults((prev) => Math.max(1, Math.min(prev, maxGuestsSelectable)));
   }, [isTour2, maxGuestsSelectable]);
 
   useEffect(() => {
     if (!isTour2 || maxGuestsSelectable <= 0) return;
-    setChildren((prev) =>
-      Math.max(0, Math.min(prev, maxGuestsSelectable - adults))
-    );
+    setChildren((prev) => Math.max(0, Math.min(prev, maxGuestsSelectable - adults)));
   }, [isTour2, maxGuestsSelectable, adults]);
 
   // Cada bebé debe ir acompañado por un adulto.
@@ -263,16 +209,11 @@ export default function ReserveTourCard({ tour, reseller = null }) {
 
   const customScheduleWhatsAppUrl = useMemo(() => {
     if (!selectedDate) return null;
-
     const tourName = tour?.title || tour?.name || "the tour";
     const message =
       `Hello! I selected ${selectedDate} for ${tourName}. ` +
-      "Do you have a custom time schedule available for that day? " +
-      "I would also like to request extra options not listed on the booking page.";
-
-    return `https://wa.me/${whatsappPhoneE164}?text=${encodeURIComponent(
-      message
-    )}`;
+      "Do you have a custom time or a private tour available for that day?";
+    return `https://wa.me/${whatsappPhoneE164}?text=${encodeURIComponent(message)}`;
   }, [selectedDate, tour, whatsappPhoneE164]);
 
   async function handleConfirm() {
@@ -282,41 +223,43 @@ export default function ReserveTourCard({ tour, reseller = null }) {
       setError("tourId inválido (tour.id no viene bien).");
       return;
     }
-    if (!selectedDate || !selectedSlot?.startTime) return;
+    if (!selectedDate || !selectedSlot) return;
 
-    if (isWithinMinimumLeadTime(selectedDate, selectedSlot.startTime)) {
-      setError("Las reservas deben hacerse con al menos 2 horas de anticipación.");
-      return;
-    }
-
-    if (blockedSlotsForSelectedDay.has(selectedSlot.startTime)) {
-      setError("Ese horario ya está ocupado. Elegí otro.");
-      return;
-    }
-
-    if (isTour2 && seats > maxGuestsSelectable) {
+    if (isSlotClosed(selectedDate, selectedSlot)) {
       setError(
-        maxGuestsSelectable <= 0
-          ? "Ese horario ya no tiene espacios disponibles."
-          : `Solo quedan ${maxGuestsSelectable} espacios para ese horario.`
+        selectedSlot.sunset
+          ? "The 6 PM ride can be booked the same day only until 3 PM."
+          : "Bookings must be made at least 2 hours in advance."
       );
       return;
     }
 
-    const payload = {
-      tourId,
-      tourDate: selectedDate,
-      startTime: selectedSlot.startTime,
-      adults,
-      children,
-      babies,
-      resellerId: reseller?.id ?? null,
-    };
-
     try {
       setLoading(true);
 
-      const response = await createBooking(payload);
+      // Confirmar con el servidor que el día/horario sigue disponible antes
+      // de pasar al pago (por si alguien reservó mientras tanto).
+      if (isTour2) {
+        const fresh = await getAvailabilityBlocked({ tourId, from: selectedDate, to: selectedDate });
+        const day = (fresh?.days ?? []).find((d) => String(d.date).trim() === selectedDate);
+        const left = day?.slotRemaining?.[selectedSlot.startTime];
+        const blocked = (day?.blocked ?? []).includes(selectedSlot.startTime);
+        if (blocked || (left != null && Number(left) < seats)) {
+          setError("Sorry, that time just filled up. Please pick another time or date.");
+          loadMonthAvailability(new Date(`${selectedDate}T12:00:00`));
+          return;
+        }
+      }
+
+      const response = await createBooking({
+        tourId,
+        tourDate: selectedDate,
+        startTime: selectedSlot.startTime,
+        adults,
+        children,
+        babies,
+        resellerId: reseller?.id ?? null,
+      });
       const data = response?.data ?? response;
       const newBookingId = data?.id;
 
@@ -326,248 +269,183 @@ export default function ReserveTourCard({ tour, reseller = null }) {
       }
 
       // El botón de salir en PaymentPage regresa aquí (carrito), no al home.
-      const backTo = reseller?.id
-        ? `/reseller/${reseller.id}`
-        : `/checkout?tourType=${tourId}`;
+      const backTo = reseller?.id ? `/reseller/${reseller.id}` : `/checkout?tourType=${tourId}`;
       navigate(`/payment/${newBookingId}`, { state: { backTo } });
     } catch (e) {
-      console.error("Booking error:", e);
-      console.error("status:", e?.response?.status);
-      console.error("data:", e?.response?.data);
-
-      const backendMsg =
-        e?.response?.data?.message || e?.response?.data?.error?.message || null;
-
+      console.error("Booking error:", e?.response?.status, e?.response?.data);
+      const backendMsg = e?.response?.data?.message || e?.response?.data?.error?.message || null;
       setError(backendMsg || e?.message || "No se pudo crear la reserva.");
     } finally {
       setLoading(false);
     }
   }
 
-  return (
-    <aside className="w-full md:max-w-sm rounded-2xl border border-gray-200 bg-white shadow-sm h-fit mt-4 md:mt-0">
-      <div className="flex items-center justify-between border-b border-gray-100 px-6 pt-5 pb-2">
-        <div>
-          <h3 className="text-lg font-semibold text-gray-900">Book Tour</h3>
-        </div>
+  const toneText = { ok: "text-emerald-700", low: "text-amber-600", off: "text-gray-400" };
+  const toneDot = { ok: "bg-emerald-500", low: "bg-amber-500", off: "bg-gray-300" };
 
+  return (
+    <aside className="w-full h-fit mt-4 overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-[0_10px_35px_rgba(6,78,59,0.10)] md:mt-0 md:max-w-sm">
+      <div className="flex items-end justify-between bg-gradient-to-br from-emerald-50 to-white px-5 pb-3 pt-4">
+        <h3 className="text-lg font-bold text-gray-900">Book Tour</h3>
         <div className="text-right">
           <div className="flex items-baseline justify-end gap-1">
             {discountPct > 0 && (
-              <span className="text-sm text-gray-500 line-through decoration-red-500 decoration-2">
-                ${tour.price}
-              </span>
+              <span className="text-sm text-gray-500 line-through decoration-red-500 decoration-2">${tour.price}</span>
             )}
-            <span className="text-2xl font-bold text-emerald-600">
-              ${fmtPrice(adultPrice)}
-            </span>
+            <span className="text-2xl font-bold text-emerald-600">${fmtPrice(adultPrice)}</span>
             <span className="text-sm text-gray-500">/ adult</span>
           </div>
           {childPrice !== adultPrice && (
-            <p className="text-xs text-gray-500">
-              Kids (4–12) ${fmtPrice(childPrice)} · Babies free
-            </p>
+            <p className="text-[11px] text-gray-500">Kids (4–12) ${fmtPrice(childPrice)} · Babies free</p>
           )}
         </div>
       </div>
 
-      <div className="space-y-6 px-6 py-6">
-        <section className="space-y-3">
+      <div className="space-y-5 px-5 py-5">
+        <section className="space-y-2">
           <label className="flex items-center gap-2 text-sm font-semibold text-gray-800">
             <FiCalendar className="h-4 w-4 text-emerald-600" />
             Select a date
           </label>
-
-          <div className="-mx-6">
-            <CalendarPicker
-              selected={selectedDate}
-              disabledDaysSet={fullDays}
-              onMonthChange={(m) => {
-                setVisibleMonth(m);
-                loadMonthAvailability(m);
-              }}
-              onSelect={(ymd) => {
-                setSelectedDate(ymd);
-                setSlot(null);
-              }}
-            />
-          </div>
+          <BookingCalendar
+            selected={selectedDate}
+            fullDaysSet={fullDays}
+            loading={monthLoading}
+            onMonthChange={(m) => loadMonthAvailability(m)}
+            onSelect={(ymd) => {
+              setSelectedDate(ymd);
+              setSlot(null);
+              setError("");
+            }}
+          />
         </section>
 
         {selectedDate && (
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-                <FiClock className="h-4 w-4 text-emerald-600" />
-                Select a time
-              </label>
+          <section key={selectedDate} className="nt-fade-in space-y-2">
+            <label className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+              <FiClock className="h-4 w-4 text-emerald-600" />
+              Select a time
+            </label>
 
-              {slot ? (
-                <button
-                  type="button"
-                  onClick={() => setSlot(null)}
-                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline underline-offset-2"
-                >
-                  Change time
-                </button>
-              ) : null}
-            </div>
-
-            <div className="grid gap-3">
-              {visibleSlots.map((t) => {
+            <div className="grid grid-cols-2 gap-2">
+              {timeSlots.map((t, i) => {
                 const active = slot === t.id;
-
-                const isPastByClock = isWithinMinimumLeadTime(
-                  selectedDate,
-                  t.startTime
-                );
-
-                const isBlocked =
-                  blockedSlotsForSelectedDay.has(t.startTime) || isPastByClock;
-
+                const st = slotState(t);
                 return (
                   <button
                     key={t.id}
                     type="button"
-                    disabled={isBlocked}
+                    disabled={st.disabled}
                     onClick={() => setSlot(t.id)}
+                    style={{ animationDelay: `${i * 50}ms` }}
                     className={[
-                      "group flex w-full items-center justify-between rounded-xl border px-4 py-3 text-sm transition",
-                      "focus:outline-none focus:ring-2 focus:ring-emerald-600/30",
-                      isBlocked
-                        ? "cursor-not-allowed opacity-40 border-gray-200 bg-gray-50"
+                      "nt-rise relative flex flex-col rounded-2xl border px-3 py-2.5 text-left transition duration-200",
+                      "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/30",
+                      st.disabled
+                        ? "cursor-not-allowed border-gray-100 bg-gray-50"
                         : active
-                        ? "border-emerald-600 bg-emerald-50"
-                        : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50",
+                        ? "border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600"
+                        : t.sunset
+                        ? "border-amber-200 bg-gradient-to-br from-amber-50/80 to-white hover:-translate-y-0.5 hover:border-amber-400 active:scale-[0.97]"
+                        : "border-gray-200 bg-white hover:-translate-y-0.5 hover:border-emerald-400 active:scale-[0.97]",
                     ].join(" ")}
                   >
-                    <span
-                      className={
-                        active ? "font-medium text-gray-900" : "text-gray-700"
-                      }
-                    >
-                      {t.label}
+                    {t.sunset && (
+                      <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-700">
+                        <FiSunset className="h-3 w-3" /> Sunset
+                      </span>
+                    )}
+                    <span className={["text-[15px] font-bold leading-tight", st.disabled ? "text-gray-400" : "text-gray-900"].join(" ")}>
+                      {t.time}
                     </span>
-
-                    <span
-                      className={[
-                        "grid h-5 w-5 place-items-center rounded-full border-2 transition-colors",
-                        active
-                          ? "border-emerald-600 bg-emerald-600"
-                          : "border-gray-300 bg-white",
-                      ].join(" ")}
-                      aria-hidden="true"
-                    >
-                      {active && (
-                        <span className="h-2 w-2 rounded-full bg-white" />
-                      )}
+                    <span className="text-[11px] text-gray-500">
+                      {t.sunset ? `+$${SUNSET_EXTRA} · Adults only` : t.until}
                     </span>
+                    {st.label && (
+                      <span className={["mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold", toneText[st.tone]].join(" ")}>
+                        <span className={["h-1.5 w-1.5 rounded-full", toneDot[st.tone]].join(" ")} />
+                        {st.label}
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
 
-            {slot ? (
-              <p className="text-xs text-gray-500">
-                Selected:{" "}
-                <span className="font-semibold text-gray-700">
-                  {selectedSlot?.label}
-                </span>
-                {isSelectedBlocked || isSelectedWithinLeadTime ? (
-                  <span className="ml-2 font-semibold text-red-600">
-                    (Not available)
-                  </span>
-                ) : null}
+            {isSunsetSelected && (
+              <p className="nt-fade-in rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-800">
+                Sunset ride: ${fmtPrice(sunsetPrice)} per adult. Adults only (ages 12+). Same-day bookings close at 3 PM.
               </p>
-            ) : null}
+            )}
 
-            {slot && isTour2 && selectedDate ? (
-              <p className="-mt-1 text-xs text-gray-400">
-                {maxGuestsSelectable <= 0
-                  ? "No spots left for this selected time."
-                  : `${maxGuestsSelectable} spot${maxGuestsSelectable === 1 ? "" : "s"} left for this selected time.`}
-              </p>
-            ) : null}
-
-            {customScheduleWhatsAppUrl && !slot ? (
+            {customScheduleWhatsAppUrl && !slot && (
               <a
                 href={customScheduleWhatsAppUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-1 inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                className="block text-center text-xs font-semibold text-emerald-700 underline decoration-emerald-300 underline-offset-4 hover:decoration-emerald-600"
               >
-                Ask for a custom tour on WhatsApp
+                Want a private tour or another time? Ask on WhatsApp
               </a>
-            ) : null}
+            )}
           </section>
         )}
 
-        <section className="space-y-3">
+        <section className="space-y-2">
           <label className="flex items-center gap-2 text-sm font-semibold text-gray-800">
             <FiUsers className="h-4 w-4 text-emerald-600" />
             Guests
           </label>
 
-          <div className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
+          <div className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
             <GuestCounterRow
               label="Adults"
-              sublabel={`Ages 13+ · $${fmtPrice(adultPrice)}`}
+              sublabel={`Ages 13+ · $${fmtPrice(adultPriceNow)}`}
               value={adults}
               onDecrease={() => setAdults((a) => Math.max(1, a - 1))}
               onIncrease={() => setAdults((a) => a + 1)}
               decreaseDisabled={adults <= 1 || seats <= 2 || loading}
-              increaseDisabled={
-                seats >= maxGuestsSelectable || loading || maxGuestsSelectable <= 0
-              }
+              increaseDisabled={seats >= maxGuestsSelectable || loading || maxGuestsSelectable <= 0}
             />
-
             <GuestCounterRow
               label="Children"
-              sublabel={`Ages 4–12 · $${fmtPrice(childPrice)}`}
+              sublabel={isSunsetSelected ? "Not available at 6 PM" : `Ages 4–12 · $${fmtPrice(childPrice)}`}
               value={children}
               onDecrease={() => setChildren((c) => Math.max(0, c - 1))}
               onIncrease={() => setChildren((c) => c + 1)}
               decreaseDisabled={children <= 0 || seats <= 2 || loading}
               increaseDisabled={
-                seats >= maxGuestsSelectable || loading || maxGuestsSelectable <= 0
+                isSunsetSelected || seats >= maxGuestsSelectable || loading || maxGuestsSelectable <= 0
               }
             />
-
             <GuestCounterRow
               label="Babies"
-              sublabel="Under 4 · Free, rides with an adult"
+              sublabel={isSunsetSelected ? "Not available at 6 PM" : "Under 4 · Free, rides with an adult"}
               value={babies}
               onDecrease={() => setBabies((b) => Math.max(0, b - 1))}
               onIncrease={() => setBabies((b) => Math.min(adults, b + 1))}
               decreaseDisabled={babies <= 0 || loading}
-              increaseDisabled={babies >= adults || loading}
+              increaseDisabled={isSunsetSelected || babies >= adults || loading}
             />
           </div>
         </section>
 
-        <section className="rounded-xl bg-gray-50 px-4 py-4 text-sm">
-          <div className="space-y-2">
+        <section className="rounded-2xl bg-gray-50 px-4 py-3 text-sm">
+          <div className="space-y-1.5">
             <div className="flex justify-between text-gray-600">
               <span>
-                ${adultPrice} x {adults} {adults === 1 ? "adult" : "adults"}
+                ${fmtPrice(adultPriceNow)} x {adults} {adults === 1 ? "adult" : "adults"}
               </span>
-              <span className="font-medium text-gray-900">
-                ${round2(adults * adultPrice)}
-              </span>
+              <span className="font-medium text-gray-900">${round2(adults * adultPriceNow)}</span>
             </div>
-
             {children > 0 && (
               <div className="flex justify-between text-gray-600">
                 <span>
-                  ${childPrice} x {children}{" "}
-                  {children === 1 ? "child" : "children"}
+                  ${fmtPrice(childPrice)} x {children} {children === 1 ? "child" : "children"}
                 </span>
-                <span className="font-medium text-gray-900">
-                  ${round2(children * childPrice)}
-                </span>
+                <span className="font-medium text-gray-900">${round2(children * childPrice)}</span>
               </div>
             )}
-
             {babies > 0 && (
               <div className="flex justify-between text-gray-600">
                 <span>
@@ -577,12 +455,9 @@ export default function ReserveTourCard({ tour, reseller = null }) {
               </div>
             )}
           </div>
-
-          <div className="mt-3 border-t border-gray-200 pt-3">
-            <div className="flex justify-between text-base font-semibold">
-              <span className="text-gray-900">Total</span>
-              <span className="text-emerald-600">${total}</span>
-            </div>
+          <div className="mt-2 flex justify-between border-t border-gray-200 pt-2 text-base font-semibold">
+            <span className="text-gray-900">Total</span>
+            <span key={total} className="nt-fade-in text-emerald-600">${total}</span>
           </div>
         </section>
 
@@ -591,26 +466,26 @@ export default function ReserveTourCard({ tour, reseller = null }) {
           disabled={!isComplete || loading}
           onClick={handleConfirm}
           className={[
-            "w-full rounded-xl py-3 text-sm font-semibold transition",
-            "focus:outline-none focus:ring-2 focus:ring-emerald-600/30",
+            "w-full rounded-2xl py-3 text-sm font-semibold transition duration-200",
+            "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/30",
             isComplete && !loading
-              ? "bg-emerald-600 text-white hover:bg-emerald-700"
+              ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/25 hover:bg-emerald-700 active:scale-[0.98]"
               : "cursor-not-allowed bg-gray-200 text-gray-500",
           ].join(" ")}
         >
           {loading
-            ? "Creating booking..."
+            ? "Checking availability..."
             : isComplete
             ? "Confirm Booking"
-            : "Select a date and time"}
+            : !selectedDate
+            ? "Select a date"
+            : "Select a time"}
         </button>
 
         {error ? (
-          <p className="text-center text-xs text-red-600">{error}</p>
+          <p className="nt-fade-in text-center text-xs text-red-600">{error}</p>
         ) : (
-          <p className="text-center text-xs text-gray-400">
-            You won&apos;t be charged yet
-          </p>
+          <p className="text-center text-xs text-gray-400">You won&apos;t be charged yet</p>
         )}
       </div>
     </aside>

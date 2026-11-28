@@ -35,7 +35,7 @@ const TOUR_DURATION_MINUTES = 120;
 
 // Tours reservables (para el alta manual). Si crece, traer del backend.
 const TOURS = [
-  { id: 2, name: "Horseback Riding", slots: ["08:00", "12:00", "15:00"] },
+  { id: 2, name: "Horseback Riding", slots: ["08:00", "12:00", "15:00", "18:00"] },
   { id: 1, name: "Night Walk", slots: ["18:00", "20:00"] },
 ];
 

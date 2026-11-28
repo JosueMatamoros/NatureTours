@@ -2,27 +2,27 @@ import { FaTripadvisor, FaGoogle, FaStar } from "react-icons/fa";
 import { FiArrowUpRight } from "react-icons/fi";
 
 // ── Reseñas por plataforma ───────────────────────────────────────────────────
-// Datos reales confirmados (nov 2026). Actualizá aquí cuando cambien.
+// Datos reales confirmados (28 nov 2026). Actualizá aquí cuando cambien.
 const PLATFORMS = [
   {
     id: "getyourguide",
     label: "GetYourGuide",
-    rating: 5.0,
-    reviews: 84,
+    rating: 4.9,
+    reviews: 128,
     url: "https://www.getyourguide.com/es-es/san-ramon-costa-rica-l269637/la-fortuna-paseo-a-caballo-con-cruce-del-rio-t1246580/",
   },
   {
     id: "tripadvisor",
     label: "Tripadvisor",
     rating: 5.0,
-    reviews: 51,
+    reviews: 76,
     url: "https://www.tripadvisor.com/AttractionProductReview-g17484635-d34402371-Horseback_Riding_Adventure_in_La_Fortuna_with_River_Crossings-La_Fortuna_La_Fort.html",
   },
   {
     id: "google",
     label: "Google",
     rating: 5.0,
-    reviews: 252,
+    reviews: 275,
     url: "https://maps.app.goo.gl/4tou36QDncguSgq96",
   },
 ];
@@ -101,7 +101,7 @@ export default function RatingsSection() {
             Traveler reviews
           </p>
           <h2 className="text-3xl font-extrabold tracking-tight text-[#2B241D] sm:text-4xl lg:text-5xl">
-            A perfect 5-star rating
+            Top-rated by 470+ travelers
           </h2>
           <p className="mx-auto mt-4 text-base leading-relaxed text-emerald-900/70 sm:text-lg">
             Hundreds of travelers give us top marks on GetYourGuide, Tripadvisor

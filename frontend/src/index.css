@@ -90,6 +90,19 @@ html, body, #root {
 }
 .nt-flash { animation: nt-flash 5s ease-out both; }
 
+
+/* Sitio público: animaciones livianas (solo CSS + IntersectionObserver). */
+@keyframes nt-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes nt-rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+.nt-fade-in { animation: nt-fade-in 0.35s ease-out both; }
+.nt-rise { animation: nt-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Reveal al hacer scroll: el estado oculto lo pone JS solo a lo que está fuera
+   de pantalla, así el HTML prerenderizado (SEO) siempre se ve completo. */
+.nt-sr-hidden { opacity: 0; transform: translateY(24px); }
+.nt-sr-in { opacity: 1; transform: none; transition: opacity 0.7s ease-out, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
 @media (prefers-reduced-motion: reduce) {
+  .nt-fade-in, .nt-rise, .nt-sr-in { animation: none; transition: none; }
+  .nt-sr-hidden { opacity: 1; transform: none; }
   .nt-reveal, .nt-pop, .nt-glow, .nt-nc-backdrop, .nt-nc-panel, .nt-nc-card { animation: none; }
 }

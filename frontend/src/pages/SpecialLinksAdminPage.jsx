@@ -34,6 +34,7 @@ const SLOTS = {
     { value: "08:00", label: "8:00 AM" },
     { value: "12:00", label: "12:00 MD" },
     { value: "15:00", label: "3:00 PM" },
+    { value: "18:00", label: "6:00 PM" },
   ],
 };
 

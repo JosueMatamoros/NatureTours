@@ -2,20 +2,12 @@
 import { pool } from "../db.js";
 import { createBookingSchema, bookingIdSchema} from "../schemas/bookings.schema.js";
 import {
-  nowPlusMsInBusinessZone,
-  parseBookingDateTimeMs,
-} from "../utils/businessTime.js";
-
-const TOUR1_SLOTS = ["18:00", "20:00"];
-const TOUR2_SLOTS = ["08:00", "12:00", "15:00"];
-const TOUR2_CAPACITY = 16;
-const MIN_BOOKING_LEAD_TIME_MS = 2 * 60 * 60 * 1000;
-
-function slotsForTour(tourId) {
-  if (tourId === 1) return TOUR1_SLOTS;
-  if (tourId === 2) return TOUR2_SLOTS;
-  return TOUR1_SLOTS;
-}
+  slotsForTour,
+  TOUR2_CAPACITY,
+  isSlotClosed,
+  isSunset,
+  SUNSET_SURCHARGE,
+} from "../utils/tourSlots.js";
 
 const BOOKING_HOLD_MINUTES = 20;
 
@@ -57,13 +49,20 @@ export async function insertPendingBooking({
     });
   }
 
-  const bookingStartMs = parseBookingDateTimeMs(tourDate, startTime);
-  const minLeadTimeMs = nowPlusMsInBusinessZone(MIN_BOOKING_LEAD_TIME_MS).toMillis();
-
-  if (!Number.isFinite(bookingStartMs) || bookingStartMs <= minLeadTimeMs) {
+  if (isSlotClosed(tourId, tourDate, startTime)) {
     return reply(400, {
       ok: false,
-      message: "Las reservas deben hacerse con al menos 2 horas de anticipación.",
+      message: isSunset(tourId, startTime)
+        ? "La cabalgata de las 6 PM se reserva el mismo día solo hasta las 3 PM."
+        : "Las reservas deben hacerse con al menos 2 horas de anticipación.",
+    });
+  }
+
+  // 6 PM: solo adultos.
+  if (isSunset(tourId, startTime) && (children > 0 || babies > 0)) {
+    return reply(400, {
+      ok: false,
+      message: "La cabalgata de las 6 PM es solo para adultos (12+).",
     });
   }
 
@@ -85,6 +84,17 @@ export async function insertPendingBooking({
           message: "Reseller inválido o inactivo.",
         });
       }
+    }
+
+    // 6 PM: precio de adulto + recargo (con el descuento del reseller, si hay).
+    if (isSunset(tourId, startTime) && customSubtotal == null) {
+      const priceQ = await client.query(
+        `select round((t.price + $2) * (100 - coalesce(greatest(30 - r.commission, 0), 0)) / 100, 2) as p
+         from tours t left join resellers r on r.id = $3
+         where t.id = $1`,
+        [tourId, SUNSET_SURCHARGE, resellerId || null]
+      );
+      customSubtotal = Number(priceQ.rows[0].p) * adults;
     }
 
     // Limpiar pendientes vencidos para calcular disponibilidad real.
@@ -225,7 +235,7 @@ export async function getBookingById(req, res) {
       select
         b.id, b.tour_id, t.name as tour_name,
         -- Precios por persona con descuento de reseller aplicado (si hay).
-        round(t.price * (100 - coalesce(greatest(30 - r.commission, 0), 0)) / 100, 2) as tour_price,
+        round((t.price + case when b.tour_id = 2 and b.start_time = '18:00' then 20 else 0 end) * (100 - coalesce(greatest(30 - r.commission, 0), 0)) / 100, 2) as tour_price,
         round(coalesce(t.child_price, t.price) * (100 - coalesce(greatest(30 - r.commission, 0), 0)) / 100, 2) as tour_child_price,
         b.reseller_id, b.custom_subtotal, b.special_link_id,
         b.tour_date, b.start_time, b.guests,

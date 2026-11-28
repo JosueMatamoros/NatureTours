@@ -1,30 +1,9 @@
 import { pool } from "../db.js";
-import {
-  nowPlusMsInBusinessZone,
-  parseBookingDateTimeMs,
-  todayYmdInBusinessZone,
-} from "../utils/businessTime.js";
+import { todayYmdInBusinessZone } from "../utils/businessTime.js";
+import { slotsForTour, TOUR2_CAPACITY, isSlotClosed } from "../utils/tourSlots.js";
 
-// Tour 1: slots fijos
-const TOUR1_SLOTS = ["18:00", "20:00"];
-
-// Tour 2: slots fijos
-const TOUR2_SLOTS = ["08:00", "12:00", "15:00"];
-const TOUR2_CAPACITY = 16;
-const MIN_BOOKING_LEAD_TIME_MS = 2 * 60 * 60 * 1000;
-
-function slotsForTour(tourId) {
-  if (tourId === 1) return TOUR1_SLOTS;
-  if (tourId === 2) return TOUR2_SLOTS;
-  return TOUR1_SLOTS;
-}
-
-function getBlockedLeadTimeSlots(date, candidateSlots) {
-  const slotCutoffMs = nowPlusMsInBusinessZone(MIN_BOOKING_LEAD_TIME_MS).toMillis();
-  return candidateSlots.filter((slot) => {
-    const slotMs = parseBookingDateTimeMs(date, slot);
-    return Number.isFinite(slotMs) && slotMs <= slotCutoffMs;
-  });
+function getBlockedLeadTimeSlots(tourId, date, candidateSlots) {
+  return candidateSlots.filter((slot) => isSlotClosed(tourId, date, slot));
 }
 
 export async function getBlockedByRange(req, res) {
@@ -185,7 +164,7 @@ export async function getBlockedByRange(req, res) {
 
     const todayYMD = todayYmdInBusinessZone();
     if (todayYMD >= from.trim() && todayYMD <= to.trim()) {
-      const leadTimeBlocked = getBlockedLeadTimeSlots(todayYMD, candidateSlots);
+      const leadTimeBlocked = getBlockedLeadTimeSlots(tourId, todayYMD, candidateSlots);
 
       if (leadTimeBlocked.length > 0) {
         if (!map.has(todayYMD)) {

@@ -15,6 +15,7 @@ import HorsesSection from "../sections/HorsesSection";
 import { useSEO, SEO_CONFIG } from "../hooks/useSEO";
 import InstagramSection from "../sections/InstagramSection";
 import RatingsSection from "../sections/RatingsSection";
+import Reveal from "../components/ui/Reveal";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -26,10 +27,10 @@ export default function Home() {
     >
       <Navbar variant="overlay" />
       <HeroSection />
-      <ToursSection />
-       <InstagramSection />
-      <RatingsSection />
-      <TourImagesBento
+      <Reveal><ToursSection /></Reveal>
+       <Reveal><InstagramSection /></Reveal>
+      <Reveal><RatingsSection /></Reveal>
+      <Reveal><TourImagesBento
         images={[
           "/tours/bento/image1.webp",
           "/tours/bento/image2.webp",
@@ -38,7 +39,7 @@ export default function Home() {
           "/tours/bento/image5.webp",
           "/tours/bento/image6.webp",
         ]}
-      />
+      /></Reveal>
       <div className="w-full  flex justify-center sm:-mt-8">
         <Link
           to={PATHS.horseback}
@@ -48,8 +49,8 @@ export default function Home() {
           <FiArrowRight className="h-4 w-4" />
         </Link>
       </div>
-      <AboutUsSection />
-      <HorsesSection limit={3} />
+      <Reveal><AboutUsSection /></Reveal>
+      <Reveal><HorsesSection limit={3} /></Reveal>
       <div className="w-full  flex justify-center mt-4">
         <button
           type="button"
@@ -61,8 +62,8 @@ export default function Home() {
         </button>
       </div>
 
-      <MapSection />
-      <FAQSection />
+      <Reveal><MapSection /></Reveal>
+      <Reveal><FAQSection /></Reveal>
       <Footer />
       <WhatsAppButton />
     </div>

@@ -20,7 +20,7 @@ import { getPayments } from "../../services/payments.api";
 
 const TOUR_ID = 2;
 const TOUR2_CAPACITY = 16;
-const SLOTS = ["08:00", "12:00", "15:00"];
+const SLOTS = ["08:00", "12:00", "15:00", "18:00"];
 const TOUR_NAME = "La Fortuna: Horseback Riding Tour with River Crossing";
 const TOUR_IMG = "/tours/familyHorsebackRiding.webp";
 
