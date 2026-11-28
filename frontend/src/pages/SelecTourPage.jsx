@@ -1,4 +1,4 @@
-import { HiOutlineClock } from "react-icons/hi2";
+import { HiOutlineClock, HiOutlineMapPin } from "react-icons/hi2";
 import { FiArrowRight } from "react-icons/fi";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../components/home/Navbar";
@@ -11,8 +11,6 @@ const TOURS = [
   {
     id: 2,
     title: "Horseback Riding Tour",
-    // En móvil el título se parte aquí para que no quede "Tour" solo.
-    titleParts: ["Horseback", "Riding Tour"],
     description:
       "Enjoy a memorable horseback riding experience along scenic forest trails and crystal-clear rivers. Ride through lush tropical landscapes, spot local wildlife, and take in the natural beauty that makes Costa Rica truly unforgettable.",
     image: "/tours/familyHorsebackRiding.webp",
@@ -21,6 +19,7 @@ const TOURS = [
     objectPosition: "object-[center_65%]",
     available: true,
     cta: "Select date",
+    where: "Forest & rivers",
     infoHref: PATHS.horseback, // página con el detalle completo del tour
   },
   {
@@ -35,6 +34,7 @@ const TOURS = [
     available: false,
     cta: "Coming soon",
     badge: "Coming Soon",
+    where: "Rainforest",
     infoHref: NIGHT_WALK_LIVE ? PATHS.nightWalk : null,
   },
 ];
@@ -71,97 +71,84 @@ export default function SelecTour() {
             return (
               <article
                 key={tour.id}
-                className="group relative overflow-hidden rounded-3xl bg-white shadow-[0_20px_50px_rgba(0,0,0,0.12)] ring-1 ring-black/5 transition-transform duration-300 hover:scale-[1.02]"
+                className="group relative flex flex-col overflow-hidden rounded-3xl bg-white shadow-[0_10px_30px_rgba(6,78,59,0.10)] ring-1 ring-black/5 transition duration-500 hover:-translate-y-1 hover:shadow-[0_22px_50px_rgba(6,78,59,0.16)]"
               >
-                {/* IMAGE */}
-                <div className="relative h-[320px]">
+                {/* IMAGE: limpia, nada encima que tape a la gente */}
+                <div className="relative h-[260px] overflow-hidden sm:h-[300px]">
                   <img
                     src={tour.image}
                     alt={tour.title}
-                    className={`h-full w-full object-cover ${tour.objectPosition} ${
+                    className={`h-full w-full object-cover ${tour.objectPosition} transition duration-700 ease-out group-hover:scale-105 ${
                       isDisabled ? "grayscale" : ""
                     }`}
                     loading="lazy"
                   />
-
-                  {/* Overlay gradient */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
-
-                  {/* Coming Soon badge */}
                   {tour.badge && (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="rounded-2xl bg-amber-500 px-8 py-3 text-base font-semibold text-white shadow-lg">
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/25">
+                      <span className="rounded-full bg-amber-400 px-6 py-2 text-sm font-bold uppercase tracking-wider text-amber-950 shadow-lg">
                         {tour.badge}
                       </span>
                     </div>
                   )}
-
-                  {/* Duration */}
-                  <div className="absolute bottom-6 left-6 inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-sm font-medium text-slate-900 shadow">
-                    <HiOutlineClock className="h-5 w-5 text-emerald-700" />
-                    {tour.duration}
-                  </div>
-
-                  {/* Price */}
-                  <div className="absolute bottom-6 right-6 rounded-full bg-white/95 px-4 py-2 text-sm font-semibold text-emerald-700 shadow">
-                    ${tour.price}{" "}
-                    <span className="font-normal text-slate-500">
-                      / persona
-                    </span>
-                  </div>
                 </div>
 
-                {/* DESCRIPTION */}
-                <div className="px-6 pt-5 text-slate-600">
-                  <p className="text-sm leading-6">{tour.description}</p>
+                {/* CONTENT */}
+                <div className="flex flex-1 flex-col p-5 sm:p-6">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600/80">
+                    La Fortuna · Arenal
+                  </p>
+                  <h3 className="mt-1 text-2xl font-bold tracking-tight text-emerald-900">{tour.title}</h3>
 
-                  {/* Único enlace de la tarjeta que va al detalle del tour;
-                      z-20 para quedar sobre el overlay de reserva. */}
+                  <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">{tour.description}</p>
+
+                  {/* Único enlace que va al detalle; z-20 sobre el overlay */}
                   {tour.infoHref && (
                     <Link
                       to={tour.infoHref}
-                      className="relative z-20 mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 underline decoration-emerald-300 underline-offset-4 transition hover:decoration-emerald-600"
+                      className="group/more relative z-20 mt-1 inline-flex w-fit items-center gap-1 text-sm font-semibold text-emerald-700"
                     >
                       See tour details
-                      <FiArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                      <FiArrowRight className="h-4 w-4 transition-transform group-hover/more:translate-x-1" />
                     </Link>
                   )}
-                </div>
 
-                {/* FOOTER */}
-                <div className="flex items-center justify-between gap-4 px-6 pb-6 pt-3">
-                  <h3 className="text-2xl font-semibold tracking-tight text-slate-900">
-                    {tour.titleParts ? (
-                      <>
-                        {tour.titleParts[0]}
-                        <br className="sm:hidden" />{" "}
-                        {tour.titleParts[1]}
-                      </>
-                    ) : (
-                      tour.title
-                    )}
-                  </h3>
+                  {/* Datos */}
+                  <div className="mb-5 mt-4 grid grid-cols-2 rounded-2xl bg-gradient-to-br from-emerald-50 via-[#F5F5F0] to-[#F5F5F0] p-1.5 ring-1 ring-emerald-100/70">
+                    <Fact icon={HiOutlineClock} label="Duration" value={tour.duration} />
+                    <Fact icon={HiOutlineMapPin} label="Where" value={tour.where} />
+                  </div>
 
-                  <button
-                    disabled={isDisabled}
-                    onClick={() => {
-                      if (isDisabled) return;
-                      navigate(`/checkout?tourType=${tour.id}`);
-                    }}
-                    className={[
-                      "relative z-20 shrink-0 rounded-full px-6 py-2 text-sm font-semibold transition",
-                      isDisabled
-                        ? "cursor-not-allowed bg-slate-200 text-slate-500"
-                        : "bg-emerald-700 text-white hover:bg-emerald-800",
-                    ].join(" ")}
-                  >
-                    {tour.cta}
-                  </button>
+                  {/* Precio + botón */}
+                  <div className="mt-auto flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wide text-slate-400">From</div>
+                      <div className="flex items-baseline gap-1">
+                        <span className={`text-2xl font-bold ${isDisabled ? "text-slate-400" : "text-emerald-600"}`}>${tour.price}</span>
+                        <span className="text-xs text-slate-500">/ person</span>
+                      </div>
+                    </div>
+
+                    <button
+                      disabled={isDisabled}
+                      onClick={() => {
+                        if (isDisabled) return;
+                        navigate(`/checkout?tourType=${tour.id}`);
+                      }}
+                      className={[
+                        "group/btn relative z-20 inline-flex shrink-0 items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition",
+                        isDisabled
+                          ? "cursor-not-allowed bg-slate-100 text-slate-400"
+                          : "bg-emerald-700 text-white shadow-md shadow-emerald-700/20 hover:bg-emerald-800 active:scale-95",
+                      ].join(" ")}
+                    >
+                      {tour.cta}
+                      {!isDisabled && <FiArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Enlace que cubre la tarjeta: tocarla lleva al booking del
-                    tour. Queda bajo el botón y "See tour details"
-                    (z-10 vs z-20), que son los únicos que van a otra parte. */}
+                    tour (z-10, bajo el botón y "See tour details"). */}
                 {!isDisabled && (
                   <Link
                     to={`/checkout?tourType=${tour.id}`}
@@ -178,6 +165,21 @@ export default function SelecTour() {
       <PartnerToursSection />
 
       <Footer />
+    </div>
+  );
+}
+
+function Fact({ icon, label, value }) {
+  const Icon = icon;
+  return (
+    <div className="flex items-center gap-2.5 px-2 py-2">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-100">
+        <Icon className="h-[18px] w-[18px]" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</span>
+        <span className="block truncate text-[13px] font-bold text-slate-800">{value}</span>
+      </span>
     </div>
   );
 }
