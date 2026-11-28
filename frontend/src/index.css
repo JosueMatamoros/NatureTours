@@ -21,7 +21,23 @@ html, body, #root {
 
   /* opcional: te crea la clase .font-caveat automáticamente */
   --font-caveat: "Caveat", cursive;
+
+  /* Propuesta: títulos con una serif orgánica y cálida (Fraunces) */
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
 }
+
+/* ── Propuesta de ambiente ──────────────────────────────────────────
+   Títulos en Fraunces (serif suave, de "familia en el campo"), fondo
+   crema cálido en vez de blanco puro. Para volver atrás basta con
+   borrar este bloque y la fuente en index.html. */
+body { background-color: #FBF9F4; }
+h1, h2, .nt-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 50;
+  letter-spacing: -0.015em;
+}
+h1.font-extrabold, h2.font-extrabold { font-weight: 700; }
 
 /* CAVEAT */
 @font-face {

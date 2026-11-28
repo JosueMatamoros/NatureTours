@@ -29,12 +29,25 @@ const ALMOST_FULL_AT = 4;
 
 const localMs = (ymd, hm) => new Date(`${ymd}T${hm}:00`).getTime();
 
+// Momento en que se cierra la venta de ese horario (ms).
+function slotCloseMs(ymd, slot) {
+  if (slot.cutoff) return localMs(ymd, slot.cutoff);
+  return localMs(ymd, slot.startTime) - MIN_BOOKING_LEAD_TIME_MS;
+}
+
 // ¿Ya cerró la venta de ese horario?
 function isSlotClosed(ymd, slot) {
   if (!ymd || !slot) return false;
-  if (slot.cutoff) return Date.now() >= localMs(ymd, slot.cutoff);
-  const t = localMs(ymd, slot.startTime);
-  return !Number.isFinite(t) || t - Date.now() <= MIN_BOOKING_LEAD_TIME_MS;
+  const close = slotCloseMs(ymd, slot);
+  return !Number.isFinite(close) || Date.now() >= close;
+}
+
+// Falta menos de una hora para que cierre la venta: avisamos "Closing soon".
+const CLOSING_SOON_MS = 60 * 60 * 1000;
+function isClosingSoon(ymd, slot) {
+  if (!ymd || !slot) return false;
+  const left = slotCloseMs(ymd, slot) - Date.now();
+  return left > 0 && left <= CLOSING_SOON_MS;
 }
 
 function monthRangeYMD(dateObj) {
@@ -121,39 +134,71 @@ export default function ReserveTourCard({ tour, reseller = null }) {
     ? dayCapacity
     : Math.max(0, Math.min(selectedSlot?.capacity ?? dayCapacity, remainingForSelectedSlot));
 
-  async function loadMonthAvailability(monthDate) {
+  // Cada mes que se pide queda guardado: volver a él es instantáneo, y el
+  // mes siguiente se pide apenas carga el actual, así al tocar «›» ya está.
+  // Lo guardado se muestra al toque y se refresca por detrás (sin el gris).
+  const monthCache = useRef(new Map());
+
+  function applyMonth(data) {
+    const map = new Map();
+    const set = new Set();
+    const remainingSlotMap = new Map();
+
+    setDayCapacity(Number.isFinite(Number(data?.capacity)) ? Number(data.capacity) : baseCapacity);
+
+    for (const day of data?.days ?? []) {
+      const date = String(day.date).trim();
+      const blocked = (day.blocked ?? []).map((s) => String(s).trim());
+      if (blocked.length > 0) map.set(date, blocked);
+      if (day.isFull) set.add(date);
+
+      const bySlot = new Map();
+      for (const [slotTime, remaining] of Object.entries(day.slotRemaining || {})) {
+        const n = Number(remaining);
+        if (Number.isFinite(n)) bySlot.set(String(slotTime).trim(), Math.max(0, n));
+      }
+      if (bySlot.size > 0) remainingSlotMap.set(date, bySlot);
+    }
+
+    setBlockedByDay(map);
+    setFullDays(set);
+    setRemainingByDateAndSlot(remainingSlotMap);
+  }
+
+  function fetchMonth(monthDate) {
+    const { from, to } = monthRangeYMD(monthDate);
+    const p = getAvailabilityBlocked({ tourId, from, to }).then((data) => {
+      monthCache.current.set(from, { data, at: Date.now() });
+      return data;
+    });
+    return { from, p };
+  }
+
+  function prefetchMonth(monthDate) {
+    const { from } = monthRangeYMD(monthDate);
+    const hit = monthCache.current.get(from);
+    if (hit && Date.now() - hit.at < 60_000) return;
+    fetchMonth(monthDate).p.catch(() => {});
+  }
+
+  async function loadMonthAvailability(monthDate, { fresh = false } = {}) {
     if (!tourId) return;
     const id = ++reqId.current;
-    setMonthLoading(true);
-    const { from, to } = monthRangeYMD(monthDate);
+    const { from } = monthRangeYMD(monthDate);
+    const hit = monthCache.current.get(from);
+
+    if (hit && !fresh) {
+      applyMonth(hit.data);
+      setMonthLoading(false);
+    } else {
+      setMonthLoading(true);
+    }
 
     try {
-      const data = await getAvailabilityBlocked({ tourId, from, to });
+      const data = await fetchMonth(monthDate).p;
       if (id !== reqId.current) return; // llegó tarde: ya se pidió otro mes
-
-      const map = new Map();
-      const set = new Set();
-      const remainingSlotMap = new Map();
-
-      setDayCapacity(Number.isFinite(Number(data?.capacity)) ? Number(data.capacity) : baseCapacity);
-
-      for (const day of data?.days ?? []) {
-        const date = String(day.date).trim();
-        const blocked = (day.blocked ?? []).map((s) => String(s).trim());
-        if (blocked.length > 0) map.set(date, blocked);
-        if (day.isFull) set.add(date);
-
-        const bySlot = new Map();
-        for (const [slotTime, remaining] of Object.entries(day.slotRemaining || {})) {
-          const n = Number(remaining);
-          if (Number.isFinite(n)) bySlot.set(String(slotTime).trim(), Math.max(0, n));
-        }
-        if (bySlot.size > 0) remainingSlotMap.set(date, bySlot);
-      }
-
-      setBlockedByDay(map);
-      setFullDays(set);
-      setRemainingByDateAndSlot(remainingSlotMap);
+      applyMonth(data);
+      prefetchMonth(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 15));
     } catch (e) {
       console.error("availability error:", e);
     } finally {
@@ -176,6 +221,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
     const left = remainingFor(selectedDate, t.startTime);
     if (left === 0) return { disabled: true, label: "Sold out", tone: "off" };
     if (left != null && left < seats) return { disabled: true, label: "Not enough spots", tone: "off" };
+    if (isClosingSoon(selectedDate, t)) return { disabled: false, label: "Closing soon", tone: "soon" };
     if (left != null && left <= ALMOST_FULL_AT) return { disabled: false, label: "Almost full", tone: "low" };
     return { disabled: false, label: "Available", tone: "ok" };
   }
@@ -238,7 +284,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
         const blocked = (day?.blocked ?? []).includes(selectedSlot.startTime);
         if (blocked || (left != null && Number(left) < seats)) {
           setError("Sorry, that time just filled up. Please pick another time or date.");
-          loadMonthAvailability(new Date(`${selectedDate}T12:00:00`));
+          loadMonthAvailability(new Date(`${selectedDate}T12:00:00`), { fresh: true });
           return;
         }
       }
@@ -272,8 +318,8 @@ export default function ReserveTourCard({ tour, reseller = null }) {
     }
   }
 
-  const toneText = { ok: "text-emerald-700", low: "text-amber-600", off: "text-gray-400" };
-  const toneDot = { ok: "bg-emerald-500", low: "bg-amber-500", off: "bg-gray-300" };
+  const toneText = { ok: "text-emerald-700", low: "text-amber-600", soon: "text-rose-600", off: "text-gray-400" };
+  const toneDot = { ok: "bg-emerald-500", low: "bg-amber-500", soon: "bg-rose-500 animate-pulse", off: "bg-gray-300" };
 
   return (
     <aside className="w-full h-fit mt-4 overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-[0_10px_35px_rgba(6,78,59,0.10)] md:mt-0 md:max-w-sm">
