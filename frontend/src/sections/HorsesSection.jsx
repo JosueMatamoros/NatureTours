@@ -1,6 +1,6 @@
 import HorseCard from "../components/aboutUs/HorseCard";
 import { FiHeart, FiUsers } from "react-icons/fi";
-import { GiPawPrint } from "react-icons/gi";
+import { GiPawPrint, GiHorseHead } from "react-icons/gi";
 
 const HORSES = [
   {
@@ -123,11 +123,22 @@ export default function HorsesSection({ limit }) {
 
       {/* La familia sigue creciendo (hay más caballos que fotos) */}
       {!hasLimit && (
-        <div className="mx-auto mt-12 max-w-xl rounded-3xl bg-gradient-to-br from-emerald-50 to-amber-50/60 px-6 py-8 text-center ring-1 ring-emerald-100">
-          <p className="text-2xl font-bold tracking-tight text-slate-900">…and our family keeps growing</p>
-          <p className="mt-2 text-slate-600">
-            New horses have joined the herd. Their photos are on the way. Come meet them in person!
-          </p>
+        <div className="relative mx-auto mt-12 overflow-hidden rounded-2xl bg-emerald-900 px-6 py-5 text-white shadow-[0_14px_40px_-18px_rgba(6,78,59,0.6)] sm:px-10">
+          <GiHorseHead className="pointer-events-none absolute -right-4 -bottom-6 h-36 w-36 text-white/[0.06]" />
+          <div className="relative flex flex-col items-center gap-3 text-center sm:flex-row sm:justify-between sm:text-left">
+            <div className="flex items-center gap-4">
+              <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-white/20 sm:grid">
+                <FiHeart className="h-5 w-5 text-amber-300" />
+              </span>
+              <div>
+                <p className="text-xl font-bold tracking-tight sm:text-2xl">…and our family keeps growing</p>
+                <p className="mt-0.5 text-sm text-emerald-100/80">New horses have joined the herd. Their photos are on the way.</p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full bg-amber-300 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-950">
+              Come meet them
+            </span>
+          </div>
         </div>
       )}
     </section>

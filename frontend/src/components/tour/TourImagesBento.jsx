@@ -129,32 +129,32 @@ const TourImagesBento = ({ images }) => {
           <div className="grid grid-cols-12 gap-1">
             {/* Hero grande */}
             <div className="col-span-12 md:col-span-8 row-span-2">
-              <img src={images[0]} alt="Horseback riding through river in La Fortuna Costa Rica" className={imgClass} />
+              <img src={images[0]} alt="Happy group raising their arms on a horseback tour in La Fortuna" className={imgClass} />
             </div>
 
             {/* Top right */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[1]} alt="Horse tour crossing tropical river Costa Rica" className={imgClass} />
+              <img src={images[1]} alt="Visitor swimming with a water buffalo in a river near La Fortuna" className={imgClass} />
             </div>
 
             {/* Bottom right */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[2]} alt="Family enjoying horseback riding near Arenal Volcano" className={imgClass} />
+              <img src={images[2]} alt="Couple on horseback crossing a tropical river in Costa Rica" className={imgClass} />
             </div>
 
             {/* Bottom left small */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[3]} alt="Scenic horse trail through rainforest La Fortuna" className={imgClass} />
+              <img src={images[3]} alt="Group of riders resting their horses in the river" className={imgClass} />
             </div>
 
             {/* Bottom center wide */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[4]} alt="Guided horseback adventure in Costa Rica" className={imgClass} />
+              <img src={images[4]} alt="Kids on horseback crossing a river in La Fortuna" className={imgClass} />
             </div>
 
             {/* Bottom right tall */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[5]} alt="River crossing on horseback tour La Fortuna" className={imgClass} />
+              <img src={images[5]} alt="Riders on a rainforest trail in La Fortuna Costa Rica" className={imgClass} />
             </div>
           </div>
         </div>

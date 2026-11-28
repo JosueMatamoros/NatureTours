@@ -14,7 +14,7 @@ export default function GuestsInput({ value = 1, onChange, min = 1, max = 40 }) 
           type="button"
           onClick={decrease}
           disabled={value <= min}
-          className="h-12 w-12 rounded-xl border border-gray-200 flex items-center justify-center text-xl disabled:opacity-40 hover:bg-gray-50"
+          className="h-11 w-11 rounded-xl bg-[#F5F5F0] flex items-center justify-center text-xl text-emerald-800 transition disabled:opacity-40 hover:bg-emerald-50 active:scale-95"
         >
           −
         </button>
@@ -27,7 +27,7 @@ export default function GuestsInput({ value = 1, onChange, min = 1, max = 40 }) 
           type="button"
           onClick={increase}
           disabled={value >= max}
-          className="h-12 w-12 rounded-xl border border-gray-200 flex items-center justify-center text-xl disabled:opacity-40 hover:bg-gray-50"
+          className="h-11 w-11 rounded-xl bg-[#F5F5F0] flex items-center justify-center text-xl text-emerald-800 transition disabled:opacity-40 hover:bg-emerald-50 active:scale-95"
         >
           +
         </button>

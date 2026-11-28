@@ -40,7 +40,7 @@ export const PAGES = {
     title: "Horseback Riding La Fortuna – River Crossing Tour | From $50",
     description:
       "2-hour horseback riding tour in La Fortuna near Arenal Volcano: rainforest trails, local farms and river crossings. Beginners and kids welcome. Adults $50, kids $35.",
-    image: "/tours/bento/image1.webp",
+    image: "/tours/bento/kids-river.webp",
     changefreq: "weekly",
     priority: "0.9",
   },

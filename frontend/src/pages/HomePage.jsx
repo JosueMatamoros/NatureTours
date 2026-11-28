@@ -32,12 +32,12 @@ export default function Home() {
       <Reveal><RatingsSection /></Reveal>
       <Reveal><TourImagesBento
         images={[
-          "/tours/bento/image1.webp",
-          "/tours/bento/image2.webp",
-          "/tours/bento/image3.webp",
-          "/tours/bento/image4.webp",
-          "/tours/bento/image5.webp",
-          "/tours/bento/image6.webp",
+          "/tours/bento/group-cheering.webp",
+          "/tours/bento/buffalo-river.webp",
+          "/tours/bento/couple-river.webp",
+          "/tours/bento/group-river.webp",
+          "/tours/bento/kids-river.webp",
+          "/tours/bento/forest-trail.webp",
         ]}
       /></Reveal>
       <div className="w-full  flex justify-center sm:-mt-8">

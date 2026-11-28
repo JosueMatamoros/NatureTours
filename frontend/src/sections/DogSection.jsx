@@ -1,101 +1,85 @@
-import React from "react";
+// Muñeca, la perrita que acompaña las cabalgatas. Tarjeta tipo "perfil":
+// foto grande + dos pequeñas, con datos divertidos al lado.
+import { GiPawPrint } from "react-icons/gi";
+import { FiHeart } from "react-icons/fi";
+
+const FACTS = [
+  { label: "Job", value: "Trail buddy" },
+  { label: "Favorite", value: "River crossings" },
+  { label: "Rides joined", value: "Almost all" },
+];
 
 export default function DogSection() {
-  const photos = [
-    { id: 1, src: "/dog/dog1.webp", alt: "Muñeca the dog on horseback tour La Fortuna", size: "sm", mobileAlign: "left" },
-    { id: 2, src: "/dog/dog2.webp", alt: "Friendly dog accompanying horse riding adventure", size: "lg", mobileAlign: "center" },
-    { id: 3, src: "/dog/dog3.webp", alt: "Pet friendly horse tours Costa Rica", size: "sm", mobileAlign: "right" },
-  ];
-
   return (
     <section className="mx-auto max-w-6xl px-6 py-16">
-      {/* Quote */}
-      <p className="text-center text-lg italic text-slate-600 sm:text-xl">
-        “Not a horse, but she always joins us on our adventures...”
-      </p>
+      <div className="overflow-hidden rounded-[2rem] bg-[#F5F0E6] ring-1 ring-amber-900/5">
+        <div className="grid items-center gap-8 p-5 sm:p-8 lg:grid-cols-[1.15fr_1fr] lg:gap-12 lg:p-10">
+          {/* Fotos */}
+          <div className="grid grid-cols-3 grid-rows-2 gap-2.5 sm:gap-3">
+            <figure className="col-span-2 row-span-2 overflow-hidden rounded-2xl">
+              <img
+                src="/dog/dog2.webp"
+                alt="Muñeca the dog walking through the rainforest in La Fortuna"
+                className="h-full w-full object-cover transition duration-700 hover:scale-105"
+                loading="lazy"
+              />
+            </figure>
+            <figure className="overflow-hidden rounded-2xl">
+              <img
+                src="/dog/dog1.webp"
+                alt="Muñeca swimming in the river during a horseback tour"
+                className="aspect-square h-full w-full object-cover transition duration-700 hover:scale-105"
+                loading="lazy"
+              />
+            </figure>
+            <figure className="overflow-hidden rounded-2xl">
+              <img
+                src="/dog/dog3.webp"
+                alt="Pet friendly horse tours in Costa Rica"
+                className="aspect-square h-full w-full object-cover transition duration-700 hover:scale-105"
+                loading="lazy"
+              />
+            </figure>
+          </div>
 
-      {/* Name line */}
-      <p className="mt-1 text-center text-base font-semibold text-slate-900 sm:text-lg">
-        She’s <span className="italic">“Muñeca”</span> <span className="font-normal text-slate-500">(Doll)</span>
-      </p>
+          {/* Texto */}
+          <div className="relative">
+            <GiPawPrint className="pointer-events-none absolute -top-4 right-0 h-20 w-20 rotate-12 text-amber-900/[0.07]" />
 
-      {/* Circles */}
-      <div className="mt-6 grid  sm:flex sm:items-center sm:justify-center sm:gap-10">
-        {photos.map((p) => (
-          <CirclePhoto
-            key={p.id}
-            src={p.src}
-            alt={p.alt}
-            size={p.size}
-            mobileAlign={p.mobileAlign}
-          />
-        ))}
-      </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-amber-800 ring-1 ring-amber-900/10">
+              <GiPawPrint className="h-3.5 w-3.5" />
+              Not a horse, but family
+            </span>
 
-      {/* Paw prints */}
-      <div className="mt-6 flex justify-center">
-        <div className="flex items-center gap-3 opacity-50">
-          <Paw />
-          <Paw className="translate-y-2" />
-          <Paw />
-          <Paw className="translate-y-2" />
-          <Paw />
+            <h3 className="mt-4 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+              Meet Muñeca
+            </h3>
+            <p className="mt-1 text-sm font-medium text-amber-800/80">
+              Her name means &ldquo;Doll&rdquo;
+            </p>
+
+            <p className="mt-4 max-w-md text-base leading-relaxed text-slate-600">
+              She isn&apos;t a horse, but she always joins us on our adventures:
+              running ahead on the trail, splashing in the river and making
+              friends with every rider.
+            </p>
+
+            <dl className="mt-6 grid grid-cols-3 gap-2.5">
+              {FACTS.map((f) => (
+                <div key={f.label} className="rounded-2xl bg-white px-3 py-3 text-center shadow-sm ring-1 ring-amber-900/5">
+                  <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{f.label}</dt>
+                  <dd className="mt-1 text-[13px] font-bold leading-tight text-slate-800">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <p className="mt-5 inline-flex items-center gap-2 text-sm text-slate-500">
+              <FiHeart className="h-4 w-4 text-rose-500" />
+              Say hi to her on your ride!
+            </p>
+          </div>
         </div>
       </div>
     </section>
-  );
-}
-
-function CirclePhoto({ src, alt, size = "sm", mobileAlign = "center" }) {
-  const isLg = size === "lg";
-
-  const mobileOffset =
-    mobileAlign === "left"
-      ? "justify-self-start"
-      : mobileAlign === "right"
-      ? "justify-self-end"
-      : "justify-self-center";
-
-  return (
-    <div
-      className={[
-        "relative rounded-full bg-white",
-        // ✅ mobile: izquierda / centro / derecha
-        mobileOffset,
-        // ✅ en sm+ vuelve al centro normal porque ya es fila
-        "sm:justify-self-auto",
-        // tamaño
-        isLg
-          ? "h-[260px] w-[260px] sm:h-[320px] sm:w-[320px]"
-          : "h-[220px] w-[220px] sm:h-[250px] sm:w-[250px]",
-        // marco blanco + sombra suave
-        "p-[10px] shadow-[0_18px_45px_rgba(0,0,0,0.12)] ring-1 ring-black/5",
-      ].join(" ")}
-    >
-      <div className="h-full w-full overflow-hidden rounded-full bg-slate-100">
-        <img
-          src={src}
-          alt={alt}
-          className="h-full w-full object-cover"
-          loading="lazy"
-        />
-      </div>
-    </div>
-  );
-}
-
-function Paw({ className = "" }) {
-  return (
-    <svg
-      viewBox="0 0 64 64"
-      className={`h-6 w-6 text-slate-500 ${className}`}
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <circle cx="18" cy="24" r="6" />
-      <circle cx="32" cy="18" r="6" />
-      <circle cx="46" cy="24" r="6" />
-      <path d="M32 30c-10 0-18 8-18 16 0 7 7 12 18 12s18-5 18-12c0-8-8-16-18-16z" />
-    </svg>
   );
 }
