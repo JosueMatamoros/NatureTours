@@ -1,5 +1,6 @@
 // src/pages/PaymentPage.jsx
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isPhoneValid } from "../utils/phone";
 import { FiLock, FiDollarSign } from "react-icons/fi";
 import { TbLogout2 } from "react-icons/tb";
 
@@ -147,12 +148,8 @@ export default function PaymentPage() {
 
   const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 
-  const normalizePhone = (v) => v.replace(/[^\d]/g, "");
-  const phoneOk = (v) => {
-    if (!v.trim()) return true;
-    const digits = normalizePhone(v);
-    return digits.length >= 8 && digits.length <= 15;
-  };
+  // Optional; if given, it has to be a callable number for its country.
+  const phoneOk = (v) => !v.trim() || isPhoneValid(v);
 
   const fullNameValid = nameOk(fullName);
   const emailValid = emailOk(email);

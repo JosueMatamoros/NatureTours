@@ -1,9 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { FiChevronDown, FiSearch } from "react-icons/fi";
-import {
-  AsYouType, getCountries, getCountryCallingCode, isValidPhoneNumber, parsePhoneNumberFromString,
-} from "libphonenumber-js";
+import { AsYouType, getCountries, getCountryCallingCode, parsePhoneNumberFromString } from "libphonenumber-js";
 import Dropdown from "./Dropdown";
+import { isPhoneValid } from "../../utils/phone";
 
 /**
  * Phone number with its country: the flag and code come from the picker, the
@@ -25,16 +24,6 @@ const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
 function regionNames() {
   try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; }
-}
-
-/** Callable? With a known country, libphonenumber decides; with «Other», 8 to 15 digits. */
-export function isPhoneValid(v) {
-  const s = String(v ?? "").trim();
-  if (!s.startsWith("+")) return false;
-  const n = parsePhoneNumberFromString(s);
-  if (n?.country) return isValidPhoneNumber(s);
-  const d = s.replace(/\D/g, "").length;
-  return d >= 8 && d <= 15;
 }
 
 function read(value) {
@@ -91,7 +80,10 @@ export default function PhoneInput({
       }
     }
     // While deleting, don't reformat (otherwise the parenthesis can't be deleted).
-    const formatted = text.length < number.length ? text : new AsYouType(country).input(text.replace(/[^\d]/g, ""));
+    // (Deleting = the new digits are the start of the old ones; a pasted number is formatted.)
+    const newDigits = text.replace(/\D/g, "");
+    const deleting = text.length < number.length && number.replace(/\D/g, "").startsWith(newDigits);
+    const formatted = deleting ? text : new AsYouType(country).input(newDigits);
     setNumber(formatted);
     save(country, formatted);
   };

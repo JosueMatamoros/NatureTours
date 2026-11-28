@@ -1,4 +1,5 @@
-import { FiUser, FiPhone, FiMail } from "react-icons/fi";
+import { FiUser, FiMail } from "react-icons/fi";
+import PhoneInput from "../ui/PhoneInput";
 
 export default function ContactForm({
   fullName,
@@ -7,7 +8,6 @@ export default function ContactForm({
   setPhone,
   email,
   setEmail,
-  touched,
   setTouched,
   fullNameValid,
   phoneValid,
@@ -39,30 +39,22 @@ export default function ContactForm({
         </p>
       ) : null}
 
-      {/* Phone */}
-      <label className="mt-5 block text-sm font-semibold text-gray-800">
-        Phone number
-      </label>
-      <div className={inputClass(phoneValid, showError("phone"))}>
-        <FiPhone className="h-5 w-5 text-gray-400" />
-        <input
+      {/* Phone: country picker + number, stored as E.164 (+50688888888). */}
+      <div className="mt-5">
+        <PhoneInput
+          id="checkout"
+          label="Phone number"
           value={phone}
-          onChange={(e) => {
-            const next = e.target.value;
-            if (/^[0-9+\s-]*$/.test(next)) setPhone(next);
+          onChange={(v) => {
+            setPhone(v);
+            // Marked as touched while typing so the number is sent with the booking.
+            setTouched((t) => (t.phone ? t : { ...t, phone: true }));
           }}
           onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
-          placeholder="+1 (415) 555-2671"
-          className="w-full bg-transparent text-sm text-gray-900 placeholder:text-gray-400 outline-none"
-          autoComplete="tel"
-          inputMode="tel"
+          error={showError("phone") && !phoneValid}
+          hint="Optional · we'll use it to reach you by call or WhatsApp."
         />
       </div>
-      {showError("phone") && !phoneValid ? (
-        <p className="mt-2 text-xs text-red-600">
-          The phone number cannot contain letters and must be between 8 and 15 digits.
-        </p>
-      ) : null}
 
       {/* Email */}
       <label className="mt-5 block text-sm font-semibold text-gray-800">

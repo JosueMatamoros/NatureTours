@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion as Motion, useReducedMotion } from "framer-motion";
 import { FiX } from "react-icons/fi";
 import { ENTER, EXIT, lockScroll } from "../../utils/scrollLock";
 
@@ -36,6 +36,8 @@ export default function Dropdown({ open, onClose, children, className = "", alig
     if (!open || mobile) return;
     const field = ref.current?.parentElement?.getBoundingClientRect();
     const height = ref.current?.offsetHeight ?? 360;
+    // Measuring the layout before paint is what this effect is for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (field) setUp(window.innerHeight - field.bottom < height + 16 && field.top > height + 16);
   }, [open, mobile]);
 
@@ -63,7 +65,7 @@ export default function Dropdown({ open, onClose, children, className = "", alig
       <AnimatePresence>
         {open && (
           <div className="fixed inset-0 z-[80] flex flex-col justify-end">
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { duration: 0.2 } }}
               exit={{ opacity: 0, transition: { duration: 0.15 } }}
@@ -71,7 +73,7 @@ export default function Dropdown({ open, onClose, children, className = "", alig
               className="absolute inset-0 bg-emerald-950/55"
               aria-hidden
             />
-            <motion.div
+            <Motion.div
               role="dialog"
               aria-modal="true"
               aria-label={label}
@@ -90,7 +92,7 @@ export default function Dropdown({ open, onClose, children, className = "", alig
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
                 {children}
               </div>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>,
@@ -101,7 +103,7 @@ export default function Dropdown({ open, onClose, children, className = "", alig
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <Motion.div
           ref={ref}
           role="dialog"
           aria-label={label}
@@ -114,7 +116,7 @@ export default function Dropdown({ open, onClose, children, className = "", alig
           } ${align === "left" ? "left-0" : "right-0"} ${className}`}
         >
           {children}
-        </motion.div>
+        </Motion.div>
       )}
     </AnimatePresence>
   );

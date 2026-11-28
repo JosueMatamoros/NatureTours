@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import CalendarPicker from "./CalendarPicker";
 import GuestsInput from "./GuestsInput";
 import { FiSend } from "react-icons/fi";
+import PhoneInput from "../ui/PhoneInput";
 
 export default function ContactForm({ onSubmit, initialMessage = "" }) {
   const [form, setForm] = useState({
@@ -80,16 +81,14 @@ export default function ContactForm({ onSubmit, initialMessage = "" }) {
           />
         </div>
 
-        <div>
-          <label className="text-xs font-semibold uppercase tracking-wide text-gray-500">Phone Number</label>
-          <input
-            name="phone"
-            value={form.phone}
-            onChange={handleChange}
-            placeholder="+ 415 555-2671"
-            className="mt-2 w-full rounded-xl border border-transparent bg-[#F5F5F0] px-4 py-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
-          />
-        </div>
+        <PhoneInput
+          id="contact"
+          label="Phone Number"
+          labelClassName="text-xs font-semibold uppercase tracking-wide text-gray-500"
+          tone="soft"
+          value={form.phone}
+          onChange={(phone) => setForm((s) => ({ ...s, phone }))}
+        />
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
