@@ -30,15 +30,12 @@ body { background-color: #FBF9F4; }
 /* Footer: caballito que camina por las colinas */
 @keyframes nt-horse-walk { from { transform: translateX(-40px); } to { transform: translateX(calc(100vw + 40px)); } }
 /* La nube de la silueta del footer: se mece muy despacio. */
-@keyframes nt-cloud { 0%,100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
-.nt-cloud { animation: nt-cloud 18s ease-in-out infinite; }
 @keyframes nt-horse-trot { 0%,100% { translate: 0 0; } 50% { translate: 0 -2px; } }
 .nt-horse-walk { animation: nt-horse-walk 38s linear infinite; }
 .nt-horse-trot { animation: nt-horse-trot 0.5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .nt-horse-walk { animation: none; transform: translateX(70vw); }
   .nt-horse-trot { animation: none; }
-  .nt-cloud { animation: none; }
 }
 
 /* CAVEAT */

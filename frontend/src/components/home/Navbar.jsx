@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { HiOutlineLocationMarker } from "react-icons/hi";
+import { FiArrowRight } from "react-icons/fi";
+import { FaWhatsapp } from "react-icons/fa";
 import { PATHS } from "../../seo/seoData";
+import { lockScroll } from "../../utils/scrollLock";
 
+// `detail` is the gray line under each row of the phone menu.
 const LINKS = [
-  { label: "Home",     to: "/" },
-  { label: "Horseback Riding", to: PATHS.horseback },
-  { label: "About Us", to: "/about" },
-  { label: "Services", to: "/services" },
-  { label: "Contact",  to: "/contact" },
-  { label: "Location", to: "/#location" },
+  { label: "Home",     to: "/",               detail: "Our family farm in Chachagua" },
+  { label: "Horseback Riding", to: PATHS.horseback, detail: "Two hours of forest, farms and rivers" },
+  { label: "About Us", to: "/about",          detail: "The local family behind the horses" },
+  { label: "Services", to: "/services",       detail: "Stays and transport from our partners" },
+  { label: "Contact",  to: "/contact",        detail: "WhatsApp, phone or email" },
+  { label: "Location", to: "/#location",      detail: "How to find us near La Fortuna" },
 ];
 
 export default function Navbar({ variant = "overlay" }) {
@@ -19,11 +24,15 @@ export default function Navbar({ variant = "overlay" }) {
   const lastY = useRef(0);
   const isOverlay = variant === "overlay";
   const location  = useLocation();
+  const still     = useReducedMotion();
+  /** While the menu is open (and right after closing it) page scroll events are ignored. */
+  const quietUntil = useRef(0);
 
   // Auto-hide: visible at top, hide on scroll down, show on scroll up
   useEffect(() => {
     const handler = () => {
       const y = window.scrollY;
+      if (Date.now() < quietUntil.current) { lastY.current = y; return; }
       if (y < 80) {
         setVisible(true);
       } else if (y > lastY.current + 8) {
@@ -45,9 +54,24 @@ export default function Navbar({ variant = "overlay" }) {
     if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth" }), 100);
   }, [location]);
 
-  // Close on resize
+  // Phone menu open: the page behind doesn't move, Esc closes it.
   useEffect(() => {
-    const onResize = () => { if (window.innerWidth >= 768) setOpen(false); };
+    if (!open) return;
+    quietUntil.current = Infinity;
+    const release = lockScroll();
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      release();
+      // Restoring the scroll fires a scroll event: don't let it hide the bar.
+      quietUntil.current = Date.now() + 200;
+    };
+  }, [open]);
+
+  // Close on resize (the menu is for < lg)
+  useEffect(() => {
+    const onResize = () => { if (window.innerWidth >= 1024) setOpen(false); };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -65,14 +89,14 @@ export default function Navbar({ variant = "overlay" }) {
 
   return (
     <>
-    <motion.header
+    <Motion.header
       className="z-50 fixed inset-x-0 top-0"
-      animate={{ y: visible ? 0 : "-110%" }}
+      animate={{ y: visible || open ? 0 : "-110%" }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* ── NAV BAR ─────────────────────────────────── */}
       <div className="mx-auto w-[min(1100px,94%)] pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <motion.nav
+        <Motion.nav
           className={[
             "flex items-center justify-between gap-4 rounded-2xl border px-4 h-16 backdrop-blur-xl",
             isOverlay
@@ -140,7 +164,7 @@ export default function Navbar({ variant = "overlay" }) {
                     <>
                       {item.label}
                       {isActive && (
-                        <motion.span
+                        <Motion.span
                           layoutId="navUnderline"
                           className={["absolute bottom-1 left-3 right-3 h-0.5 rounded-full", isOverlay ? "bg-emerald-400" : "bg-emerald-600"].join(" ")}
                           transition={{ type: "spring", bounce: 0.25, duration: 0.4 }}
@@ -156,7 +180,7 @@ export default function Navbar({ variant = "overlay" }) {
           {/* Right actions */}
           <div className="flex items-center gap-2">
             {/* CTA */}
-            <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }} className="hidden lg:block">
+            <Motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }} className="hidden lg:block">
               <NavLink
                 to={PATHS.tours}
                 className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-5 py-2 text-sm font-700 text-black shadow-md shadow-emerald-500/30 hover:bg-emerald-400 transition-colors"
@@ -167,23 +191,24 @@ export default function Navbar({ variant = "overlay" }) {
                   <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
               </NavLink>
-            </motion.div>
+            </Motion.div>
 
             {/* Hamburger */}
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
-              aria-label="Toggle menu"
+              aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
+              aria-controls="phone-menu"
               className={["lg:hidden h-10 w-10 rounded-xl border flex items-center justify-center transition-colors",
                 isOverlay
                   ? "bg-white/8 hover:bg-white/14 border-white/10 text-white/80"
                   : "bg-gray-100 hover:bg-gray-200 border-gray-200 text-gray-600"
               ].join(" ")}
             >
-              <motion.div animate={open ? "open" : "closed"} className="flex flex-col gap-1.5">
+              <Motion.div animate={open ? "open" : "closed"} className="flex flex-col gap-1.5">
                 {[0, 1, 2].map((i) => (
-                  <motion.span
+                  <Motion.span
                     key={i}
                     className="block h-px w-5 bg-current rounded-full origin-center"
                     variants={{
@@ -197,77 +222,95 @@ export default function Navbar({ variant = "overlay" }) {
                     transition={{ duration: 0.25 }}
                   />
                 ))}
-              </motion.div>
+              </Motion.div>
             </button>
           </div>
-        </motion.nav>
+        </Motion.nav>
 
-        {/* ── MOBILE MENU ─────────────────────────────── */}
-        <AnimatePresence>
-          {open && (
-            <motion.div
-              key="mobile-menu"
-              initial={{ opacity: 0, y: -12, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0,   scale: 1 }}
-              exit={{   opacity: 0, y: -8,   scale: 0.97 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className={["mt-2 rounded-2xl border backdrop-blur-xl p-3 shadow-xl",
-                isOverlay
-                  ? "border-white/10 bg-[#0c1a0e]/90 shadow-black/40"
-                  : "border-gray-200 bg-white/95 shadow-black/10"
-              ].join(" ")}
-            >
-              <div className="grid gap-1">
-                {LINKS.map((item, i) => (
-                  <motion.div
-                    key={item.to}
-                    initial={{ opacity: 0, x: -12 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.05, duration: 0.2 }}
-                  >
-                    <NavLink
-                      to={item.to}
-                      onClick={(e) => handleLinkClick(e, item.to)}
-                      className={({ isActive }) => [
-                        "flex items-center justify-between rounded-xl px-4 py-3 text-sm transition-colors",
-                        isOverlay
-                          ? isActive ? "bg-emerald-500/15 text-emerald-300 font-500" : "text-white/70 hover:bg-white/5 hover:text-white"
-                          : isActive ? "bg-emerald-50 text-emerald-700 font-500" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
-                      ].join(" ")}
-                      style={{ fontFamily: "'Montserrat', sans-serif" }}
-                    >
-                      {item.label}
-                      {({ isActive }) => isActive && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      )}
-                    </NavLink>
-                  </motion.div>
-                ))}
-
-                <motion.div
-                  initial={{ opacity: 0, x: -12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: LINKS.length * 0.05, duration: 0.2 }}
-                  className="mt-2"
-                >
-                  <NavLink
-                    to={PATHS.tours}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-700 text-black transition-colors hover:bg-emerald-400"
-                    style={{ fontFamily: "'Montserrat', sans-serif" }}
-                  >
-                    Book Your Ride
-                    <svg className="h-4 w-4" viewBox="0 0 16 16" fill="none">
-                      <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                  </NavLink>
-                </motion.div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
-    </motion.header>
+    </Motion.header>
+
+    {/* ── PHONE MENU ──────────────────────────────────
+        A full panel under the bar (the bar stays on top with its ✕). It opens
+        from the menu button as a growing circle and leaves faster. Rendered in
+        <body>: the header moves (auto-hide), and a fixed panel inside it would
+        be stuck to the header's box. */}
+    {typeof document !== "undefined" && createPortal(
+      <AnimatePresence>
+        {open && (
+          <Motion.div
+            key="phone-menu"
+            id="phone-menu"
+            initial={still ? { opacity: 0 } : { clipPath: "circle(0px at calc(100% - 44px) 44px)" }}
+            animate={still
+              ? { opacity: 1, transition: { duration: 0.15 } }
+              : { clipPath: "circle(1600px at calc(100% - 44px) 44px)", transition: { duration: 0.6, ease: [0.65, 0, 0.35, 1] } }}
+            exit={still
+              ? { opacity: 0, transition: { duration: 0.1 } }
+              : { clipPath: "circle(0px at calc(100% - 44px) 44px)", transition: { duration: 0.35, ease: [0.4, 0, 0.6, 1] } }}
+            className="fixed inset-0 z-40 flex flex-col bg-[#FAF8F2] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[calc(6rem+env(safe-area-inset-top))] text-emerald-950 lg:hidden"
+          >
+            <nav aria-label="Menu" className="-mx-1 mb-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1">
+              <ol>
+                {LINKS.map((item, i) => {
+                  // «Location» is a section of Home: it's never the current page.
+                  const current = !item.to.includes("#") && location.pathname === item.to;
+                  return (
+                    <Motion.li
+                      key={item.to}
+                      initial={still ? false : { opacity: 0, y: 18 }}
+                      animate={{ opacity: 1, y: 0, transition: { type: "spring", duration: 0.5, bounce: 0.15, delay: 0.16 + i * 0.05 } }}
+                    >
+                      <Link
+                        to={item.to}
+                        onClick={(e) => handleLinkClick(e, item.to)}
+                        aria-current={current ? "page" : undefined}
+                        className="group flex items-center gap-4 border-b border-emerald-900/10 py-3"
+                      >
+                        <span className={`w-5 font-mono text-xs ${current ? "text-emerald-600" : "text-emerald-900/40"}`}>0{i + 1}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`flex items-center gap-2 text-[1.6rem] font-bold leading-tight tracking-tight ${current ? "text-emerald-700" : "text-emerald-950"}`}>
+                            {item.label}
+                          </span>
+                          <span className="block text-sm text-gray-500 [@media(max-height:700px)]:hidden">{item.detail}</span>
+                        </span>
+                        <FiArrowRight className="h-5 w-5 shrink-0 text-emerald-700/70 transition-transform duration-200 group-active:translate-x-1 motion-reduce:transition-none" aria-hidden />
+                      </Link>
+                    </Motion.li>
+                  );
+                })}
+              </ol>
+            </nav>
+
+            <Motion.div
+              initial={still ? false : { opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0, transition: { type: "spring", duration: 0.5, bounce: 0.15, delay: 0.4 } }}
+              className="space-y-4"
+            >
+              <Link
+                to={PATHS.tours}
+                onClick={() => setOpen(false)}
+                className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-base font-bold text-black shadow-md shadow-emerald-500/30 transition-[background-color,transform] duration-150 hover:bg-emerald-400 active:scale-[0.98]"
+              >
+                Book Your Ride <FiArrowRight className="h-5 w-5" aria-hidden />
+              </Link>
+              <div className="flex items-center justify-between text-sm text-gray-500">
+                <span>Chachagua · La Fortuna, Costa Rica</span>
+                <a
+                  href="https://wa.me/50661824352"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-10 items-center gap-1.5 font-semibold text-emerald-700"
+                >
+                  <FaWhatsapp className="h-4 w-4" aria-hidden /> WhatsApp
+                </a>
+              </div>
+            </Motion.div>
+          </Motion.div>
+        )}
+      </AnimatePresence>,
+      document.body,
+    )}
 
     {/* Spacer for non-overlay pages so content doesn't hide under the fixed navbar */}
     {!isOverlay && <div className="h-[calc(5rem+env(safe-area-inset-top))]" />}

@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 export default function TourImageCarousel({ images = [] }) {
-  const [current, setCurrent] = useState(0);
+  // Carrusel infinito: la pista lleva una copia de la última foto al inicio y
+  // de la primera al final. «pos» es la posición en la pista (1 = primera foto);
+  // al llegar a una copia se salta sin animación a la foto real.
+  const [pos, setPos] = useState(1);
   const thumbRefs = useRef([]);
 
   // On phones: hide desktopOnly images and apply the mobile-specific order
@@ -20,9 +23,12 @@ export default function TourImageCarousel({ images = [] }) {
       .map((img) => img.src);
   }, [images, isMobile]);
 
+  const n = visibleImages.length;
+  const current = n ? (((pos - 1) % n) + n) % n : 0;
+
   useEffect(() => {
-    setCurrent(0);
-  }, [visibleImages.length]);
+    setPos(1);
+  }, [n]);
 
   // Keep the active thumbnail in view as the carousel advances
   useEffect(() => {
@@ -36,17 +42,22 @@ export default function TourImageCarousel({ images = [] }) {
     }
   }, [current]);
 
-  // Al dar la vuelta (última → primera y al revés) se salta sin animación,
-  // para que no se vea pasar todo el carrusel de regreso.
   const [animar, setAnimar] = useState(true);
+  // i = índice de foto (-1 y n son las copias de los extremos)
   const ir = (i) => {
-    const n = visibleImages.length;
-    const destino = (i + n) % n;
-    setAnimar(Math.abs(destino - current) === 1);
-    setCurrent(destino);
+    if (pos <= 0 || pos >= n + 1) return; // esperando el salto desde una copia
+    setAnimar(true);
+    setPos(Math.max(-1, Math.min(n, i)) + 1);
   };
   const prev = () => ir(current - 1);
   const next = () => ir(current + 1);
+  const onTransitionEnd = () => {
+    if (pos === 0 || pos === n + 1) {
+      setAnimar(false);
+      setPos(pos === 0 ? n : 1);
+    }
+  };
+  const pista = n ? [visibleImages[n - 1], ...visibleImages, visibleImages[0]] : [];
 
   // Deslizar con el dedo en el teléfono: la foto sigue al dedo y al soltar
   // pasa a la siguiente (o vuelve a su lugar si el gesto fue corto).
@@ -91,14 +102,16 @@ export default function TourImageCarousel({ images = [] }) {
       >
         <div
           className={`flex ${animar && arrastre === 0 ? "transition-transform duration-500 ease-out motion-reduce:transition-none" : ""}`}
-          style={{ transform: `translateX(calc(-${current * 100}% + ${arrastre}px))` }}
+          style={{ transform: `translateX(calc(-${pos * 100}% + ${arrastre}px))` }}
+          onTransitionEnd={onTransitionEnd}
         >
-          {visibleImages.map((img, i) => (
+          {pista.map((img, i) => (
             <img
               key={i}
               src={img}
-              alt={`Horseback riding tour La Fortuna photo ${i + 1}`}
-              loading={i < 2 ? "eager" : "lazy"}
+              alt={i === 0 || i === n + 1 ? "" : `Horseback riding tour La Fortuna photo ${i}`}
+              aria-hidden={i === 0 || i === n + 1 ? true : undefined}
+              loading={i <= 2 ? "eager" : "lazy"}
               decoding="async"
               className="h-125 w-full shrink-0 object-cover"
             />
@@ -168,7 +181,7 @@ function NavButton({ onClick, label, icon }) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="grid h-9 w-9 place-items-center rounded-full transition hover:bg-white/20 active:scale-90"
+      className="grid h-9 w-9 place-items-center rounded-full outline-none transition hover:bg-white/20 focus-visible:bg-white/25 active:scale-90"
     >
       <Icon className="h-[18px] w-[18px]" />
     </button>

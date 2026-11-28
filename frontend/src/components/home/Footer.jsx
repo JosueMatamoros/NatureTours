@@ -17,30 +17,16 @@ const FAMILY = [
   { label: "Contact", to: "/contact" },
 ];
 
-// Footer verde bosque: arriba un horizonte de colinas por donde camina un
-// caballito; herraduras como separadores.
+// Footer verde bosque: arriba la silueta del Arenal y las lomas, con una cerca
+// y un caballo; herraduras como separadores.
 export default function Footer() {
   const [faqOpen, setFaqOpen] = useState(false);
 
   return (
     <>
-      <footer className="relative mt-10 bg-[#0f2e22] text-emerald-50">
-        {/* Colinas + caballito caminando */}
-        <div className="pointer-events-none absolute inset-x-0 -top-[99px] h-[100px] overflow-hidden" aria-hidden>
-          <svg viewBox="0 0 1440 60" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-[60px] w-full">
-            <path
-              d="M0 60V38c80-14 160-22 260-16s170 22 280 20 190-26 300-28 200 18 300 22 180-6 300-14v58z"
-              fill="#163d2e"
-            />
-            <path
-              d="M0 60V46c120-10 220-12 340-6s200 14 320 12 220-18 340-18 260 14 440 10v16z"
-              fill="#0f2e22"
-            />
-          </svg>
-          <div className="nt-horse-walk absolute bottom-[22px] left-0">
-            <FaHorse className="nt-horse-trot h-9 w-9 -scale-x-100 text-[#163d2e]" />
-          </div>
-        </div>
+      {/* El margen de arriba es el alto de la silueta: así no tapa el final de la página. */}
+      <footer className="relative mt-20 bg-[#0f2e22] text-emerald-50 sm:mt-32">
+        <Hills />
 
         <div className="mx-auto max-w-6xl px-6 pb-8 pt-12 lg:px-8">
           <div className="grid grid-cols-2 gap-x-6 gap-y-10 text-center sm:text-left lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
@@ -174,5 +160,42 @@ function FooterLink({ to, children }) {
         {children}
       </Link>
     </li>
+  );
+}
+
+/**
+ * La silueta de arriba del footer, sencilla y fiel al lugar: el Volcán Arenal
+ * al fondo, las lomas de la finca, una cerca y un caballo junto a ella.
+ * Se recorta desde el centro: en el teléfono volcán, cerca y caballo siguen a la
+ * vista.
+ */
+function Hills() {
+  const FAR = "#cdd7c9"; // volcán con bruma, en tono suave
+  const BACK = "#163d2e";
+  const FRONT = "#0f2e22";
+  // Cerca sobre la loma de adelante: postes y dos travesaños.
+  const posts = [600, 628, 656, 684, 712, 740];
+  const fenceY = (x) => 106 - (x - 600) * 0.05;
+  return (
+    <svg
+      viewBox="0 0 1440 140"
+      preserveAspectRatio="xMidYMax slice"
+      className="pointer-events-none absolute inset-x-0 bottom-[calc(100%-1px)] h-20 w-full sm:h-32"
+      aria-hidden
+      focusable="false"
+    >
+      {/* Volcán Arenal: cono casi perfecto, cima un poco achatada */}
+      <path d="M520 140L738 40C749 35 761 35 772 40L1000 140Z" fill={FAR} />
+      {/* Lomas de atrás */}
+      <path d="M0 140V96C120 84 240 80 360 88S560 104 680 98 880 82 1000 86 1240 100 1440 90V140Z" fill={BACK} />
+      {/* Loma de adelante (el color del footer), con la cerca y el caballo */}
+      <path d="M0 140V114C140 106 280 104 420 108S620 112 760 104 980 96 1120 104 1340 114 1440 110V140Z" fill={FRONT} />
+      <g stroke={FRONT} strokeWidth="2.5" strokeLinecap="round">
+        {posts.map((x) => <line key={x} x1={x} y1={fenceY(x) - 14} x2={x} y2={fenceY(x) + 3} />)}
+        <line x1="596" y1={fenceY(596) - 11} x2="744" y2={fenceY(744) - 11} />
+        <line x1="596" y1={fenceY(596) - 5} x2="744" y2={fenceY(744) - 5} />
+      </g>
+      <FaHorse x="776" y="70" size="34" color={FRONT} />
+    </svg>
   );
 }
