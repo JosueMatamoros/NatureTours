@@ -14,7 +14,7 @@ export default function GuestCounterRow({
     <div className="flex items-center justify-between px-4 py-3">
       <div>
         <p className="text-sm font-medium text-gray-800">{label}</p>
-        <p className="text-xs text-gray-500">{sublabel}</p>
+        <p key={sublabel} className="nt-fade-in text-xs text-gray-500">{sublabel}</p>
       </div>
 
       <div className="flex items-center gap-3">
@@ -28,7 +28,7 @@ export default function GuestCounterRow({
           <FiMinus />
         </button>
 
-        <span className="w-8 text-center text-base font-semibold text-gray-900">
+        <span key={value} className="nt-pop w-8 text-center text-base font-semibold text-gray-900">
           {value}
         </span>
 

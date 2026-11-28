@@ -29,12 +29,16 @@ body { background-color: #FBF9F4; }
 
 /* Footer: caballito que camina por las colinas */
 @keyframes nt-horse-walk { from { transform: translateX(-40px); } to { transform: translateX(calc(100vw + 40px)); } }
+/* La nube de la silueta del footer: se mece muy despacio. */
+@keyframes nt-cloud { 0%,100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
+.nt-cloud { animation: nt-cloud 18s ease-in-out infinite; }
 @keyframes nt-horse-trot { 0%,100% { translate: 0 0; } 50% { translate: 0 -2px; } }
 .nt-horse-walk { animation: nt-horse-walk 38s linear infinite; }
 .nt-horse-trot { animation: nt-horse-trot 0.5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .nt-horse-walk { animation: none; transform: translateX(70vw); }
   .nt-horse-trot { animation: none; }
+  .nt-cloud { animation: none; }
 }
 
 /* CAVEAT */
@@ -109,6 +113,9 @@ body { background-color: #FBF9F4; }
 @keyframes nt-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes nt-rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
 .nt-fade-in { animation: nt-fade-in 0.35s ease-out both; }
+/* Números que cambian (precio, total, contadores): un saltito con brillo */
+@keyframes nt-pop { 0% { transform: scale(0.85); opacity: 0.4; } 55% { transform: scale(1.12); } 100% { transform: none; opacity: 1; } }
+.nt-pop { animation: nt-pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .nt-rise { animation: nt-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 /* Reveal al hacer scroll: el estado oculto lo pone JS solo a lo que está fuera
    de pantalla, así el HTML prerenderizado (SEO) siempre se ve completo. */
@@ -116,7 +123,7 @@ body { background-color: #FBF9F4; }
 .nt-sr-in { opacity: 1; transform: none; transition: opacity 0.7s ease-out, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .nt-fade-in, .nt-rise, .nt-sr-in { animation: none; transition: none; }
+  .nt-fade-in, .nt-rise, .nt-sr-in, .nt-pop { animation: none; transition: none; }
   .nt-sr-hidden { opacity: 1; transform: none; }
   .nt-reveal, .nt-pop, .nt-glow, .nt-nc-backdrop, .nt-nc-panel, .nt-nc-card { animation: none; }
 }

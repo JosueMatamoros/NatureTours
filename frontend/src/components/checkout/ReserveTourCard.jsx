@@ -330,12 +330,17 @@ export default function ReserveTourCard({ tour, reseller = null }) {
             {discountPct > 0 && (
               <span className="text-sm text-gray-500 line-through decoration-red-500 decoration-2">${tour.price}</span>
             )}
-            <span className="text-2xl font-bold text-emerald-600">${fmtPrice(adultPrice)}</span>
+            <span key={adultPriceNow} className="nt-pop inline-block text-2xl font-bold text-emerald-600">${fmtPrice(adultPriceNow)}</span>
             <span className="text-sm text-gray-500">/ adult</span>
           </div>
           {childPrice !== adultPrice && (
-            <p className="text-[11px] text-gray-500">Kids (4–12) ${fmtPrice(childPrice)} · Babies free</p>
+            <Plegable abierto={!isSunsetSelected}>
+              <p className="text-[11px] text-gray-500">Kids (4–12) ${fmtPrice(childPrice)} · Babies free</p>
+            </Plegable>
           )}
+          <Plegable abierto={isSunsetSelected}>
+            <p className="text-[11px] font-medium text-amber-700">6 PM ride · adults only</p>
+          </Plegable>
         </div>
       </div>
 
@@ -420,7 +425,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
             Guests
           </label>
 
-          <div className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
+          <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
             <GuestCounterRow
               label="Adults"
               sublabel={`${isSunsetSelected ? "Ages 12+" : "Ages 13+"} · $${fmtPrice(adultPriceNow)}`}
@@ -430,6 +435,9 @@ export default function ReserveTourCard({ tour, reseller = null }) {
               decreaseDisabled={adults <= 1 || seats <= 2 || loading}
               increaseDisabled={seats >= maxGuestsSelectable || loading || maxGuestsSelectable <= 0}
             />
+            {/* Niños y bebés se pliegan (con animación) en el paseo de las 6 PM */}
+            <Plegable abierto={!isSunsetSelected}>
+              <div className="border-t border-gray-100">
             <GuestCounterRow
               label="Children"
               sublabel={isSunsetSelected ? "Not available at 6 PM" : `Ages 4–12 · $${fmtPrice(childPrice)}`}
@@ -441,6 +449,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
                 isSunsetSelected || seats >= maxGuestsSelectable || loading || maxGuestsSelectable <= 0
               }
             />
+            <div className="border-t border-gray-100" />
             <GuestCounterRow
               label="Babies"
               sublabel={isSunsetSelected ? "Not available at 6 PM" : "Under 4 · Free, rides with an adult"}
@@ -450,6 +459,13 @@ export default function ReserveTourCard({ tour, reseller = null }) {
               decreaseDisabled={babies <= 0 || loading}
               increaseDisabled={isSunsetSelected || babies >= adults || loading}
             />
+              </div>
+            </Plegable>
+            <Plegable abierto={isSunsetSelected}>
+              <p className="border-t border-gray-100 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-800">
+                Traveling with kids? They are welcome on the 8 AM, 12 PM and 3 PM rides.
+              </p>
+            </Plegable>
           </div>
         </section>
 
@@ -459,10 +475,10 @@ export default function ReserveTourCard({ tour, reseller = null }) {
               <span>
                 ${fmtPrice(adultPriceNow)} x {adults} {adults === 1 ? "adult" : "adults"}
               </span>
-              <span className="font-medium text-gray-900">${round2(adults * adultPriceNow)}</span>
+              <span key={adults * adultPriceNow} className="nt-pop inline-block font-medium text-gray-900">${round2(adults * adultPriceNow)}</span>
             </div>
             {children > 0 && (
-              <div className="flex justify-between text-gray-600">
+              <div className="nt-fade-in flex justify-between text-gray-600">
                 <span>
                   ${fmtPrice(childPrice)} x {children} {children === 1 ? "child" : "children"}
                 </span>
@@ -470,7 +486,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
               </div>
             )}
             {babies > 0 && (
-              <div className="flex justify-between text-gray-600">
+              <div className="nt-fade-in flex justify-between text-gray-600">
                 <span>
                   {babies} {babies === 1 ? "baby" : "babies"}
                 </span>
@@ -480,7 +496,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
           </div>
           <div className="mt-2 flex justify-between border-t border-gray-200 pt-2 text-base font-semibold">
             <span className="text-gray-900">Total</span>
-            <span key={total} className="nt-fade-in text-emerald-600">${total}</span>
+            <span key={total} className="nt-pop inline-block text-emerald-600">${total}</span>
           </div>
         </section>
 
@@ -512,5 +528,19 @@ export default function ReserveTourCard({ tour, reseller = null }) {
         )}
       </div>
     </aside>
+  );
+}
+
+// Contenido que se abre y cierra suave (grid-rows 0fr → 1fr, con fundido).
+function Plegable({ abierto, children }) {
+  return (
+    <div
+      aria-hidden={!abierto}
+      className={`grid transition-all duration-300 ease-out motion-reduce:transition-none ${
+        abierto ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+      }`}
+    >
+      <div className="overflow-hidden" inert={!abierto ? true : undefined}>{children}</div>
+    </div>
   );
 }
