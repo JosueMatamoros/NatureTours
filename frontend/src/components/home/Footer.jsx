@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FaHorse, FaWhatsapp, FaInstagram } from "react-icons/fa";
 import { GiHorseshoe } from "react-icons/gi";
@@ -17,16 +17,13 @@ const FAMILY = [
   { label: "Contact", to: "/contact" },
 ];
 
-// Footer verde bosque: el borde de arriba es una línea que dibuja la cabeza de
-// un caballo; herraduras como separadores.
+// Footer verde bosque, borde recto; herraduras como separadores.
 export default function Footer() {
   const [faqOpen, setFaqOpen] = useState(false);
 
   return (
     <>
-      {/* El margen de arriba es el alto de la silueta: así no tapa el final de la página. */}
-      <footer className="relative mt-20 bg-[#0f2e22] text-emerald-50 sm:mt-32">
-        <Hills />
+      <footer className="relative mt-10 bg-[#0f2e22] text-emerald-50">
 
         <div className="mx-auto max-w-6xl px-6 pb-8 pt-12 lg:px-8">
           <div className="grid grid-cols-2 gap-x-6 gap-y-10 text-center sm:text-left lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
@@ -160,74 +157,5 @@ function FooterLink({ to, children }) {
         {children}
       </Link>
     </li>
-  );
-}
-
-/**
- * El borde de arriba del footer es una sola línea: corre por la loma y, al
- * centro, se levanta para dibujar la cabeza de un caballo (estilo dibujo de un
- * solo trazo) y vuelve a la loma. Al aparecer en pantalla la línea se dibuja
- * sola (quieta con prefers-reduced-motion). Se recorta desde el centro: en el
- * teléfono el caballo sigue a la vista.
- */
-const CRESTA_IZQ = "M0 122C220 112 430 126 600 118";
-const CRESTA_DER = "C900 112 1160 126 1440 116";
-const CABALLO =
-  "C625 84 655 40 705 26" + // cuello y crin
-  "C735 17 760 17 778 24" + // nuca
-  "C780 16 784 10 789 7C791 13 791 19 790 25" + // oreja
-  "C794 18 799 13 804 11C804 18 803 24 801 30" + // otra oreja
-  "C806 52 813 76 820 92" + // frente y caña nasal
-  "C824 102 820 110 810 111" + // hocico
-  "C801 112 794 108 788 104" + // boca
-  "C782 100 776 98 770 98" + // barbilla
-  "C758 98 748 86 746 72" + // quijada
-  "C745 66 742 66 740 72" + // garganta
-  "C736 86 738 104 742 118"; // cuello hasta la loma
-
-function Hills() {
-  const COLOR = "#0f2e22";
-  const ref = useRef(null);
-
-  // Solo se anima si el footer empieza fuera de pantalla (el HTML prerenderizado
-  // siempre muestra la línea completa).
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !("IntersectionObserver" in window)) return;
-    if (el.getBoundingClientRect().top < window.innerHeight) return;
-    el.classList.add("nt-draw");
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) {
-        el.classList.add("nt-draw-in");
-        io.disconnect();
-      }
-    }, { threshold: 0.4 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  return (
-    <svg
-      ref={ref}
-      viewBox="0 0 1440 140"
-      preserveAspectRatio="xMidYMax slice"
-      className="pointer-events-none absolute inset-x-0 bottom-[calc(100%-1px)] h-20 w-full sm:h-32"
-      aria-hidden
-      focusable="false"
-    >
-      {/* Relleno: la loma (sin el caballo) */}
-      <path d={`${CRESTA_IZQ}L742 118${CRESTA_DER}V140H0Z`} fill={COLOR} />
-      {/* La línea: loma → cabeza de caballo → loma */}
-      <path
-        className="nt-draw-line"
-        d={`${CRESTA_IZQ}${CABALLO}${CRESTA_DER}`}
-        pathLength="1"
-        fill="none"
-        stroke={COLOR}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

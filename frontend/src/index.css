@@ -27,12 +27,7 @@ html, body, #root {
 /* Fondo crema cálido (en vez de blanco puro) */
 body { background-color: #FBF9F4; }
 
-/* Footer: la línea del caballo se dibuja al aparecer */
-.nt-draw .nt-draw-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
-.nt-draw.nt-draw-in .nt-draw-line { transition: stroke-dashoffset 2.2s cubic-bezier(0.45, 0, 0.2, 1); stroke-dashoffset: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .nt-draw .nt-draw-line { stroke-dashoffset: 0; transition: none; }
-}
+
 
 
 
