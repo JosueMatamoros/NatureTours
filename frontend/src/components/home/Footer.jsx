@@ -1,33 +1,18 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FaHorse, FaWhatsapp, FaInstagram } from "react-icons/fa";
 import { FiPhone, FiMapPin } from "react-icons/fi";
-import FAQModal from "../ui/FAQModal";
-import { PATHS } from "../../seo/seoData";
 
-const EXPLORE = [
-  { label: "Home", to: "/" },
-  { label: "Horseback Riding in La Fortuna", to: PATHS.horseback },
-  { label: "La Fortuna Tours", to: PATHS.tours },
-  { label: "Services", to: "/services" },
-];
-const FAMILY = [
-  { label: "About Us", to: "/about" },
-  { label: "Contact", to: "/contact" },
-];
-
-// Footer verde bosque, borde recto.
+// Footer verde bosque; empieza con uno de nuestros caballos que se funde en el verde.
 export default function Footer() {
-  const [faqOpen, setFaqOpen] = useState(false);
-
   return (
     <>
-      <footer className="relative mt-10 bg-[#0f2e22] text-emerald-50">
+      <footer className="relative bg-[#0f2e22] text-emerald-50">
+        <CaballoPie />
 
         <div className="mx-auto max-w-6xl px-6 pb-8 pt-12 lg:px-8">
-          <div className="grid grid-cols-2 gap-x-6 gap-y-10 text-center sm:text-left lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+          <div className="grid grid-cols-1 gap-y-10 text-center sm:grid-cols-2 sm:gap-x-10 sm:text-left">
             {/* Marca */}
-            <div className="col-span-2 flex flex-col items-center sm:items-start lg:col-span-1">
+            <div className="flex flex-col items-center sm:items-start">
               <Link to="/" className="flex items-center gap-3">
                 <img
                   src="/logo.webp"
@@ -64,28 +49,7 @@ export default function Footer() {
               </div>
             </div>
 
-            <FooterCol title="Explore">
-              {EXPLORE.map((l) => (
-                <FooterLink key={l.to} to={l.to}>{l.label}</FooterLink>
-              ))}
-            </FooterCol>
-
-            <FooterCol title="Our family">
-              {FAMILY.map((l) => (
-                <FooterLink key={l.to} to={l.to}>{l.label}</FooterLink>
-              ))}
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setFaqOpen(true)}
-                  className="text-sm text-emerald-100/75 transition hover:text-white"
-                >
-                  FAQ
-                </button>
-              </li>
-            </FooterCol>
-
-            <FooterCol title="Find us" className="col-span-2 sm:col-span-1">
+            <FooterCol title="Find us" className="sm:justify-self-end">
               <li className="flex items-start justify-center gap-2 text-sm text-emerald-100/75 sm:justify-start">
                 <FiMapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                 Chachagua, La Fortuna, Costa Rica
@@ -118,7 +82,12 @@ export default function Footer() {
             </p>
             <p className="text-xs text-emerald-100/50">
               Designed & developed by{" "}
-              <a href="mailto:1002matamoros@gmail.com" className="font-semibold text-emerald-100/80 transition hover:text-white">
+              <a
+                href="https://matamoros.pages.dev/"
+                target="_blank"
+                rel="noopener"
+                className="font-semibold text-emerald-100/80 underline-offset-2 transition hover:text-white hover:underline"
+              >
                 Josué Matamoros
               </a>{" "}
               · 1002matamoros@gmail.com
@@ -127,7 +96,6 @@ export default function Footer() {
         </div>
       </footer>
 
-      <FAQModal isOpen={faqOpen} onClose={() => setFaqOpen(false)} />
     </>
   );
 }
@@ -141,12 +109,39 @@ function FooterCol({ title, children, className = "" }) {
   );
 }
 
-function FooterLink({ to, children }) {
+/**
+ * El comienzo del footer: un caballo dibujado que arriba es del color de la
+ * página y abajo se funde en el verde del footer (los colores de la imagen se
+ * ajustaron a esos dos, así no hay costura). El caballo va al centro: a los
+ * dos lados, el pasto de la foto en espejo, y el cuello se pierde en él a la
+ * izquierda. Se recorta igual a los dos lados, nunca por abajo.
+ */
+function CaballoPie() {
   return (
-    <li>
-      <Link to={to} className="text-sm text-emerald-100/75 transition hover:text-white">
-        {children}
-      </Link>
-    </li>
+    // Detrás, arriba el color de la página (el borde de arriba de la imagen se
+    // funde con él) y abajo el del footer: sin rayita si el alto no es entero.
+    <div className="bg-[linear-gradient(#FBF9F4_50%,#0f2e22_50%)]">
+    <img
+      src="/pie-caballo-1800.webp"
+      srcSet="/pie-caballo-900.webp 1100w, /pie-caballo-1800.webp 2400w"
+      sizes="100vw"
+      width="2400"
+      height="794"
+      alt=""
+      aria-hidden
+      loading="lazy"
+      decoding="async"
+      className="pointer-events-none block w-full select-none object-cover"
+      style={{
+        // el alto sigue al ancho (2400 × 794, con aire arriba para las orejas): nunca se recorta abajo, donde se
+        // funde con el verde; en el teléfono no baja de 220 px y se recorta a los lados
+        height: "max(220px, calc(100vw * 794 / 2400))",
+        objectPosition: "50% 100%",
+        // el borde de arriba se funde con la página: no se nota dónde empieza
+        maskImage: "linear-gradient(to bottom, transparent, #000 10%)",
+        WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 10%)",
+      }}
+    />
+    </div>
   );
 }
