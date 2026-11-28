@@ -89,16 +89,54 @@ export default function TourImageCarousel({ images = [] }) {
     else setAnimar(true);
   };
 
+  // En la computadora: arrastrar con el mouse (igual que con el dedo)…
+  const onPointerDown = (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("button")) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    toque.current = { x: e.clientX, y: e.clientY, horizontal: null };
+  };
+  const onPointerMove = (e) => {
+    if (e.pointerType !== "mouse" || !toque.current) return;
+    onTouchMove({ touches: [{ clientX: e.clientX, clientY: e.clientY }] });
+  };
+  const onPointerUp = (e) => {
+    if (e.pointerType !== "mouse" || !toque.current) return;
+    const dx = e.clientX - toque.current.x;
+    const dy = e.clientY - toque.current.y;
+    toque.current = null;
+    setArrastre(0);
+    if (Math.abs(dx) <= Math.abs(dy)) return;
+    if (dx < -50) next();
+    else if (dx > 50) prev();
+  };
+
+  // …y deslizar con dos dedos en el trackpad.
+  const ruedaBloqueada = useRef(false);
+  const onWheel = (e) => {
+    if (Math.abs(e.deltaX) < 25 || Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
+    if (ruedaBloqueada.current) return;
+    ruedaBloqueada.current = true;
+    setTimeout(() => (ruedaBloqueada.current = false), 550);
+    if (e.deltaX > 0) next();
+    else prev();
+  };
+
   if (!visibleImages.length) return null;
 
   return (
     <section className="space-y-4">
       <div
-        className="group relative touch-pan-y overflow-hidden rounded-2xl"
+        className="group relative cursor-grab touch-pan-y select-none overflow-hidden rounded-2xl active:cursor-grabbing"
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onWheel={onWheel}
+        style={{ overscrollBehaviorX: "contain" }}
       >
         <div
           className={`flex ${animar && arrastre === 0 ? "transition-transform duration-500 ease-out motion-reduce:transition-none" : ""}`}
@@ -112,6 +150,7 @@ export default function TourImageCarousel({ images = [] }) {
               alt={i === 0 || i === n + 1 ? "" : `Horseback riding tour La Fortuna photo ${i}`}
               aria-hidden={i === 0 || i === n + 1 ? true : undefined}
               loading={i <= 2 ? "eager" : "lazy"}
+              draggable={false}
               decoding="async"
               className="h-125 w-full shrink-0 object-cover"
             />
