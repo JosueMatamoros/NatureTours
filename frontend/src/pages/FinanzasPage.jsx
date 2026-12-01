@@ -370,6 +370,43 @@ function BalanceTile({ label, value, tone, emptyTone }) {
   );
 }
 
+// Tours del mes (salidas) con el promedio de personas, y personas con el desglose.
+function StatTile({ label, value, sub }) {
+  return (
+    <div className="rounded-2xl bg-white p-4 text-gray-900 ring-1 ring-gray-200">
+      <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">{label}</p>
+      <p className="mt-1 text-2xl font-black leading-none tabular-nums tracking-tight">{value}</p>
+      <p className="mt-1.5 text-xs font-medium text-gray-500">{sub}</p>
+    </div>
+  );
+}
+
+function ToursTiles({ generated }) {
+  const tours = Number(generated?.tours) || 0;
+  const p = generated?.people || {};
+  const total = Number(p.total) || 0;
+  const avg = tours ? Math.round((total / tours) * 10) / 10 : 0;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <StatTile
+        label="Tours"
+        value={tours}
+        sub={tours ? `${avg.toLocaleString("es-CR")} personas por tour en promedio` : "Sin tours este mes"}
+      />
+      <StatTile
+        label="Personas"
+        value={total}
+        sub={[
+          plural(Number(p.adults) || 0, "adulto", "adultos"),
+          plural(Number(p.children) || 0, "niño", "niños"),
+          p.babies ? plural(Number(p.babies), "bebé", "bebés") : null,
+        ].filter(Boolean).join(" · ")}
+      />
+    </div>
+  );
+}
+
 function TotalTile({ balances }) {
   const vals = [balances?.paypal, balances?.bac, balances?.pettyCash];
   const anotados = vals.filter((v) => v != null);
@@ -718,6 +755,7 @@ export default function FinanzasPage() {
             {/* 1. Resumen */}
             <section aria-label="Resumen del mes" className="space-y-3">
               <GeneratedCard generated={data.generated} month={month} />
+              <ToursTiles generated={data.generated} />
               {month >= CONTROL_START && (
               <div className="grid grid-cols-2 gap-3">
                 <BalanceTile
