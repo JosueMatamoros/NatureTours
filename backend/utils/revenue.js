@@ -39,7 +39,7 @@ export async function revenueBetween(fromYmd, toYmdExclusive) {
   const q = await pool.query(
     `SELECT b.source, b.subtotal, b.ota_net,
             b.tour_id, to_char(b.tour_date, 'YYYY-MM-DD') AS tour_date, to_char(b.start_time, 'HH24:MI') AS start_time,
-            b.guests, b.adults, b.children, b.babies,
+            b.guests, b.adults, b.children,
             COALESCE(pay.online, 0) AS paid_online
      FROM bookings b
      LEFT JOIN LATERAL (
@@ -67,15 +67,14 @@ export async function revenueBetween(fromYmd, toYmdExclusive) {
   for (const k of Object.keys(where)) where[k] = Math.round(where[k] * 100) / 100;
 
   // Tours (salidas: tour + día + hora) y personas. Personas = adultos + niños;
-  // los bebés van con un adulto y se cuentan aparte.
+  // los bebés NO cuentan como personas.
   const slots = new Set();
-  const people = { total: 0, adults: 0, children: 0, babies: 0 };
+  const people = { total: 0, adults: 0, children: 0 };
   for (const r of q.rows) {
     slots.add(`${r.tour_id}|${r.tour_date}|${r.start_time}`);
     people.total += Number(r.guests) || 0;
     people.adults += Number(r.adults) || 0;
     people.children += Number(r.children) || 0;
-    people.babies += Number(r.babies) || 0;
   }
   return { ...computeRevenue(q.rows), where, bookings: q.rowCount, tours: slots.size, people };
 }

@@ -397,11 +397,7 @@ function ToursTiles({ generated }) {
       <StatTile
         label="Personas"
         value={total}
-        sub={[
-          plural(Number(p.adults) || 0, "adulto", "adultos"),
-          plural(Number(p.children) || 0, "niño", "niños"),
-          p.babies ? plural(Number(p.babies), "bebé", "bebés") : null,
-        ].filter(Boolean).join(" · ")}
+        sub={`${plural(Number(p.adults) || 0, "adulto", "adultos")} · ${plural(Number(p.children) || 0, "niño", "niños")}`}
       />
     </div>
   );
