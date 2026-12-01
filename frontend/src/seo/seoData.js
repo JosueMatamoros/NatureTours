@@ -30,23 +30,23 @@ export const PAGES = {
     path: PATHS.home,
     title: "Horseback Riding in La Fortuna, Costa Rica | Nature Tours",
     description:
-      "Family-owned horseback riding tours in La Fortuna near Arenal Volcano: forest trails, river crossings and fresh fruit. Rated 5.0 on Google. From $50 — book online.",
+      "Family-owned horseback riding tours in La Fortuna near Arenal Volcano: forest trails, river crossings and fresh fruit. Rated 5.0 on Google. From $60 — book online.",
     image: "/og-image.webp",
     changefreq: "weekly",
     priority: "1.0",
   },
   horseback: {
     path: PATHS.horseback,
-    title: "Horseback Riding La Fortuna – River Crossing Tour | From $50",
+    title: "Horseback Riding La Fortuna – River Crossing Tour | From $60",
     description:
-      "2-hour horseback riding tour in La Fortuna near Arenal Volcano: rainforest trails, local farms and river crossings. Beginners and kids welcome. Adults $50, kids $35.",
+      "2-hour horseback riding tour in La Fortuna near Arenal Volcano: rainforest trails, local farms and river crossings. Beginners and kids welcome. Adults $60, kids $40.",
     image: "/tours/bento/kids-river.webp",
     changefreq: "weekly",
     priority: "0.9",
   },
   nightWalk: {
     path: PATHS.nightWalk,
-    title: "Night Walk Tour in La Fortuna – Frogs & Wildlife | $45",
+    title: "Night Walk Tour in La Fortuna – Frogs & Wildlife | $55",
     description:
       "Guided 2-hour night walk in La Fortuna, Costa Rica: look for red-eyed tree frogs and nocturnal wildlife with a local bilingual guide. Flashlight included. 6pm and 8pm.",
     image: "/tours/AgalychnisCallidryas.webp",

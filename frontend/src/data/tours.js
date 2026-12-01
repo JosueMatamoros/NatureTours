@@ -14,8 +14,9 @@ export const TOURS = {
     id: 1,
     name: "Night Walk Tour",
     duration: "2 hours",
-    price: 45,
-    oldPrice: 55,
+    price: 55, // adultos
+    childPrice: 45, // niños
+    oldPrice: null,
     currency: "$",
     per: "/ person",
     images: [
@@ -68,8 +69,8 @@ export const TOURS = {
     name: "Horseback Riding Tour",
     capacity: 16,
     duration: "2 hours",
-    price: 50, // adultos (13+)
-    childPrice: 35, // niños 4–12 años
+    price: 60, // adultos (13+)
+    childPrice: 40, // niños 4–12 años
     // bebés (<4) gratis: van montados con un adulto
     oldPrice: null,
     currency: "$",

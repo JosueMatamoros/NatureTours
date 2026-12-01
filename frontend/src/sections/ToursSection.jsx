@@ -37,7 +37,7 @@ export default function ToursSection() {
           "Calm, trained horses",
           "Gear included",
         ]}
-        price={50}
+        price={60}
         currency="$"
         per="/ person"
         onReserve={() =>

@@ -27,8 +27,8 @@ function JsonLd() {
       touristType: ["Families", "Beginners", "Nature lovers"],
       provider: { "@type": "LocalBusiness", name: "Nature Tours La Fortuna", url: `${SITE_URL}/` },
       offers: [
-        { "@type": "Offer", name: "Adult (13+)", price: "50", priceCurrency: "USD", url: absUrl(page.path), availability: "https://schema.org/InStock" },
-        { "@type": "Offer", name: "Child (4–12)", price: "35", priceCurrency: "USD", url: absUrl(page.path), availability: "https://schema.org/InStock" },
+        { "@type": "Offer", name: "Adult (13+)", price: "60", priceCurrency: "USD", url: absUrl(page.path), availability: "https://schema.org/InStock" },
+        { "@type": "Offer", name: "Child (4–12)", price: "40", priceCurrency: "USD", url: absUrl(page.path), availability: "https://schema.org/InStock" },
       ],
     },
     {
@@ -48,7 +48,7 @@ function JsonLd() {
 const FACTS = [
   { icon: FiClock, label: "Duration", value: "About 2 hours" },
   { icon: FiSun, label: "Departures", value: "8:00 am · 12:00 pm · 3:00 pm" },
-  { icon: FiDollarSign, label: "Price", value: "Adults $50 · Kids $35" },
+  { icon: FiDollarSign, label: "Price", value: "Adults $60 · Kids $40" },
   { icon: FiUsers, label: "Level", value: "Beginners & kids welcome" },
 ];
 
@@ -260,7 +260,7 @@ export function HorsebackKids() {
             <ul className="mt-6 space-y-3 text-lg text-gray-700">
               {[
                 "No previous riding experience needed — the guide teaches you before starting.",
-                "Kids 4–12 ride their own horse for $35; babies under 4 ride with an adult for free.",
+                "Kids 4–12 ride their own horse for $40; babies under 4 ride with an adult for free.",
                 "We recommend age 12 for kids to ride fully on their own; parents always decide.",
                 "Calm, gentle horses and mostly easy trails, with a guide with you at all times.",
                 "The tour runs in light rain too — riding the forest in the rain is a special experience.",
@@ -315,7 +315,7 @@ export function HorsebackVisit() {
       <div className="mt-14 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 to-emerald-900 p-8 text-center text-white sm:p-12">
         <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Ready to ride in La Fortuna?</h2>
         <p className="mx-auto mt-3 max-w-xl text-emerald-100">
-          Adults $50 · Kids $35 · Under 4 free. Departures at 8:00 am, 12:00 pm and 3:00 pm.
+          Adults $60 · Kids $40 · Under 4 free. Departures at 8:00 am, 12:00 pm and 3:00 pm.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link to={BOOK_URL} className="rounded-full bg-white px-7 py-3 text-sm font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-50">

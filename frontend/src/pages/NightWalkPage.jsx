@@ -8,7 +8,7 @@ import { PAGES, PATHS, SITE_URL, absUrl, NIGHT_WALK_LIVE } from "../seo/seoData"
 import { TOURS } from "../data/tours";
 
 // Página de la caminata nocturna — para búsquedas tipo "night walk La Fortuna",
-// "night tour Arenal". Datos reales: 2 h, 6:00 pm y 8:00 pm, $45, guía
+// "night tour Arenal". Datos reales: 2 h, 6:00 pm y 8:00 pm, $55, guía
 // bilingüe, linterna incluida.
 
 const NIGHT = TOURS[1];
