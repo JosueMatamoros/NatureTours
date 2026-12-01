@@ -41,15 +41,19 @@ export async function insertPendingBooking({
   // Espacios ocupados: los bebés van con un adulto y no cuentan para la capacidad.
   const seats = adults + children;
   const allowedSlots = slotsForTour(tourId);
+  // Los links especiales los crea el admin a propósito: no tienen ninguna
+  // restricción (ni horario fijo, ni anticipación, ni cupo, ni solo-adultos de las 6 PM).
+  const isSpecial = Boolean(specialLinkId);
 
-  if (!allowedSlots.includes(startTime)) {
+  if (!isSpecial && !allowedSlots.includes(startTime)) {
     return reply(400, {
       ok: false,
       message: "Ese horario no es valido para este tour.",
     });
   }
 
-  if (isSlotClosed(tourId, tourDate, startTime)) {
+  const closed = !isSpecial && isSlotClosed(tourId, tourDate, startTime);
+  if (closed) {
     return reply(400, {
       ok: false,
       message: isSunset(tourId, startTime)
@@ -59,7 +63,7 @@ export async function insertPendingBooking({
   }
 
   // 6 PM: solo adultos.
-  if (isSunset(tourId, startTime) && (children > 0 || babies > 0)) {
+  if (!isSpecial && isSunset(tourId, startTime) && (children > 0 || babies > 0)) {
     return reply(400, {
       ok: false,
       message: "La cabalgata de las 6 PM es solo para adultos (12+).",
@@ -146,7 +150,7 @@ export async function insertPendingBooking({
       const effectiveCapacity = slotCapacity(tourId, startTime) - phantom;
       const remaining = Math.max(0, effectiveCapacity - guestsTaken);
 
-      if (seats > remaining) {
+      if (!isSpecial && seats > remaining) {
         await client.query("ROLLBACK");
         return reply(409, {
           ok: false,
@@ -174,7 +178,7 @@ export async function insertPendingBooking({
         [tourId, tourDate, startTime]
       );
 
-      if (existingBooking.rowCount > 0) {
+      if (!isSpecial && existingBooking.rowCount > 0) {
         await client.query("ROLLBACK");
         return reply(409, {
           ok: false,
