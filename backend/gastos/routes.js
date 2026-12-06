@@ -26,6 +26,11 @@ const validar = (schema, data) => {
 const uuid = z.string().uuid();
 const CAJA = "caja"; // "quién pagó" = la empresa (caja chica)
 const pagador = z.union([uuid, z.literal(CAJA)]);
+// La caja chica es del negocio: solo existe en los grupos que llevan pagos de guías.
+async function exigirCaja(grupoId) {
+  const g = await pool.query(`SELECT pagos_guias FROM ${S}.grupos WHERE id = $1`, [grupoId]);
+  if (!g.rows[0]?.pagos_guias) throw err("Este grupo no tiene caja chica");
+}
 const icono = z.string().regex(/^[A-Za-z0-9]{2,40}$/, "Ícono inválido");
 const color = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Color inválido");
 const nombreCat = z.string().trim().min(1, "Escribe un nombre").max(30, "El nombre es muy largo (máximo 30 letras)")
@@ -374,6 +379,7 @@ router.post("/movimientos", h(async (req, res) => {
   const fecha = b.fecha ? new Date(b.fecha) : new Date();
   if (isNaN(fecha)) throw err("Fecha inválida");
   const caja = Boolean(b.grupoId) && b.pagadoPor === CAJA;
+  if (caja) await exigirCaja(b.grupoId);
   let dueño = uid;
   if (b.grupoId && b.pagadoPor && !caja) {
     if (!(await esMiembro(pool, b.grupoId, b.pagadoPor))) throw err("Esa persona no es del grupo");
@@ -452,6 +458,7 @@ router.patch("/movimientos/:id", h(async (req, res) => {
   const caja = b.pagadoPor === undefined ? null : b.pagadoPor === CAJA;
   const persona = b.pagadoPor && !caja ? b.pagadoPor : null;
   if (b.pagadoPor && !m.grupo_id) throw err("Solo en gastos de grupo se puede cambiar quién pagó");
+  if (caja) await exigirCaja(m.grupo_id);
   if (persona && persona !== m.usuario_id && !(await esMiembro(pool, m.grupo_id, persona))) throw err("Esa persona no es del grupo");
   await enTransaccion(async (db) => {
     if (persona && m.ref_externa) // evita chocar con un gasto eliminado de la misma referencia
