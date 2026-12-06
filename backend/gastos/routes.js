@@ -772,8 +772,8 @@ router.post("/grupos/:id/programados/:pid/pagar", h(async (req, res) => {
     await db.query(`SELECT 1 FROM ${S}.programados WHERE id = $1 FOR UPDATE`, [pid]);
     const ya = await db.query(
       `SELECT 1 FROM ${S}.programados_pagos pp JOIN ${S}.movimientos m ON m.id = pp.movimiento_id AND NOT m.eliminado
-       WHERE pp.programado_id = $1 AND pp.periodo = $2`, [pid, periodo]);
-    if (ya.rowCount) throw err("Ese pago ya está marcado este mes", 409);
+       WHERE pp.programado_id = $1 AND (pp.periodo = $2 OR $3)`, [pid, periodo, Boolean(p.fecha)]);
+    if (ya.rowCount) throw err(p.fecha ? "Ese pago ya está marcado" : "Ese pago ya está marcado este mes", 409);
     const nota = p.numero_servicio ? `Servicio ${p.numero_servicio}` : null;
     const ins = await db.query(
       `INSERT INTO ${S}.movimientos (usuario_id, grupo_id, origen, fecha, tipo, comercio, monto, moneda, monto_original, categoria_id, manual, nota)
@@ -793,15 +793,17 @@ router.patch("/grupos/:id/programados/:pid", h(async (req, res) => {
   const pid = validar(uuid, req.params.pid);
   const b = validar(z.object({
     dia: z.number().int().min(1).max(31).nullable().optional(),
+    fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida").optional(), // solo los de una sola vez
     numeroServicio: z.string().trim().max(60).nullable().optional(),
     monto: z.number().positive().max(1e10).nullable().optional(),
   }), req.body);
   const uid = req.usuario.id;
   const p = await programadoDelGrupo(pool, grupoId, pid, uid);
   await pool.query(
-    `UPDATE ${S}.programados SET dia = $2, numero_servicio = $3, monto = $4 WHERE id = $1`,
+    `UPDATE ${S}.programados SET dia = $2, numero_servicio = $3, monto = $4, fecha = $5 WHERE id = $1`,
     [pid, b.dia === undefined ? p.dia : b.dia, b.numeroServicio === undefined ? p.numero_servicio : (b.numeroServicio || null),
-      p.tipo === "fijo" && b.monto !== undefined ? b.monto : p.monto]);
+      p.tipo === "fijo" && b.monto !== undefined ? b.monto : p.monto,
+      p.fecha && b.fecha ? b.fecha : p.fecha]);
   res.json({ ok: true, ...(await datos(uid)) });
 }));
 

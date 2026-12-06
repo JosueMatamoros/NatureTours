@@ -216,6 +216,8 @@ export async function migrarGastos() {
        activo boolean NOT NULL DEFAULT true,
        creado timestamptz NOT NULL DEFAULT now()
      )`,
+    // Pago de una sola vez: vence en esta fecha exacta y no se repite (null = cada mes)
+    `ALTER TABLE ${S}.programados ADD COLUMN IF NOT EXISTS fecha date`,
     `CREATE TABLE IF NOT EXISTS ${S}.programados_pagos (
        programado_id uuid NOT NULL REFERENCES ${S}.programados(id) ON DELETE CASCADE,
        periodo text NOT NULL,              -- YYYY-MM
