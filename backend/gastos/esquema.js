@@ -225,6 +225,20 @@ export async function migrarGastos() {
        creado timestamptz NOT NULL DEFAULT now(),
        PRIMARY KEY (programado_id, periodo)
      )`,
+    // Deudas entre miembros de un grupo ("Gadyr me debe ₡5,000"): se pagan cuando sea, aparte de las cuentas del mes
+    `CREATE TABLE IF NOT EXISTS ${S}.deudas (
+       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+       grupo_id uuid NOT NULL REFERENCES ${S}.grupos(id) ON DELETE CASCADE,
+       deudor uuid NOT NULL REFERENCES ${S}.usuarios(id) ON DELETE CASCADE,
+       acreedor uuid NOT NULL REFERENCES ${S}.usuarios(id) ON DELETE CASCADE,
+       monto numeric(12,2) NOT NULL CHECK (monto > 0),
+       motivo text,
+       creado_por uuid REFERENCES ${S}.usuarios(id) ON DELETE SET NULL,
+       creado timestamptz NOT NULL DEFAULT now(),
+       pagado_en timestamptz,
+       pagado_por uuid REFERENCES ${S}.usuarios(id) ON DELETE SET NULL,
+       CHECK (deudor <> acreedor)
+     )`,
     `CREATE TABLE IF NOT EXISTS ${S}.programados_avisos (
        programado_id uuid NOT NULL REFERENCES ${S}.programados(id) ON DELETE CASCADE,
        periodo text NOT NULL,

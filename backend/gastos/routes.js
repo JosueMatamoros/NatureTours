@@ -10,7 +10,7 @@ import { login, requiereUsuario } from "./auth.js";
 import { categorizar, claveDe, normalizar } from "./categorizar.js";
 import { S, ZONAS, sembrarCategorias } from "./esquema.js";
 import { recordarZona, zonaDeComercio, zonaDePunto } from "./zonas.js";
-import { avisarGastosNuevos } from "./push.js";
+import { avisarGastosNuevos, avisarUsuario } from "./push.js";
 import { hoyCR, listaProgramados, nombreDelPago, revisarAvisos } from "./programados.js";
 
 const router = Router();
@@ -267,6 +267,14 @@ async function datos(uid) {
        WHERE l.inicio <= (now() AT TIME ZONE '${TZ}') GROUP BY gr.id`, [conGuias]) : { rows: [] },
   ]) : [{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }];
   const programados = await listaProgramados(pool, ids);
+  // Deudas: las pendientes y las pagadas en los últimos 45 días
+  const deudas = ids.length ? (await pool.query(
+    `SELECT d.id, d.grupo_id, d.deudor, d.acreedor, d.monto::float AS monto, d.motivo, d.creado_por AS "creadoPor",
+            to_char(d.creado AT TIME ZONE '${TZ}', 'YYYY-MM-DD"T"HH24:MI:SS') AS creado,
+            to_char(d.pagado_en AT TIME ZONE '${TZ}', 'YYYY-MM-DD"T"HH24:MI:SS') AS "pagadoEn"
+     FROM ${S}.deudas d
+     WHERE d.grupo_id = ANY($1) AND (d.pagado_en IS NULL OR d.pagado_en > now() - interval '45 days')
+     ORDER BY d.creado DESC`, [ids])).rows : [];
   const de = (rows, gid) => rows.filter((r) => r.grupo_id === gid).map(({ grupo_id: _g, ...r }) => r); // eslint-disable-line no-unused-vars
   return {
     usuario: usuario.rows[0],
@@ -278,6 +286,7 @@ async function datos(uid) {
       categorias: de(cats.rows, g.id),
       movimientos: movs.rows.filter((m) => m.grupoId === g.id),
       programados: programados[g.id] || [],
+      ...(g.liquidacion ? { deudas: de(deudas, g.id) } : {}),
       ...(g.pagosGuias ? { guiasPendientes: guias.rows.find((r) => r.grupo_id === g.id)?.pendientes || 0 } : {}),
       // Ingresos del negocio: el dueño o las cuentas "solo grupos" con ver_ingresos
       ...(g.pagosGuias && (!usuario.rows[0]?.soloGrupos || usuario.rows[0]?.verIngresos) ? { verIngresos: true } : {}),
@@ -804,6 +813,69 @@ router.patch("/grupos/:id/programados/:pid", h(async (req, res) => {
     [pid, b.dia === undefined ? p.dia : b.dia, b.numeroServicio === undefined ? p.numero_servicio : (b.numeroServicio || null),
       p.tipo === "fijo" && b.monto !== undefined ? b.monto : p.monto,
       p.fecha && b.fecha ? b.fecha : p.fecha]);
+  res.json({ ok: true, ...(await datos(uid)) });
+}));
+
+// ── Deudas entre miembros de un grupo ──
+
+const colonesTxt = (n) => "₡" + Math.round(Number(n) || 0).toLocaleString("en-US");
+const nombreDe = async (id) => (await pool.query(`SELECT nombre FROM ${S}.usuarios WHERE id = $1`, [id])).rows[0]?.nombre || "Alguien";
+
+router.post("/grupos/:id/deudas", h(async (req, res) => {
+  const grupoId = validar(uuid, req.params.id);
+  const b = validar(z.object({
+    deudor: uuid, acreedor: uuid,
+    monto: z.number().positive("El monto debe ser mayor a 0").max(1e10),
+    motivo: z.string().trim().max(120).nullish(),
+  }), req.body);
+  const uid = req.usuario.id;
+  if (b.deudor === b.acreedor) throw err("Elige dos personas distintas");
+  for (const id of [uid, b.deudor, b.acreedor]) if (!(await esMiembro(pool, grupoId, id))) throw err("Esa persona no es del grupo", 403);
+  const g = await pool.query(`SELECT liquidacion, nombre FROM ${S}.grupos WHERE id = $1`, [grupoId]);
+  if (!g.rows[0]?.liquidacion) throw err("Este grupo no lleva deudas");
+  await pool.query(
+    `INSERT INTO ${S}.deudas (grupo_id, deudor, acreedor, monto, motivo, creado_por) VALUES ($1, $2, $3, $4, $5, $6)`,
+    [grupoId, b.deudor, b.acreedor, b.monto, b.motivo || null, uid]);
+  // Avisa al que debe (si no lo anotó él mismo)
+  if (b.deudor !== uid) {
+    avisarUsuario(b.deudor, {
+      title: `Le debes ${colonesTxt(b.monto)} a ${await nombreDe(b.acreedor)}`,
+      body: `${b.motivo ? b.motivo + " · " : ""}${g.rows[0].nombre}`, url: "./", tag: "deuda-" + grupoId,
+    });
+  }
+  res.json({ ok: true, ...(await datos(uid)) });
+}));
+
+async function deudaPermitida(id, uid) {
+  const q = await pool.query(`SELECT * FROM ${S}.deudas WHERE id = $1`, [id]);
+  const d = q.rows[0];
+  if (!d || !(await esMiembro(pool, d.grupo_id, uid))) throw err("Esa deuda no existe", 404);
+  return d;
+}
+
+router.post("/deudas/:id/pagar", h(async (req, res) => {
+  const id = validar(uuid, req.params.id);
+  const b = validar(z.object({ pagado: z.boolean() }), req.body);
+  const uid = req.usuario.id;
+  const d = await deudaPermitida(id, uid);
+  await pool.query(
+    `UPDATE ${S}.deudas SET pagado_en = CASE WHEN $2 THEN now() END, pagado_por = CASE WHEN $2 THEN $3::uuid END WHERE id = $1`,
+    [id, b.pagado, uid]);
+  if (b.pagado && !d.pagado_en && d.acreedor !== uid) {
+    avisarUsuario(d.acreedor, {
+      title: `${await nombreDe(d.deudor)} te pagó ${colonesTxt(d.monto)}`,
+      body: d.motivo || "Deuda saldada", url: "./", tag: "deuda-" + d.id,
+    });
+  }
+  res.json({ ok: true, ...(await datos(uid)) });
+}));
+
+router.delete("/deudas/:id", h(async (req, res) => {
+  const id = validar(uuid, req.params.id);
+  const uid = req.usuario.id;
+  const d = await deudaPermitida(id, uid);
+  if (d.creado_por !== uid && d.acreedor !== uid) throw err("Solo quien la anotó la puede borrar", 403);
+  await pool.query(`DELETE FROM ${S}.deudas WHERE id = $1`, [id]);
   res.json({ ok: true, ...(await datos(uid)) });
 }));
 
