@@ -54,7 +54,7 @@ const SELECT_COLS = `
   to_char(b.moved_from_date,'YYYY-MM-DD') AS moved_from_date,
   to_char(b.moved_from_time,'HH24:MI')    AS moved_from_time,
   b.moved_at,
-  b.manual_name, b.manual_phone, b.manual_paid, b.paid_override,
+  b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
   pay.mode AS pay_mode, pay.amount AS pay_amount,
   c.name AS customer_name, c.phone AS customer_phone`;
 
@@ -90,6 +90,9 @@ function mapEntry(row, { ghost = false } = {}) {
     paid: computePaid(row),
     balanceDue: due,
     owes: due > 0,
+    // Idioma del tour (null = inglés) y observaciones del turista
+    tourLanguage: row.tour_language || null,
+    guestNotes: row.guest_notes || null,
     customer: {
       name: isWeb ? row.customer_name : row.manual_name,
       phone: isWeb ? row.customer_phone : row.manual_phone,

@@ -213,7 +213,9 @@ export async function getPaymentById(req, res) {
         round(COALESCE(t.child_price, t.price) * (100 - COALESCE(GREATEST(30 - r.commission, 0), 0)) / 100, 2) AS child_price,
         c.email             AS customer_email,
         c.name              AS customer_name,
-        c.phone             AS customer_phone
+        c.phone             AS customer_phone,
+        b.tour_language     AS tour_language,
+        b.guest_notes       AS guest_notes
       FROM payments p
       JOIN bookings b ON b.id = p.booking_id
       JOIN tours t ON t.id = b.tour_id
@@ -253,6 +255,8 @@ export async function getPaymentById(req, res) {
         customerEmail: r.customer_email ?? null,
         customerName: r.customer_name ?? null,
         customerPhone: r.customer_phone ?? null,
+        tourLanguage: r.tour_language || "en",
+        guestNotes: r.guest_notes || "",
       },
     });
   } catch (err) {
@@ -361,5 +365,35 @@ export async function getAllPayments(req, res) {
       .json({ ok: false, message: "Error obteniendo payments" });
   } finally {
     client.release();
+  }
+}
+
+// PATCH /api/payments/:id/preferences (público, con el id del pago)
+// Después de pagar, el turista puede elegir el idioma del tour y dejar
+// observaciones. Ambos son opcionales.
+export async function updatePaymentPreferences(req, res) {
+  const { id } = req.params;
+  const language = req.body?.language;
+  const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 1000) : undefined;
+  if (!/^[0-9a-f-]{36}$/i.test(id || "")) return res.status(404).json({ ok: false, message: "Payment no encontrado" });
+  if (language !== undefined && !["en", "es"].includes(language)) {
+    return res.status(400).json({ ok: false, message: "Idioma inválido" });
+  }
+  try {
+    const q = await pool.query(
+      `UPDATE bookings b
+       SET tour_language = COALESCE($2, b.tour_language),
+           guest_notes   = CASE WHEN $3::text IS NULL THEN b.guest_notes ELSE NULLIF($3::text, '') END,
+           updated_at    = now()
+       FROM payments p
+       WHERE p.id = $1 AND b.id = p.booking_id
+       RETURNING b.tour_language, b.guest_notes`,
+      [id, language ?? null, notes === undefined ? null : notes]
+    );
+    if (!q.rowCount) return res.status(404).json({ ok: false, message: "Payment no encontrado" });
+    return res.json({ ok: true, language: q.rows[0].tour_language || "en", notes: q.rows[0].guest_notes || "" });
+  } catch (err) {
+    console.error("updatePaymentPreferences error:", err);
+    return res.status(500).json({ ok: false, message: "No se pudo guardar" });
   }
 }

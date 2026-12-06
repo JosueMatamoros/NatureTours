@@ -88,6 +88,9 @@ const port = process.env.PORT || 4000;
 
 // Migraciones idempotentes al arranque.
 const startupMigrations = [
+  // Idioma del tour y observaciones que deja el turista después de pagar (opcionales)
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS tour_language TEXT`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS guest_notes TEXT`,
   `ALTER TABLE payments ADD COLUMN IF NOT EXISTS email_sent BOOLEAN NOT NULL DEFAULT FALSE`,
   // Módulo de asistencia + reservas manuales.
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS arrived BOOLEAN NOT NULL DEFAULT FALSE`,

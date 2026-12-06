@@ -360,8 +360,10 @@ function ReservationCard({ r, date, onEdit, onMove, onCancel, busy }) {
               {r.customer?.name || "Sin nombre"}
             </p>
             <SourceChip source={r.source} />
+            {r.tourLanguage === "es" && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-700">Español</span>}
           </div>
           <p className="text-sm text-slate-500">{paxLine(r)}</p>
+          {r.guestNotes && <p className="mt-1 whitespace-pre-line rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">📝 {r.guestNotes}</p>}
           {r.customer?.phone && (
             <a href={`tel:${r.customer.phone}`} className="text-sm font-medium text-blue-600">{r.customer.phone}</a>
           )}

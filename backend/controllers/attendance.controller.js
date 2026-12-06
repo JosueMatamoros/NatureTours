@@ -43,6 +43,9 @@ function mapRow(row) {
     owes: balanceDue > 0,
     arrived: Boolean(row.arrived),
     arrivedAt: row.arrived_at,
+    // Idioma del tour (null = inglés) y observaciones del turista
+    tourLanguage: row.tour_language || null,
+    guestNotes: row.guest_notes || null,
     customer: {
       // Web usa customers; manual y OTAs (gyg/viator) usan manual_*.
       name: row.source === "web" ? row.customer_name : row.manual_name,
@@ -75,7 +78,7 @@ export async function getAttendance(req, res) {
         b.status                        AS booking_status,
         b.source,
         b.arrived, b.arrived_at,
-        b.manual_name, b.manual_phone, b.manual_paid, b.paid_override,
+        b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
         b.reseller_id,
         r.name                          AS reseller_name,
         pay.mode                        AS pay_mode,

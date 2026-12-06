@@ -181,6 +181,7 @@ function ReservationRow({ r, onToggleArrived, busy }) {
             {r.customer?.name || <span className="text-gray-400">Sin nombre</span>}
           </p>
           <SourceChip source={r.source} />
+          {r.tourLanguage === "es" && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-700">Español</span>}
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
               r.paymentType === "full"
@@ -199,6 +200,7 @@ function ReservationRow({ r, onToggleArrived, busy }) {
           )}
         </div>
         <p className="mt-1 text-xs text-gray-500">{paxLabel(r)}</p>
+        {r.guestNotes && <p className="mt-1 whitespace-pre-line rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">📝 {r.guestNotes}</p>}
         <div className="mt-2">
           {r.customer?.phone ? (
             <CopyPhone text={r.customer.phone} />
