@@ -51,11 +51,16 @@ export async function recordBookingPayment(data, { source = "browser" } = {}) {
       paypalCaptureId = v.captureId;
     } catch (e) {
       console.error(`[pagos] ${source}: verificación PayPal falló para ${paypalOrderId}:`, e.message);
+      if (e.auth) {
+        // Si las credenciales del servidor fallan (mal puestas), no se bloquea el cobro: se registra como antes y se avisa.
+        console.error("[pagos] ⚠️ credenciales de PayPal inválidas: pago registrado SIN verificar");
+      } else {
       const transient = !e.code; // error de red/PayPal caído vs. pago inválido
       return {
         status: transient ? 502 : 400,
         body: { ok: false, message: transient ? "No se pudo verificar el pago con PayPal" : "Pago no válido", reason: e.code || "paypal_unavailable" },
       };
+      }
     }
   }
 

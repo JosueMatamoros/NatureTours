@@ -33,7 +33,10 @@ async function accessToken() {
     body: "grant_type=client_credentials",
     signal: AbortSignal.timeout(15000),
   });
-  if (!r.ok) throw new Error(`PayPal token ${r.status}`);
+  if (!r.ok) {
+    // Credenciales malas o PayPal caído: quien llama decide no bloquear el cobro.
+    throw Object.assign(new Error(`PayPal token ${r.status}`), { auth: true });
+  }
   const j = await r.json();
   tokenCache = { value: j.access_token, exp: Date.now() + (Number(j.expires_in || 300) - 60) * 1000 };
   return tokenCache.value;
@@ -97,4 +100,18 @@ export async function verifyWebhook(headers, event) {
     webhook_event: event,
   });
   return j?.verification_status === "SUCCESS";
+}
+
+/** Prueba las credenciales (sin exponerlas): para GET /api/paypal/status. */
+export async function paypalStatus() {
+  const env = (process.env.PAYPAL_ENV || "live").toLowerCase();
+  const clientIdStart = (process.env.PAYPAL_CLIENT_ID || "").slice(0, 10) || null;
+  if (!paypalConfigured()) return { configured: false, env, clientIdStart, webhookId: Boolean(process.env.PAYPAL_WEBHOOK_ID) };
+  try {
+    tokenCache = { value: null, exp: 0 };
+    await accessToken();
+    return { configured: true, credentialsOk: true, env, clientIdStart, webhookId: Boolean(process.env.PAYPAL_WEBHOOK_ID) };
+  } catch (e) {
+    return { configured: true, credentialsOk: false, error: e.message, env, clientIdStart, webhookId: Boolean(process.env.PAYPAL_WEBHOOK_ID) };
+  }
 }

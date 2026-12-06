@@ -210,12 +210,15 @@ export async function createCustomPayment(req, res) {
       d.paypalCaptureId = v.captureId;
     } catch (e) {
       console.error(`[pagos] custom: verificación PayPal falló para ${d.paypalOrderId}:`, e.message);
-      const transient = !e.code;
-      return res.status(transient ? 502 : 400).json({
-        ok: false,
-        message: transient ? "No se pudo verificar el pago con PayPal" : "Pago no válido",
-        reason: e.code || "paypal_unavailable",
-      });
+      // Si las credenciales del servidor fallan (mal puestas), no se bloquea el cobro: se registra como antes y se avisa.
+      if (!e.auth) {
+        const transient = !e.code;
+        return res.status(transient ? 502 : 400).json({
+          ok: false,
+          message: transient ? "No se pudo verificar el pago con PayPal" : "Pago no válido",
+          reason: e.code || "paypal_unavailable",
+        });
+      }
     }
   }
 
