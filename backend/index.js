@@ -25,6 +25,7 @@ import gastosRoutes from "./gastos/routes.js";
 import financeRoutes from "./routes/finance.routes.js";
 import horsesRoutes from "./routes/horses.routes.js";
 import { migrarGastos } from "./gastos/esquema.js";
+import { iniciarAvisosProgramados } from "./gastos/programados.js";
 import { pool } from "./db.js";
 
 dotenv.config();
@@ -217,6 +218,7 @@ const startupMigrations = [
     // Mis Gastos (app aparte): si algo falla aquí, el negocio arranca igual.
     try {
       await migrarGastos();
+      iniciarAvisosProgramados(); // agua, luz, alquiler… (avisos 2 días antes y el día)
     } catch (err) {
       console.error("Mis Gastos: migración falló (el resto del backend sigue normal):", err.message);
     }

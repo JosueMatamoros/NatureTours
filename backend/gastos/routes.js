@@ -11,6 +11,7 @@ import { categorizar, claveDe, normalizar } from "./categorizar.js";
 import { S, ZONAS, sembrarCategorias } from "./esquema.js";
 import { recordarZona, zonaDeComercio, zonaDePunto } from "./zonas.js";
 import { avisarGastosNuevos } from "./push.js";
+import { hoyCR, listaProgramados, nombreDelPago, revisarAvisos } from "./programados.js";
 
 const router = Router();
 const TZ = "America/Costa_Rica";
@@ -86,6 +87,7 @@ function tokenValido(recibido) {
 
 router.post("/ingesta", h(async (req, res) => {
   if (!tokenValido(req.headers["x-gastos-token"])) return res.status(401).json({ ok: false, error: "Token inválido" });
+  revisarAvisos().catch((e) => console.error("gastos programados avisos:", e.message)); // el script llama cada 15 min
   const body = validar(ingestaSchema, req.body);
   const u = await pool.query(`SELECT id FROM ${S}.usuarios WHERE lower(correo) = lower($1) AND lee_correo`, [body.correo]);
   if (!u.rowCount) return res.status(404).json({ ok: false, error: "Ese correo no está conectado a ningún usuario" });
@@ -248,7 +250,7 @@ async function datos(uid) {
     pool.query(`${SEL_CAT} WHERE usuario_id = $1 ORDER BY orden, nombre`, [uid]),
     pool.query(`${SEL_MOV} WHERE m.usuario_id = $1 AND m.grupo_id IS NULL AND NOT m.eliminado ORDER BY m.fecha DESC`, [uid]),
     pool.query(
-      `SELECT g.id, g.nombre, g.icono, g.color, g.tour_id AS "tourId", g.creado_por AS "creadoPor", g.pagos_guias AS "pagosGuias"
+      `SELECT g.id, g.nombre, g.icono, g.color, g.tour_id AS "tourId", g.creado_por AS "creadoPor", g.pagos_guias AS "pagosGuias", g.liquidacion
        FROM ${S}.grupos g JOIN ${S}.grupo_miembros gm ON gm.grupo_id = g.id
        WHERE gm.usuario_id = $1 ORDER BY g.creado`, [uid]),
   ]);
@@ -257,13 +259,14 @@ async function datos(uid) {
   for (const gid of conGuias) await reconciliarGuias(gid);
   const [miembros, cats, movs, guias] = ids.length ? await Promise.all([
     pool.query(`SELECT gm.grupo_id, u.id, u.nombre FROM ${S}.grupo_miembros gm JOIN ${S}.usuarios u ON u.id = gm.usuario_id WHERE gm.grupo_id = ANY($1) ORDER BY gm.unido`, [ids]),
-    pool.query(`SELECT grupo_id, id, nombre, icono, color FROM ${S}.categorias WHERE grupo_id = ANY($1) ORDER BY orden, nombre`, [ids]),
+    pool.query(`SELECT grupo_id, id, nombre, icono, color, reparto FROM ${S}.categorias WHERE grupo_id = ANY($1) ORDER BY orden, nombre`, [ids]),
     pool.query(`${SEL_MOV} WHERE m.grupo_id = ANY($1) AND NOT m.eliminado ORDER BY m.fecha DESC`, [ids]),
     conGuias.length ? pool.query(
       `SELECT gr.id AS grupo_id, count(*) FILTER (WHERE l.estado = 'pendiente')::int AS pendientes
        FROM unnest($1::uuid[]) AS gr(id) CROSS JOIN LATERAL (${SEL_GUIAS_ESTADO}) l
        WHERE l.inicio <= (now() AT TIME ZONE '${TZ}') GROUP BY gr.id`, [conGuias]) : { rows: [] },
   ]) : [{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }];
+  const programados = await listaProgramados(pool, ids);
   const de = (rows, gid) => rows.filter((r) => r.grupo_id === gid).map(({ grupo_id: _g, ...r }) => r); // eslint-disable-line no-unused-vars
   return {
     usuario: usuario.rows[0],
@@ -274,6 +277,7 @@ async function datos(uid) {
       miembros: de(miembros.rows, g.id),
       categorias: de(cats.rows, g.id),
       movimientos: movs.rows.filter((m) => m.grupoId === g.id),
+      programados: programados[g.id] || [],
       ...(g.pagosGuias ? { guiasPendientes: guias.rows.find((r) => r.grupo_id === g.id)?.pendientes || 0 } : {}),
       // Ingresos del negocio: el dueño o las cuentas "solo grupos" con ver_ingresos
       ...(g.pagosGuias && (!usuario.rows[0]?.soloGrupos || usuario.rows[0]?.verIngresos) ? { verIngresos: true } : {}),
@@ -740,6 +744,65 @@ router.put("/grupos/:id/guias/:slotId", h(async (req, res) => {
       [slotId, grupoId, movId, !b.pagadoPor && Boolean(b.noAplica), uid, slot.tour_id, slot.fecha, slot.hora]);
   });
   res.json({ ok: true, precio: PRECIO_GUIA, guias: await listaGuias(grupoId, b.mes || null), ...(await datos(uid)) });
+}));
+
+// ── Pagos programados (agua, luz, alquiler…) ──
+
+async function programadoDelGrupo(db, grupoId, id, uid) {
+  if (!(await esMiembro(db, grupoId, uid))) throw err("No eres parte de ese grupo", 403);
+  const q = await db.query(`SELECT * FROM ${S}.programados WHERE id = $1 AND grupo_id = $2 AND activo`, [id, grupoId]);
+  if (!q.rows[0]) throw err("Ese pago no existe", 404);
+  return q.rows[0];
+}
+
+// Marcar pagado el del mes actual: queda como gasto del grupo a nombre de quien pagó.
+router.post("/grupos/:id/programados/:pid/pagar", h(async (req, res) => {
+  const grupoId = validar(uuid, req.params.id);
+  const pid = validar(uuid, req.params.pid);
+  const b = validar(z.object({
+    monto: z.number().positive("El monto debe ser mayor a 0").max(1e10),
+    pagadoPor: uuid.optional(),
+  }), req.body);
+  const uid = req.usuario.id;
+  const quien = b.pagadoPor || uid;
+  await enTransaccion(async (db) => {
+    const p = await programadoDelGrupo(db, grupoId, pid, uid);
+    if (!(await esMiembro(db, grupoId, quien))) throw err("Esa persona no es del grupo");
+    const { periodo } = hoyCR();
+    await db.query(`SELECT 1 FROM ${S}.programados WHERE id = $1 FOR UPDATE`, [pid]);
+    const ya = await db.query(
+      `SELECT 1 FROM ${S}.programados_pagos pp JOIN ${S}.movimientos m ON m.id = pp.movimiento_id AND NOT m.eliminado
+       WHERE pp.programado_id = $1 AND pp.periodo = $2`, [pid, periodo]);
+    if (ya.rowCount) throw err("Ese pago ya está marcado este mes", 409);
+    const nota = p.numero_servicio ? `Servicio ${p.numero_servicio}` : null;
+    const ins = await db.query(
+      `INSERT INTO ${S}.movimientos (usuario_id, grupo_id, origen, fecha, tipo, comercio, monto, moneda, monto_original, categoria_id, manual, nota)
+       VALUES ($1, $2, 'manual', now(), 'Manual', $3, $4, 'CRC', $4, $5, true, $6) RETURNING id`,
+      [quien, grupoId, nombreDelPago(p, periodo), b.monto, p.categoria_id, nota]);
+    await db.query(
+      `INSERT INTO ${S}.programados_pagos (programado_id, periodo, movimiento_id) VALUES ($1, $2, $3)
+       ON CONFLICT (programado_id, periodo) DO UPDATE SET movimiento_id = $3, creado = now()`,
+      [pid, periodo, ins.rows[0].id]);
+  });
+  res.json({ ok: true, ...(await datos(uid)) });
+}));
+
+// Cambiar el día en que vence, el número de servicio o el monto fijo.
+router.patch("/grupos/:id/programados/:pid", h(async (req, res) => {
+  const grupoId = validar(uuid, req.params.id);
+  const pid = validar(uuid, req.params.pid);
+  const b = validar(z.object({
+    dia: z.number().int().min(1).max(31).nullable().optional(),
+    numeroServicio: z.string().trim().max(60).nullable().optional(),
+    monto: z.number().positive().max(1e10).nullable().optional(),
+  }), req.body);
+  const uid = req.usuario.id;
+  const p = await programadoDelGrupo(pool, grupoId, pid, uid);
+  await pool.query(
+    `UPDATE ${S}.programados SET dia = $2, numero_servicio = $3, monto = $4 WHERE id = $1`,
+    [pid, b.dia === undefined ? p.dia : b.dia, b.numeroServicio === undefined ? p.numero_servicio : (b.numeroServicio || null),
+      p.tipo === "fijo" && b.monto !== undefined ? b.monto : p.monto]);
+  res.json({ ok: true, ...(await datos(uid)) });
 }));
 
 // ── Grupos ──

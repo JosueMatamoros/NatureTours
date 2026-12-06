@@ -195,6 +195,41 @@ export async function migrarGastos() {
     `UPDATE ${S}.categorias SET nombre = 'Salidas', clave = 'Salidas', icono = 'HeartHandshake', color = '#C98BB9'
      WHERE clave = 'Entretenimiento' AND usuario_id IS NOT NULL`,
     `UPDATE ${S}.categorias SET icono = 'HeartHandshake' WHERE clave = 'Salidas' AND icono = 'PartyPopper'`,
+    // Cómo se reparte una categoría en las cuentas del grupo: { usuario_id: porcentaje }.
+    // null = partes iguales entre todos los miembros.
+    `ALTER TABLE ${S}.categorias ADD COLUMN IF NOT EXISTS reparto jsonb`,
+    // Grupos que llevan cuentas de fin de mes (quién le paga a quién)
+    `ALTER TABLE ${S}.grupos ADD COLUMN IF NOT EXISTS liquidacion boolean NOT NULL DEFAULT false`,
+    // Pagos que se repiten cada mes (servicios con monto variable o fijos como el alquiler)
+    `CREATE TABLE IF NOT EXISTS ${S}.programados (
+       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+       grupo_id uuid NOT NULL REFERENCES ${S}.grupos(id) ON DELETE CASCADE,
+       nombre text NOT NULL,
+       icono text NOT NULL DEFAULT 'Receipt',
+       tipo text NOT NULL CHECK (tipo IN ('servicio', 'fijo')),
+       monto numeric(12,2),                -- solo los fijos
+       dia smallint CHECK (dia BETWEEN 1 AND 31), -- día del mes en que vence (31 = último día); null = sin fecha
+       numero_servicio text,
+       adelantado boolean NOT NULL DEFAULT false, -- se paga por adelantado el mes siguiente (ej. alquiler)
+       categoria_id uuid REFERENCES ${S}.categorias(id) ON DELETE SET NULL,
+       orden integer NOT NULL DEFAULT 0,
+       activo boolean NOT NULL DEFAULT true,
+       creado timestamptz NOT NULL DEFAULT now()
+     )`,
+    `CREATE TABLE IF NOT EXISTS ${S}.programados_pagos (
+       programado_id uuid NOT NULL REFERENCES ${S}.programados(id) ON DELETE CASCADE,
+       periodo text NOT NULL,              -- YYYY-MM
+       movimiento_id uuid REFERENCES ${S}.movimientos(id) ON DELETE SET NULL,
+       creado timestamptz NOT NULL DEFAULT now(),
+       PRIMARY KEY (programado_id, periodo)
+     )`,
+    `CREATE TABLE IF NOT EXISTS ${S}.programados_avisos (
+       programado_id uuid NOT NULL REFERENCES ${S}.programados(id) ON DELETE CASCADE,
+       periodo text NOT NULL,
+       tipo text NOT NULL,                 -- 'antes' (2 días antes) | 'dia' (el día que vence)
+       enviado timestamptz NOT NULL DEFAULT now(),
+       PRIMARY KEY (programado_id, periodo, tipo)
+     )`,
   ];
   for (const q of sql) await pool.query(q);
 }

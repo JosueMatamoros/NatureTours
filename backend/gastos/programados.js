@@ -1,0 +1,126 @@
+// Pagos programados de un grupo (agua, luz, alquiler…): cada mes vencen un día,
+// se avisa a todo el grupo 2 días antes y el día que vence, y al marcarlos
+// pagados quedan como un gasto del grupo a nombre de quien pagó.
+import { pool } from "../db.js";
+import { S } from "./esquema.js";
+import { avisarUsuario } from "./push.js";
+
+export const TZ = "America/Costa_Rica";
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const EMOJI = { Droplet: "💧", Lightbulb: "💡", Zap: "💡", House: "🏠", Wifi: "📶" };
+const DIAS_ANTES = 2;
+const HORA_AVISOS = 7; // no avisar de madrugada
+
+const colones = (n) => "₡" + Math.round(Number(n) || 0).toLocaleString("en-US");
+
+/** Hoy en Costa Rica: { fecha: 'YYYY-MM-DD', periodo: 'YYYY-MM', hora } */
+export function hoyCR(ahora = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
+  }).formatToParts(ahora).map((x) => [x.type, x.value]));
+  return { fecha: `${p.year}-${p.month}-${p.day}`, periodo: `${p.year}-${p.month}`, hora: Number(p.hour) };
+}
+
+/** Fecha en que vence en un periodo (el 31 = último día del mes). */
+export function venceEl(periodo, dia) {
+  if (!dia) return null;
+  const [y, m] = periodo.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${periodo}-${String(Math.min(dia, ultimo)).padStart(2, "0")}`;
+}
+
+const diasEntre = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
+
+/** "enero" para el mes que cubre un pago adelantado del periodo. */
+export function mesQueCubre(periodo) {
+  const [, m] = periodo.split("-").map(Number);
+  return MESES[m % 12];
+}
+
+export function nombreDelPago(p, periodo) {
+  return p.adelantado ? `${p.nombre} de ${mesQueCubre(periodo)}` : p.nombre;
+}
+
+/** Programados de varios grupos con su estado en el mes actual. */
+export async function listaProgramados(db, grupoIds) {
+  if (!grupoIds.length) return {};
+  const { fecha: hoy, periodo } = hoyCR();
+  const q = await db.query(
+    `SELECT p.id, p.grupo_id, p.nombre, p.icono, p.tipo, p.monto::float AS monto, p.dia, p.numero_servicio AS "numeroServicio",
+            p.adelantado, p.categoria_id AS "categoriaId", c.nombre AS categoria,
+            m.id AS mov_id, m.monto::float AS mov_monto, m.usuario_id AS mov_usuario, u.nombre AS mov_quien,
+            to_char(m.fecha AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS mov_fecha
+     FROM ${S}.programados p
+     LEFT JOIN ${S}.categorias c ON c.id = p.categoria_id
+     LEFT JOIN ${S}.programados_pagos pp ON pp.programado_id = p.id AND pp.periodo = $2
+     LEFT JOIN ${S}.movimientos m ON m.id = pp.movimiento_id AND NOT m.eliminado
+     LEFT JOIN ${S}.usuarios u ON u.id = m.usuario_id
+     WHERE p.grupo_id = ANY($1) AND p.activo
+     ORDER BY p.orden, p.creado`,
+    [grupoIds, periodo]
+  );
+  const out = {};
+  for (const r of q.rows) {
+    const vence = venceEl(periodo, r.dia);
+    (out[r.grupo_id] ||= []).push({
+      id: r.id, nombre: r.nombre, titulo: nombreDelPago(r, periodo), icono: r.icono, tipo: r.tipo, monto: r.monto, dia: r.dia,
+      numeroServicio: r.numeroServicio, adelantado: r.adelantado, categoriaId: r.categoriaId, categoria: r.categoria,
+      periodo, vence, diasFalta: vence ? diasEntre(hoy, vence) : null,
+      pagado: r.mov_id ? { movimientoId: r.mov_id, monto: r.mov_monto, usuarioId: r.mov_usuario, quien: r.mov_quien, fecha: r.mov_fecha } : null,
+    });
+  }
+  return out;
+}
+
+/**
+ * Manda los avisos que tocan (2 días antes y el día que vence) a todos los
+ * miembros del grupo. Cada aviso sale una sola vez por mes.
+ */
+export async function revisarAvisos() {
+  const { fecha: hoy, periodo, hora } = hoyCR();
+  if (hora < HORA_AVISOS) return;
+  const q = await pool.query(
+    `SELECT p.* FROM ${S}.programados p
+     WHERE p.activo AND p.dia IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM ${S}.programados_pagos pp JOIN ${S}.movimientos m ON m.id = pp.movimiento_id AND NOT m.eliminado
+                       WHERE pp.programado_id = p.id AND pp.periodo = $1)`,
+    [periodo]
+  );
+  for (const p of q.rows) {
+    const vence = venceEl(periodo, p.dia);
+    const falta = diasEntre(hoy, vence);
+    const tipo = falta <= 0 ? "dia" : falta <= DIAS_ANTES ? "antes" : null;
+    if (!tipo) continue;
+    // Se marca primero: si dos procesos revisan a la vez, solo uno avisa.
+    const marca = await pool.query(
+      `INSERT INTO ${S}.programados_avisos (programado_id, periodo, tipo) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING 1`,
+      [p.id, periodo, tipo]
+    );
+    if (!marca.rowCount) continue;
+    const titulo = nombreDelPago(p, periodo);
+    const emoji = EMOJI[p.icono] || "📅";
+    const cuando = falta === 0 ? "vence hoy" : falta < 0 ? "ya venció" : falta === 1 ? "vence mañana" : `vence en ${falta} días`;
+    const detalle = [p.numero_servicio ? `Servicio ${p.numero_servicio}` : null, p.tipo === "fijo" && p.monto ? colones(p.monto) : null]
+      .filter(Boolean).join(" · ");
+    const miembros = await pool.query(`SELECT usuario_id FROM ${S}.grupo_miembros WHERE grupo_id = $1`, [p.grupo_id]);
+    await Promise.all(miembros.rows.map((m) => avisarUsuario(m.usuario_id, {
+      title: `${emoji} ${titulo} ${cuando}`,
+      body: `${detalle ? detalle + " · " : ""}Toca para marcarlo pagado`,
+      url: `./#pagos=${p.grupo_id}`,
+      tag: `programado-${p.id}-${periodo}`,
+    })));
+  }
+}
+
+let corriendo = false;
+/** Revisa los avisos cada 15 minutos mientras el servidor está despierto. */
+export function iniciarAvisosProgramados() {
+  const correr = async () => {
+    if (corriendo) return;
+    corriendo = true;
+    try { await revisarAvisos(); } catch (e) { console.error("gastos programados avisos:", e.message); } finally { corriendo = false; }
+  };
+  setTimeout(correr, 30 * 1000);
+  setInterval(correr, 15 * 60 * 1000);
+  return correr;
+}
