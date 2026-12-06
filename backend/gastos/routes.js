@@ -235,7 +235,16 @@ async function grupoConGuias(grupoId, uid) {
 async function datos(uid) {
   const [usuario, usuarios, personalCats, personalMovs, grupos] = await Promise.all([
     pool.query(`SELECT id, nombre, solo_grupos AS "soloGrupos", ver_ingresos AS "verIngresos" FROM ${S}.usuarios WHERE id = $1`, [uid]),
-    pool.query(`SELECT id, nombre FROM ${S}.usuarios ORDER BY nombre`),
+    // Las cuentas "solo grupos" solo ven a la gente de sus propios grupos.
+    pool.query(
+      `SELECT u.id, u.nombre FROM ${S}.usuarios u
+       WHERE NOT (SELECT solo_grupos FROM ${S}.usuarios WHERE id = $1)
+          OR u.id = $1
+          OR EXISTS (SELECT 1 FROM ${S}.grupo_miembros a JOIN ${S}.grupo_miembros b ON b.grupo_id = a.grupo_id
+                     WHERE a.usuario_id = $1 AND b.usuario_id = u.id)
+       ORDER BY u.nombre`,
+      [uid]
+    ),
     pool.query(`${SEL_CAT} WHERE usuario_id = $1 ORDER BY orden, nombre`, [uid]),
     pool.query(`${SEL_MOV} WHERE m.usuario_id = $1 AND m.grupo_id IS NULL AND NOT m.eliminado ORDER BY m.fecha DESC`, [uid]),
     pool.query(
@@ -764,6 +773,7 @@ router.patch("/grupos/:id", h(async (req, res) => {
   const b = validar(z.object({ nombre: z.string().trim().min(1).max(40), icono, color, miembros: z.array(uuid).max(20).optional() }), req.body);
   const uid = req.usuario.id;
   if (!(await esMiembro(pool, id, uid))) throw err("No eres parte de ese grupo", 403);
+  if (await soloGrupos(uid)) throw err("Tu cuenta no puede editar grupos", 403);
   await enTransaccion(async (db) => {
     await db.query(`UPDATE ${S}.grupos SET nombre = $2, icono = $3, color = $4 WHERE id = $1`, [id, b.nombre, b.icono, b.color.toUpperCase()]);
     if (b.miembros) {
