@@ -259,7 +259,7 @@ async function datos(uid) {
   for (const gid of conGuias) await reconciliarGuias(gid);
   const [miembros, cats, movs, guias] = ids.length ? await Promise.all([
     pool.query(`SELECT gm.grupo_id, u.id, u.nombre FROM ${S}.grupo_miembros gm JOIN ${S}.usuarios u ON u.id = gm.usuario_id WHERE gm.grupo_id = ANY($1) ORDER BY gm.unido`, [ids]),
-    pool.query(`SELECT grupo_id, id, nombre, icono, color, reparto FROM ${S}.categorias WHERE grupo_id = ANY($1) ORDER BY orden, nombre`, [ids]),
+    pool.query(`SELECT grupo_id, id, nombre, icono, color, clave, reparto FROM ${S}.categorias WHERE grupo_id = ANY($1) ORDER BY orden, nombre`, [ids]),
     pool.query(`${SEL_MOV} WHERE m.grupo_id = ANY($1) AND NOT m.eliminado ORDER BY m.fecha DESC`, [ids]),
     conGuias.length ? pool.query(
       `SELECT gr.id AS grupo_id, count(*) FILTER (WHERE l.estado = 'pendiente')::int AS pendientes
