@@ -141,3 +141,14 @@ body { background-color: #FBF9F4; }
 @media (prefers-reduced-motion: reduce) {
   .nt-wa, .nt-wa::before { animation: none; }
 }
+
+/* iPhone hace zoom al tocar un campo con letra menor a 16px (y no vuelve).
+   En pantallas táctiles todos los campos van a 16px como mínimo; los que ya
+   usan letra grande (monto en $) se dejan como están. */
+@media (pointer: coarse) {
+  input:not([class*="text-lg"]):not([class*="text-xl"]):not([class*="text-2xl"]):not([class*="text-3xl"]):not([class*="text-4xl"]),
+  textarea:not([class*="text-lg"]):not([class*="text-xl"]),
+  select {
+    font-size: 16px;
+  }
+}
