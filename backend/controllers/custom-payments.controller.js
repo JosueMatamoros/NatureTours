@@ -3,6 +3,7 @@
 // (sin reserva). Correo propio para cliente y empresa: mismo estilo que el
 // recibo de reservas, pero como "Custom Payment".
 import { z } from "zod";
+import { paypalConfigured, verifiedCapture } from "../utils/paypal.js";
 import { pool } from "../db.js";
 import { transporter } from "./email.controller.js";
 
@@ -198,6 +199,24 @@ export async function createCustomPayment(req, res) {
       ok: false,
       message: "El pago solo se registra si está completado",
     });
+  }
+
+  // Si PayPal está configurado en el servidor, el monto y el ID de cobro salen
+  // de PayPal (no del navegador) y se rechaza un pago que no existe.
+  if (paypalConfigured()) {
+    try {
+      const v = await verifiedCapture(d.paypalOrderId, { customIdPrefix: "ntc|" });
+      d.amount = v.amount;
+      d.paypalCaptureId = v.captureId;
+    } catch (e) {
+      console.error(`[pagos] custom: verificación PayPal falló para ${d.paypalOrderId}:`, e.message);
+      const transient = !e.code;
+      return res.status(transient ? 502 : 400).json({
+        ok: false,
+        message: transient ? "No se pudo verificar el pago con PayPal" : "Pago no válido",
+        reason: e.code || "paypal_unavailable",
+      });
+    }
   }
 
   try {

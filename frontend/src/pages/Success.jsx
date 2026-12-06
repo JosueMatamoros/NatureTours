@@ -15,7 +15,6 @@ import {
   FiInfo,
   FiMail,
   FiMapPin,
-  FiPlus,
   FiUsers,
 } from "react-icons/fi";
 import ReceiptPDF from "../components/payment/ReceiptPDF";
@@ -42,8 +41,6 @@ function guests(r) {
 }
 const isNight = (tour) => /night/i.test(tour || "");
 const tourImage = (tour) => (isNight(tour) ? "/tours/AgalychnisCallidryas.webp" : "/tours/horsebackCoverMobile.webp");
-
-const NOTE_IDEAS = ["Celebrating a birthday", "First time riding", "Traveling with kids", "Food allergy", "Need hotel directions"];
 
 /**
  * Después de pagar: primero "últimos detalles" (idioma del tour y
@@ -202,11 +199,6 @@ function LastDetails({ paymentId, receipt, onReceipt }) {
     timer.current = setTimeout(() => save({ language, notes: v }), 900);
   }
 
-  function addIdea(idea) {
-    const v = notes.trim() ? `${notes.trim()}. ${idea}` : idea;
-    changeNotes(v);
-  }
-
   // Al salir con un botón, guarda lo que falte (sin bloquear si falla).
   async function flush() {
     clearTimeout(timer.current);
@@ -253,8 +245,8 @@ function LastDetails({ paymentId, receipt, onReceipt }) {
           <fieldset className="mt-6">
             <legend className="text-sm font-bold text-[#2B241D]">Tour language</legend>
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <LangOption code="EN" label="English" hint="Default" active={language === "en"} onClick={() => chooseLanguage("en")} />
-              <LangOption code="ES" label="Español" hint="Spanish" active={language === "es"} onClick={() => chooseLanguage("es")} />
+              <LangOption flag={<FlagUS />} label="English" hint="Default" active={language === "en"} onClick={() => chooseLanguage("en")} />
+              <LangOption flag={<FlagES />} label="Español" hint="Spanish" active={language === "es"} onClick={() => chooseLanguage("es")} />
             </div>
             <div
               className={`grid transition-all duration-300 ease-out ${language === "es" ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
@@ -278,23 +270,9 @@ function LastDetails({ paymentId, receipt, onReceipt }) {
               value={notes}
               onChange={(e) => changeNotes(e.target.value)}
               onBlur={flush}
-              placeholder="Write a note for your guide…"
+              placeholder="Description"
               className="mt-3 w-full resize-none rounded-2xl border-0 bg-[#F5F2EA] p-4 text-base leading-relaxed text-[#2B241D] ring-1 ring-transparent transition placeholder:text-[#6A6259]/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3d5a3d]"
             />
-            <div className="mt-2 flex flex-wrap gap-2">
-              {NOTE_IDEAS.filter((i) => !(isNight(receipt.tour) && i === "First time riding")).map((idea) => (
-                <button
-                  key={idea}
-                  type="button"
-                  onClick={() => addIdea(idea)}
-                  disabled={notes.includes(idea)}
-                  className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-[#2B241D]/12 bg-white px-3 text-xs font-semibold text-[#2B241D] transition hover:border-[#3d5a3d] hover:text-[#3d5a3d] active:scale-95 disabled:cursor-default disabled:border-[#3d5a3d]/30 disabled:bg-[#3d5a3d]/8 disabled:text-[#3d5a3d]"
-                >
-                  {notes.includes(idea) ? <FiCheck aria-hidden="true" className="h-3.5 w-3.5" /> : <FiPlus aria-hidden="true" className="h-3.5 w-3.5" />}
-                  {idea}
-                </button>
-              ))}
-            </div>
           </div>
         </section>
 
@@ -320,7 +298,7 @@ function LastDetails({ paymentId, receipt, onReceipt }) {
   );
 }
 
-function LangOption({ code, label, hint, active, onClick }) {
+function LangOption({ flag, label, hint, active, onClick }) {
   return (
     <button
       type="button"
@@ -330,8 +308,11 @@ function LangOption({ code, label, hint, active, onClick }) {
         active ? "bg-[#3d5a3d]/8 ring-2 ring-[#3d5a3d]" : "bg-[#F5F2EA] ring-1 ring-transparent hover:ring-[#2B241D]/15"
       }`}
     >
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-black tracking-wide transition ${active ? "bg-[#3d5a3d] text-white" : "bg-white text-[#6A6259]"}`}>
-        {code}
+      <span
+        aria-hidden="true"
+        className={`h-10 w-10 shrink-0 overflow-hidden rounded-full ring-2 ring-offset-2 transition ${active ? "ring-[#3d5a3d] ring-offset-[#eef1ea]" : "ring-transparent ring-offset-transparent"}`}
+      >
+        {flag}
       </span>
       <span className="min-w-0">
         <span className="block text-sm font-bold text-[#2B241D]">{label}</span>
@@ -343,6 +324,29 @@ function LangOption({ code, label, hint, active, onClick }) {
         </span>
       )}
     </button>
+  );
+}
+
+/* Banderas en SVG: los emoji de bandera no se ven en Windows (salen «US», «ES»). */
+function FlagUS() {
+  return (
+    <svg viewBox="0 0 40 40" className="h-full w-full">
+      <rect width="40" height="40" fill="#fff" />
+      {[0, 2, 4, 6, 8, 10, 12].map((i) => <rect key={i} y={(i * 40) / 13} width="40" height={40 / 13} fill="#B22234" />)}
+      <rect width="20" height={(40 / 13) * 7} fill="#3C3B6E" />
+      {[[4, 4], [10, 4], [16, 4], [7, 9], [13, 9], [4, 14], [10, 14], [16, 14], [7, 19], [13, 19]].map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="1.1" fill="#fff" />
+      ))}
+    </svg>
+  );
+}
+
+function FlagES() {
+  return (
+    <svg viewBox="0 0 40 40" className="h-full w-full">
+      <rect width="40" height="40" fill="#AA151B" />
+      <rect y="10" width="40" height="20" fill="#F1BF00" />
+    </svg>
   );
 }
 

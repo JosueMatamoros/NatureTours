@@ -386,6 +386,7 @@ export default function CustomPaymentPage({ kind = "custom" }) {
                             purchase_units: [
                               {
                                 description: paypalDescription,
+                                custom_id: `ntc|${kindKey}`,
                                 amount: { currency_code: "USD", value: totalNum.toFixed(2) },
                               },
                             ],

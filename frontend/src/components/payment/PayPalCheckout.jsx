@@ -8,6 +8,7 @@ const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID;
 
 export default function PayPalCheckout({
   bookingId,
+  mode,
   amount,
   description,
   onSuccess,
@@ -56,9 +57,10 @@ export default function PayPalCheckout({
               throw new Error(`Booking not valid: ${payload?.reason || "unknown"}`);
             }
 
+            let customerId;
             try {
               const c = await upsertCustomer(customerPayload);
-              const customerId = c?.id;
+              customerId = c?.id;
 
               if (!customerId) throw new Error("No customerId returned");
               onCustomerId?.(customerId);
@@ -72,6 +74,10 @@ export default function PayPalCheckout({
               purchase_units: [
                 {
                   description,
+                  // Identifica la orden como de NatureTours (la app de PayPal
+                  // la comparte otro negocio) y permite que el webhook
+                  // registre el pago si el navegador no alcanza a avisar.
+                  custom_id: `nt|${bookingId}|${mode}|${customerId}`,
                   amount: {
                     currency_code: "USD",
                     value: Number(amount).toFixed(2),

@@ -60,6 +60,7 @@ export default function PaymentPage() {
   const [leaving, setLeaving] = useState(false);
   const [pendingNav, setPendingNav] = useState(null);
   const [paymentCompleted, setPaymentCompleted] = useState(false);
+  const [saveError, setSaveError] = useState(null);
   const [showTimeout, setShowTimeout] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(null);
   const [timedOut, setTimedOut] = useState(false);
@@ -343,6 +344,8 @@ export default function PaymentPage() {
               </p>
             </div>
 
+            {saveError && <PaymentSaveError paypalId={saveError} />}
+
             <ContactForm
               fullName={fullName}
               setFullName={setFullName}
@@ -391,14 +394,16 @@ export default function PaymentPage() {
                       status: summary.status,
                     };
 
-                    const res = await createPayment(payload);
+                    const res = await savePaymentWithRetry(payload);
                     if (!res?.ok || !res?.id)
                       throw new Error("Payment not saved");
 
                     navigate(`/success/${res.id}`, { replace: true });
                   } catch (e) {
-                    setPaymentCompleted(false);
+                    // PayPal YA cobró: no se reactiva el botón (evita cobro doble).
+                    // El webhook lo registra de respaldo; el cliente ve su ID.
                     console.error("Error saving payment:", e);
+                    setSaveError(summary.paypalCaptureId || summary.paypalOrderId || "—");
                   }
                 }}
               />
@@ -472,14 +477,16 @@ export default function PaymentPage() {
                             status: summary.status,
                           };
 
-                          const res = await createPayment(payload);
+                          const res = await savePaymentWithRetry(payload);
                           if (!res?.ok || !res?.id)
                             throw new Error("Payment not saved");
 
                           navigate(`/success/${res.id}`, { replace: true });
                         } catch (e) {
-                          setPaymentCompleted(false);
+                          // PayPal YA cobró: no se reactiva el botón (evita cobro doble).
+                          // El webhook lo registra de respaldo; el cliente ve su ID.
                           console.error("Error saving payment:", e);
+                          setSaveError(summary.paypalCaptureId || summary.paypalOrderId || "—");
                         }
                       }}
                       blockedText="Complete your details to enable the deposit"
@@ -549,5 +556,46 @@ export default function PaymentPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+// Guarda el pago con reintentos (un fallo de red momentáneo no debe dejar al
+// cliente sin confirmación).
+async function savePaymentWithRetry(payload, tries = 3) {
+  for (let i = 0; ; i++) {
+    try {
+      const res = await createPayment(payload);
+      if (res?.ok && res?.id) return res;
+      throw new Error(res?.message || "Payment not saved");
+    } catch (e) {
+      if (i >= tries - 1) throw e;
+      await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+    }
+  }
+}
+
+// PayPal cobró pero no se pudo confirmar aquí: el cliente NO debe pagar otra
+// vez. El webhook de PayPal registra la reserva de respaldo.
+function PaymentSaveError({ paypalId }) {
+  return (
+    <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-5" role="alertdialog" aria-modal="true" aria-labelledby="pay-save-title">
+      <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+        <h2 id="pay-save-title" className="text-lg font-bold text-gray-900">Your payment went through</h2>
+        <p className="mt-2 text-sm leading-relaxed text-gray-600">
+          We received your payment but couldn&apos;t show the confirmation. <strong>Please don&apos;t pay again.</strong> Your booking is being
+          confirmed and you&apos;ll get an email shortly.
+        </p>
+        <p className="mt-4 text-xs text-gray-500">PayPal ID</p>
+        <p className="mt-1 break-all rounded-xl bg-gray-50 px-3 py-2 font-mono text-sm text-gray-900">{paypalId}</p>
+        <a
+          href={`https://wa.me/50661824352?text=${encodeURIComponent(`Hi! I paid my booking but didn't see the confirmation. PayPal ID: ${paypalId}`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-5 flex min-h-12 items-center justify-center rounded-full bg-[#25D366] px-5 text-sm font-bold text-white"
+        >
+          Message us on WhatsApp
+        </a>
+      </div>
+    </div>
   );
 }

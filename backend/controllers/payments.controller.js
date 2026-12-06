@@ -5,28 +5,58 @@ import { createPaymentSchema } from "../schemas/payments.schema.js";
 import { sendReceiptForPayment } from "./email.controller.js";
 import { notifyBooking } from "../utils/whatsapp.js";
 import { pushBookingToAdmins } from "../utils/push.js";
+import { paypalConfigured, verifiedCapture } from "../utils/paypal.js";
 
 export async function createPayment(req, res) {
   const parsed = createPaymentSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ ok: false, error: parsed.error.flatten() });
   }
+  const r = await recordBookingPayment(parsed.data, { source: "browser" });
+  return res.status(r.status).json(r.body);
+}
 
+/**
+ * Registra el pago de una reserva. Lo usan el navegador (POST /api/payments)
+ * y el webhook de PayPal (respaldo si el navegador no alcanzó a avisar).
+ * Es idempotente por paypal_order_id: si ya está registrado devuelve el mismo.
+ * Si PayPal está configurado en el servidor, primero confirma con PayPal que
+ * el cobro existe, está completado y es por el monto de la reserva.
+ */
+export async function recordBookingPayment(data, { source = "browser" } = {}) {
   const {
     bookingId,
     customerId,
     mode, // "deposit" | "full"
-    amount,
     paypalOrderId,
-    paypalCaptureId, // opcional
     status, // "completed"
-  } = parsed.data;
+  } = data;
+  let { amount, paypalCaptureId } = data;
 
   if (String(status).toLowerCase() !== "completed") {
-    return res.status(400).json({
-      ok: false,
-      message: "El payment solo se registra si está completado",
-    });
+    return { status: 400, body: { ok: false, message: "El payment solo se registra si está completado" } };
+  }
+
+  // Ya registrado (el navegador y el webhook pueden llegar los dos).
+  const existing = await pool.query(`SELECT id FROM payments WHERE paypal_order_id = $1`, [paypalOrderId]);
+  if (existing.rowCount) return { status: 200, body: { ok: true, id: existing.rows[0].id, already: true } };
+
+  if (paypalConfigured()) {
+    try {
+      const v = await verifiedCapture(paypalOrderId, { customIdPrefix: "nt|" });
+      if (v.customId && !v.customId.startsWith(`nt|${bookingId}|`)) {
+        throw Object.assign(new Error(`La orden es de otra reserva (${v.customId})`), { code: "foreign" });
+      }
+      amount = v.amount; // lo que PayPal dice que se cobró, no lo que dice el navegador
+      paypalCaptureId = v.captureId;
+    } catch (e) {
+      console.error(`[pagos] ${source}: verificación PayPal falló para ${paypalOrderId}:`, e.message);
+      const transient = !e.code; // error de red/PayPal caído vs. pago inválido
+      return {
+        status: transient ? 502 : 400,
+        body: { ok: false, message: transient ? "No se pudo verificar el pago con PayPal" : "Pago no válido", reason: e.code || "paypal_unavailable" },
+      };
+    }
   }
 
   const client = await pool.connect();
@@ -46,16 +76,14 @@ export async function createPayment(req, res) {
 
     if (bookingQ.rowCount === 0) {
       await client.query("ROLLBACK");
-      return res
-        .status(404)
-        .json({ ok: false, message: "Booking no encontrado" });
+      return respond(404, { ok: false, message: "Booking no encontrado" });
     }
 
     const booking = bookingQ.rows[0];
 
     if (booking.status === "paid") {
       await client.query("ROLLBACK");
-      return res.status(409).json({
+      return respond(409, {
         ok: false,
         message: "Este booking ya fue pagado",
       });
@@ -76,7 +104,7 @@ export async function createPayment(req, res) {
 
     if (round2(amount) !== round2(expectedAmount)) {
       await client.query("ROLLBACK");
-      return res.status(400).json({
+      return respond(400, {
         ok: false,
         message: "Monto incorrecto para el tipo de pago",
       });
@@ -165,7 +193,7 @@ export async function createPayment(req, res) {
     // Aviso por WhatsApp de la reserva directa (no bloquea la respuesta).
     if (isFirstPayment) { notifyBooking(bookingId, "new"); pushBookingToAdmins(bookingId, "new"); }
 
-    return res.status(201).json({
+    return respond(201, {
       ok: true,
       id: paymentId,
     });
@@ -174,13 +202,23 @@ export async function createPayment(req, res) {
       await client.query("ROLLBACK");
     } catch (_) {}
 
-    return res.status(500).json({
+    // Carrera navegador vs. webhook: el otro ya lo insertó.
+    if (err?.code === "23505") {
+      const again = await pool.query(`SELECT id FROM payments WHERE paypal_order_id = $1`, [paypalOrderId]);
+      if (again.rowCount) return respond(200, { ok: true, id: again.rows[0].id, already: true });
+    }
+    console.error(`[pagos] recordBookingPayment(${paypalOrderId}) error:`, err);
+    return respond(500, {
       ok: false,
       message: "Error creando payment",
     });
   } finally {
     client.release();
   }
+}
+
+function respond(status, body) {
+  return { status, body };
 }
 
 export async function getPaymentById(req, res) {

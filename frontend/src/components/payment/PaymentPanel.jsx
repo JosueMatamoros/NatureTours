@@ -58,6 +58,7 @@ export default function PaymentPanel({
               <div className={showPaypal ? "block" : "hidden"}>
                 <PayPalCheckout
                   bookingId={bookingId}
+                  mode={mode}
                   onTimeout={onTimeout}
                   amount={amount}
                   description={description}
