@@ -15,6 +15,7 @@ import {
   FiChevronDown,
   FiPower,
   FiCheckCircle,
+  FiTruck,
 } from "react-icons/fi";
 import { TOURS } from "../data/tours";
 import CalendarPicker from "../components/checkout/CalendarPicker";
@@ -286,6 +287,96 @@ function Toggle({ checked, onChange, label }) {
 
 const NO_SPIN =
   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
+
+// Link de servicio (transporte, extras): sin tour, sin horario y sin guardar
+// nada. El servicio y el monto viajan en el link; el cliente solo pone sus datos.
+const SERVICE_IDEAS = ["Transporte ida y vuelta", "Transporte desde el hotel", "Fotos del tour", "Tour privado (extra)"];
+
+function ServiceLinkCard() {
+  const [service, setService] = useState("");
+  const [amount, setAmount] = useState("");
+  const [fee, setFee] = useState(false);
+  const amt = round2(Number(amount) || 0);
+  const ok = service.trim().length >= 3 && amt >= 1;
+  const url = ok
+    ? `${window.location.origin}/service?${new URLSearchParams({
+        description: service.trim(),
+        amount: amt.toFixed(2),
+        ...(fee ? { fee: "1" } : {}),
+      }).toString()}`
+    : "";
+  const total = fee ? round2(amt * 1.054) : amt;
+
+  return (
+    <section className="rounded-2xl border border-sky-200 bg-linear-to-br from-sky-50 to-white p-5 shadow-sm">
+      <p className="flex items-center gap-2 text-base font-bold">
+        <span className="grid h-8 w-8 place-items-center rounded-xl bg-sky-100 text-sky-600">
+          <FiTruck className="h-4 w-4" />
+        </span>
+        Link de servicio
+      </p>
+      <p className="mt-2 text-sm text-gray-600">
+        Para cobrar algo que no es un tour (transporte, extras). No va a ningún horario ni
+        se guarda: el cliente ve el servicio y el monto, pone sus datos y paga.
+      </p>
+
+      <div className="mt-4 space-y-3">
+        <label className="block">
+          <span className="text-xs font-semibold text-gray-700">Servicio</span>
+          <input
+            value={service}
+            onChange={(e) => setService(e.target.value)}
+            maxLength={120}
+            placeholder="Ej. Transporte desde el hotel"
+            className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20"
+          />
+        </label>
+        <div className="flex flex-wrap gap-1.5">
+          {SERVICE_IDEAS.map((t) => (
+            <button key={t} type="button" onClick={() => setService(t)}
+              className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 ring-1 ring-gray-200 hover:bg-sky-50 hover:text-sky-700">
+              {t}
+            </button>
+          ))}
+        </div>
+        <label className="block">
+          <span className="text-xs font-semibold text-gray-700">Monto (USD)</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="1"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="0.00"
+            className={`mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 ${NO_SPIN}`}
+          />
+        </label>
+        <Toggle checked={fee} onChange={setFee} label="El cliente paga la comisión de PayPal (5.4%)" />
+        {amt >= 1 && (
+          <p className="text-sm text-gray-600">
+            El cliente paga <span className="font-bold text-sky-700">{fmt(total)}</span>
+            {fee ? " · a ustedes les llega completo" : " · PayPal les descuenta su comisión"}
+          </p>
+        )}
+        {ok ? (
+          <div className="rounded-xl bg-white p-3 ring-1 ring-sky-100">
+            <code className="block truncate text-xs text-gray-700">{url}</code>
+            <div className="mt-2 flex gap-2">
+              <CopyButton text={url} primary className="flex-1" />
+              <a href={url} target="_blank" rel="noopener noreferrer"
+                className="rounded-lg px-3 py-2 text-xs font-semibold text-sky-700 ring-1 ring-sky-200 hover:bg-sky-50">
+                Ver
+              </a>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-gray-400">Escribe el servicio y el monto para generar el link.</p>
+        )}
+      </div>
+    </section>
+  );
+}
 
 export default function SpecialLinksAdminPage() {
   const navigate = useNavigate();
@@ -563,6 +654,8 @@ export default function SpecialLinksAdminPage() {
             </div>
           )}
         </form>
+
+        <ServiceLinkCard />
 
         <section className="rounded-2xl border border-indigo-200 bg-linear-to-br from-indigo-50 to-white p-5 shadow-sm">
           <p className="flex items-center gap-2 text-base font-bold">

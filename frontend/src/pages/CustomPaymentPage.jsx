@@ -50,6 +50,16 @@ const KINDS = {
     presets: [5, 10, 20, 30],
     paypalPrefix: "Nature Tours – Tip",
   },
+  // /service?description=…&amount=…[&fee=1]: link de servicio (transporte,
+  // extras) generado en el admin. Monto y descripción fijos; solo pide datos.
+  service: {
+    title: "Secure Payment",
+    subtitle: null,
+    descLabel: "Service",
+    descRequired: true,
+    presets: null,
+    locked: true,
+  },
   balance: {
     title: "Pay your tour balance",
     subtitle: "Pague el saldo de su tour",
@@ -128,8 +138,10 @@ export default function CustomPaymentPage({ kind = "custom" }) {
   // /custom-payment?fee=1 es lo mismo que /pay-balance (saldo, el cliente pone el monto).
   const effKind = kind === "custom" && params.get("fee") === "1" ? "balance" : kind;
   const cfg = KINDS[effKind] ?? KINDS.custom;
-  const withFee = Boolean(cfg.fee);
-  const kindKey = effKind;
+  const locked = Boolean(cfg.locked);
+  // En un link de servicio la comisión la decide el admin al crearlo (?fee=1).
+  const withFee = locked ? params.get("fee") === "1" : Boolean(cfg.fee);
+  const kindKey = locked ? (withFee ? "custom_fee" : "custom") : effKind;
 
   const [step, setStep] = useState(0);
   const [amount, setAmount] = useState(() => params.get("amount") ?? "");
@@ -215,6 +227,27 @@ export default function CustomPaymentPage({ kind = "custom" }) {
               noValidate
               className="space-y-5 rounded-3xl border border-gray-200 bg-white p-6 shadow-[0_20px_50px_rgba(15,23,42,0.06)] sm:p-8"
             >
+              {locked ? (
+                <div className="rounded-2xl bg-emerald-50/60 p-5 ring-1 ring-emerald-200">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{cfg.descLabel}</p>
+                  <p className="mt-1 text-lg font-bold text-gray-900">{description || "—"}</p>
+                  <div className="mt-4 space-y-1 border-t border-emerald-200 pt-3 text-sm">
+                    {withFee && (
+                      <>
+                        <div className="flex justify-between text-gray-600"><span>Amount</span><span>{fmt(amountNum)}</span></div>
+                        <div className="flex justify-between text-gray-600"><span>PayPal fee (5.4%)</span><span>{fmt(feeNum)}</span></div>
+                      </>
+                    )}
+                    <div className="flex items-baseline justify-between font-bold text-gray-900">
+                      <span>Total</span><span className="text-2xl">{fmt(totalNum)}</span>
+                    </div>
+                  </div>
+                  {(errors.amount || errors.description) && (
+                    <p className="mt-2 text-xs text-red-600">This payment link is incomplete. Please contact us.</p>
+                  )}
+                </div>
+              ) : (
+              <>
               <div>
                 <span className="text-sm font-semibold text-gray-800">
                   Amount (USD) <span className="text-red-500">*</span>
@@ -271,6 +304,8 @@ export default function CustomPaymentPage({ kind = "custom" }) {
                   className="w-full resize-none bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
                 />
               </Field>
+              </>
+              )}
 
               <div className="border-t border-gray-100 pt-5">
                 <p className="mb-4 text-sm text-gray-500">

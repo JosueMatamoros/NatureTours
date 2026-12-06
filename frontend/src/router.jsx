@@ -107,6 +107,14 @@ const router = createBrowserRouter([
         ),
       },
       {
+        path: "/service",
+        element: (
+          <LazyPage>
+            <CustomPaymentPage kind="service" />
+          </LazyPage>
+        ),
+      },
+      {
         path: "/pay-balance",
         element: (
           <LazyPage>
