@@ -65,7 +65,14 @@ export const getOrder = (orderId) => paypal("GET", `/v2/checkout/orders/${encode
  * con un mensaje claro. `expected` = { amount, customIdPrefix }.
  */
 export async function verifiedCapture(orderId, { amount, customIdPrefix } = {}) {
-  const order = await getOrder(orderId);
+  let order;
+  try {
+    order = await getOrder(orderId);
+  } catch (e) {
+    // 404/422 = la orden no existe en esta cuenta: pago inválido, no "PayPal caído".
+    if (e.status === 404 || e.status === 422) throw Object.assign(e, { code: "not_found" });
+    throw e;
+  }
   const unit = order?.purchase_units?.[0];
   const capture = unit?.payments?.captures?.[0];
   if (order?.status !== "COMPLETED" || capture?.status !== "COMPLETED") {
