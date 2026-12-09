@@ -1,6 +1,10 @@
 // Generador de QR + afiche "Explore The Adventure" para resellers.
 // QR estático (nunca expira), colores de marca, SIN logo al centro.
 // Uso: node scripts/generate-reseller-flyer.mjs [resellerId] [slug]
+//      node scripts/generate-reseller-flyer.mjs --base
+//        → public/flyers/reseller-flyer-base.jpg (afiche SIN QR). La página
+//          de resellers del admin dibuja encima el QR de cada reseller en el
+//          navegador (src/utils/resellerFlyer.js). Correr de nuevo si cambia el diseño.
 import QRCode from 'qrcode';
 import sharp from 'sharp';
 import { mkdirSync } from 'fs';
@@ -190,7 +194,7 @@ async function buildHeadlineArt(targetW) {
   return { buf, w: meta.width, h: meta.height };
 }
 
-async function generateFlyer(qrPath) {
+async function generateFlyer(qrPath, baseOut) {
   const W = 1240, H = 1754;
   const PHOTO_H = 980;   // foto principal visible hasta ~y 920 (fade)
   const PANEL_Y = 920;   // inicio del panel inferior
@@ -214,7 +218,7 @@ async function generateFlyer(qrPath) {
   const riverB64 = await photoBase64(
     path.join(ROOT, 'frontend', 'public', 'booking', 'horse', 'image7.webp'), 390, 300);
 
-  const qrBuf = await sharp(qrPath).resize(460, 460).toBuffer();
+  const qrBuf = qrPath ? await sharp(qrPath).resize(460, 460).toBuffer() : null;
 
   // Card del QR
   const CARD_W = 610, CARD_H = 670;
@@ -302,20 +306,30 @@ async function generateFlyer(qrPath) {
   </svg>`;
 
   const art = await buildHeadlineArt(690);
+  const layers = [
+    { input: hero, top: 0, left: 0 },
+    { input: Buffer.from(overlay), top: 0, left: 0 },
+    { input: art.buf, top: 55, left: 64 },
+  ];
+  if (qrBuf) layers.push({ input: qrBuf, top: QR_Y, left: QR_X });
+  const canvas = sharp({ create: { width: W, height: H, channels: 4, background: DARK_MID } }).composite(layers);
+  if (baseOut) {
+    // Posición del QR para el navegador: x=${QR_X} y=${QR_Y} tamaño 460
+    await sharp(await canvas.png().toBuffer()).flatten({ background: DARK_MID }).jpeg({ quality: 86, mozjpeg: true }).toFile(baseOut);
+    console.log(`Base guardada: ${baseOut} (QR en x=${QR_X} y=${QR_Y}, 460px)`);
+    return;
+  }
   const out = path.join(OUT_DIR, `${SLUG}-reseller-flyer.png`);
-  await sharp({ create: { width: W, height: H, channels: 4, background: DARK_MID } })
-    .composite([
-      { input: hero, top: 0, left: 0 },
-      { input: Buffer.from(overlay), top: 0, left: 0 },
-      { input: art.buf, top: 55, left: 64 },
-      { input: qrBuf, top: QR_Y, left: QR_X },
-    ])
-    .png()
-    .toFile(out);
+  await canvas.png().toFile(out);
   console.log('Afiche guardado:', out);
 }
 
 async function main() {
+  if (process.argv[2] === '--base') {
+    const dir = path.join(ROOT, 'frontend', 'public', 'flyers');
+    mkdirSync(dir, { recursive: true });
+    return generateFlyer(null, path.join(dir, 'reseller-flyer-base.jpg'));
+  }
   const qrEmerald = await generateQR(EMERALD_900, `${SLUG}-reseller-qr-emerald.png`);
   await generateQR('#FFFFFF', `${SLUG}-reseller-qr-white.png`);
   await generateFlyer(qrEmerald);

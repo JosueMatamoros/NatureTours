@@ -2,6 +2,8 @@
 // Panel admin de resellers: crear/editar, ver saldos pendientes por reseller
 // y marcar cada comisión como pagada o no-show (apartados).
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BsQrCode } from "react-icons/bs";
+import { flyerPng, qrPng, resellerUrl, slugify } from "../utils/resellerFlyer";
 import { useNavigate } from "react-router-dom";
 import {
   FiArrowLeft,
@@ -20,6 +22,8 @@ import {
   FiDollarSign,
   FiCopy,
   FiCheck,
+  FiDownload,
+  FiShare2,
 } from "react-icons/fi";
 import {
   getAllResellers,
@@ -175,8 +179,144 @@ function StatusChip({ status }) {
   );
 }
 
+// ─── Modal QR + afiche del reseller ─────────────────────────────────────────
+// Se genera en el navegador (src/utils/resellerFlyer.js): QR verde, QR blanco
+// (para fondos oscuros) y el afiche A4 listo para imprimir o mandar.
+function DL({ file, label, dark }) {
+  return (
+    <a
+      href={file?.url}
+      download={file?.name}
+      className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+        dark
+          ? "bg-emerald-900 text-white hover:bg-emerald-800"
+          : "bg-white text-emerald-900 ring-1 ring-emerald-900/20 hover:bg-emerald-50"
+      } ${file ? "" : "pointer-events-none opacity-50"}`}
+    >
+      <FiDownload className="h-4 w-4" /> {label}
+    </a>
+  );
+}
+
+function ResellerQrModal({ reseller, onClose, showToast }) {
+  const [files, setFiles] = useState(null); // { flyer, emerald, white } → { blob, url, name }
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!reseller) return;
+    let cancelled = false;
+    const made = [];
+    const url = resellerUrl(reseller.id);
+    const slug = slugify(reseller.name);
+    const wrap = (blob, name) => {
+      const u = URL.createObjectURL(blob);
+      made.push(u);
+      return { blob, url: u, name };
+    };
+    Promise.all([flyerPng(url), qrPng(url), qrPng(url, "#FFFFFF")])
+      .then(([f, e, w]) => {
+        if (cancelled) return;
+        setFiles({
+          flyer: wrap(f, `${slug}-afiche.png`),
+          emerald: wrap(e, `${slug}-qr-verde.png`),
+          white: wrap(w, `${slug}-qr-blanco.png`),
+        });
+      })
+      .catch((e) => !cancelled && setError(e.message || "No se pudo generar"));
+    return () => {
+      cancelled = true;
+      made.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [reseller]);
+
+  if (!reseller) return null;
+
+  const canShare =
+    typeof navigator !== "undefined" &&
+    navigator.canShare &&
+    files &&
+    navigator.canShare({ files: [new File([files.flyer.blob], files.flyer.name, { type: "image/png" })] });
+
+  async function share() {
+    try {
+      await navigator.share({
+        files: [
+          new File([files.flyer.blob], files.flyer.name, { type: "image/png" }),
+          new File([files.emerald.blob], files.emerald.name, { type: "image/png" }),
+        ],
+        title: `QR ${reseller.name}`,
+      });
+    } catch (e) {
+      if (e?.name !== "AbortError") showToast("error", "No se pudo compartir");
+    }
+  }
+
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 px-4" onClick={onClose}>
+      <div
+        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div>
+            {reseller.isNew && (
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Reseller creado</p>
+            )}
+            <h3 className="text-lg font-bold text-gray-900">QR de {reseller.name}</h3>
+            <p className="break-all text-xs text-gray-500">{resellerUrl(reseller.id)}</p>
+          </div>
+          <button onClick={onClose} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600">
+            <FiX className="h-5 w-5" />
+          </button>
+        </div>
+
+        {error ? (
+          <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-[1fr_auto] gap-3">
+              <div className="overflow-hidden rounded-xl bg-emerald-950 aspect-[1240/1754]">
+                {files ? (
+                  <img src={files.flyer.url} alt="Afiche" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="h-full w-full animate-pulse bg-emerald-900/60" />
+                )}
+              </div>
+              <div className="flex w-28 flex-col gap-3">
+                <div className="aspect-square rounded-xl bg-white p-1 ring-1 ring-gray-200">
+                  {files && <img src={files.emerald.url} alt="QR verde" className="h-full w-full" />}
+                </div>
+                <div className="aspect-square rounded-xl bg-emerald-900 p-1">
+                  {files && <img src={files.white.url} alt="QR blanco" className="h-full w-full" />}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-2">
+              <DL file={files?.flyer} label="Descargar afiche" dark />
+              <div className="grid grid-cols-2 gap-2">
+                <DL file={files?.emerald} label="QR verde" />
+                <DL file={files?.white} label="QR blanco" />
+              </div>
+              {canShare && (
+                <button
+                  onClick={share}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
+                >
+                  <FiShare2 className="h-4 w-4" /> Compartir (WhatsApp, AirDrop…)
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Modal crear/editar reseller ─────────────────────────────────────────────
-function ResellerModal({ open, initial, onClose, onSaved, showToast }) {
+function ResellerModal({ open, initial, onClose, onSaved, onCreated, showToast }) {
   const isEdit = Boolean(initial?.id);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -226,7 +366,8 @@ function ResellerModal({ open, initial, onClose, onSaved, showToast }) {
       if (isEdit) {
         await updateReseller(initial.id, { ...payload, active });
       } else {
-        await createReseller(payload);
+        const res = await createReseller(payload);
+        if (res?.id) onCreated?.({ id: res.id, name: payload.name });
       }
 
       showToast("success", isEdit ? "Reseller actualizado" : "Reseller creado");
@@ -608,6 +749,7 @@ export default function ResellersAdminPage() {
   const [search, setSearch] = useState("");
   const [month, setMonth] = useState(currentMonthKey);
   const [stats, setStats] = useState({ netTotal: 0, paidTotal: 0 });
+  const [qrFor, setQrFor] = useState(null);
 
   const showToast = useCallback((type, message) => {
     setToast({ type, message });
@@ -673,8 +815,11 @@ export default function ResellersAdminPage() {
           setEditing(null);
         }}
         onSaved={load}
+        onCreated={(r) => setQrFor({ ...r, isNew: true })}
         showToast={showToast}
       />
+
+      <ResellerQrModal key={qrFor?.id || "none"} reseller={qrFor} onClose={() => setQrFor(null)} showToast={showToast} />
 
       <div className="mx-auto max-w-4xl">
         {/* Header */}
@@ -849,6 +994,13 @@ export default function ResellersAdminPage() {
                         </p>
                       </div>
 
+                      <button
+                        onClick={() => setQrFor({ id: r.id, name: r.name })}
+                        title="QR y afiche"
+                        className="grid h-9 w-9 place-items-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50"
+                      >
+                        <BsQrCode className="h-4 w-4" />
+                      </button>
                       <button
                         onClick={() => copyLink(r)}
                         title="Copiar link de venta"
