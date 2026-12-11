@@ -59,7 +59,7 @@ export default function PayPalCheckout({
 
             let customerId;
             try {
-              const c = await upsertCustomer(customerPayload);
+              const c = await upsertCustomer({ ...customerPayload, bookingId });
               customerId = c?.id;
 
               if (!customerId) throw new Error("No customerId returned");

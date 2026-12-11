@@ -28,6 +28,7 @@ import horsesRoutes from "./routes/horses.routes.js";
 import { migrarGastos } from "./gastos/esquema.js";
 import { iniciarAvisosProgramados } from "./gastos/programados.js";
 import { pool } from "./db.js";
+import { startAbandonedCheckouts } from "./jobs/abandoned-checkouts.js";
 
 dotenv.config();
 
@@ -213,6 +214,10 @@ const startupMigrations = [
    )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS notifications_guide_tag_uq ON notifications (guide_id, tag) WHERE tag IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS notifications_guide_idx ON notifications (guide_id, created_at DESC)`,
+  // Pagos abandonados: contacto del cliente antes de pagar + cuándo se avisó.
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS contact_customer_id uuid REFERENCES customers(id) ON DELETE SET NULL`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS abandon_notified_at timestamptz`,
+  `CREATE INDEX IF NOT EXISTS bookings_abandoned_idx ON bookings (expires_at) WHERE contact_customer_id IS NOT NULL AND abandon_notified_at IS NULL`,
 ];
 
 (async () => {
@@ -228,6 +233,7 @@ const startupMigrations = [
       console.error("Mis Gastos: migración falló (el resto del backend sigue normal):", err.message);
     }
     app.listen(port, () => console.log(`API running on http://localhost:${port}`));
+    startAbandonedCheckouts();
   } catch (err) {
     console.error("Migration failed:", err);
     process.exit(1);
