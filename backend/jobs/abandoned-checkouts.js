@@ -156,29 +156,29 @@ async function notifyAdmin(b, attempts, link, { push = true } = {}) {
     .catch((e) => console.error("[abandonados] correo admin:", e.message));
 }
 
-async function emailCustomer(b, link) {
+export async function emailCustomer(b, link) {
   const date = fmtDate(b.tour_date, "en-US");
   const wa = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hi! I had trouble booking the ${b.tour_name} for ${date}.`)}`;
   const html = `
-  <div style="background:#FBF9F4;padding:24px 12px;font-family:Arial,sans-serif">
-   <div style="max-width:520px;margin:auto;background:#fff;border-radius:18px;overflow:hidden;border:1px solid #ece6da">
+  <div style="background:#ffffff;padding:16px 0;font-family:Arial,sans-serif">
+   <div style="max-width:520px;margin:auto;background:#fff;border-radius:18px;overflow:hidden;border:1px solid #e5e7eb">
     <img src="${SITE}/app/email-horse.jpg" alt="Horseback riding in La Fortuna" width="520" style="display:block;width:100%;height:auto">
     <div style="padding:24px">
       <h1 style="margin:0 0 8px;font-size:22px;color:#2B241D">Hi ${esc(firstName(b.name))}, need a hand?</h1>
-      <p style="margin:0 0 16px;color:#6A6259;line-height:1.55">We noticed you started booking with us but the payment didn't go through.
+      <p style="margin:0 0 16px;color:#4b5563;line-height:1.55">We noticed you started booking with us but the payment didn't go through.
         No worries, it happens! We saved your spot details so you can finish in one click.</p>
-      <div style="background:#FBF9F4;border-radius:12px;padding:14px 16px;margin:0 0 20px;color:#2B241D;font-size:14px;line-height:1.7">
+      <div style="background:#f3f6f1;border-left:4px solid #2f4a2f;border-radius:10px;padding:14px 16px;margin:0 0 20px;color:#2B241D;font-size:14px;line-height:1.7">
         <strong>${esc(b.tour_name)}</strong><br>
         ${esc(date)} · ${esc(fmtTime(b.start_time))}<br>
         ${esc(guests(b))} · <strong>$${esc(b.total)}</strong>
       </div>
-      <a href="${link}" style="display:block;text-align:center;background:#2f4a2f;color:#fff;padding:14px;border-radius:12px;text-decoration:none;font-weight:700">Finish my booking</a>
-      <p style="margin:18px 0 0;color:#6A6259;font-size:14px;line-height:1.55">Having trouble with the card or PayPal? Message us on
-        <a href="${wa}" style="color:#2f4a2f;font-weight:700">WhatsApp</a> and we'll help you book.</p>
-      <p style="margin:18px 0 0;color:#6A6259;font-size:14px">Pura vida,<br>Nature Tours La Fortuna</p>
+      <a href="${link}" style="display:block;text-align:center;background:#2f4a2f;color:#fff;padding:14px;border-radius:12px;text-decoration:none;font-weight:700;font-size:16px">Finish my booking</a>
+      <p style="margin:20px 0 10px;color:#4b5563;font-size:14px;text-align:center">Having trouble with the card or PayPal? We'll help you book.</p>
+      <a href="${wa}" style="display:block;text-align:center;background:#25D366;color:#fff;padding:14px;border-radius:12px;text-decoration:none;font-weight:700;font-size:16px">💬 Chat with us on WhatsApp</a>
+      <p style="margin:22px 0 0;color:#4b5563;font-size:14px">Pura vida,<br>Nature Tours La Fortuna</p>
     </div>
    </div>
-   <p style="text-align:center;color:#9a9188;font-size:12px;margin:14px 0 0">If you already booked or changed your plans, just ignore this email.</p>
+   <p style="text-align:center;color:#9ca3af;font-size:12px;margin:14px 0 0">If you already booked or changed your plans, just ignore this email.</p>
   </div>`;
 
   await transporter
