@@ -124,7 +124,7 @@ async function notifyAdmin(b, attempts, link, { push = true } = {}) {
     tag: `abandoned-${b.id}`,
   }).catch(() => {});
 
-  const waText = `Hi ${firstName(b.name)}! This is Nature Tours La Fortuna 🐴 We noticed you tried to book our ${b.tour_name} for ${fmtDate(b.tour_date, "en-US")} but the payment didn't go through. Can we help you finish your booking?${link ? ` You can pay here: ${link}` : ""}`;
+  const waText = `Hi ${firstName(b.name)}! This is Nature Tours La Fortuna. We noticed you tried to book our ${b.tour_name} for ${fmtDate(b.tour_date, "en-US")} but the payment didn't go through. Can we help you finish your booking?${link ? ` You can pay here: ${link}` : ""}`;
   const phone = String(b.phone || "").replace(/\D/g, "");
   const row = (k, v) => `<tr><td style="padding:6px 0;color:#6b7280;width:130px">${k}</td><td style="padding:6px 0;color:#111827;font-weight:600">${v}</td></tr>`;
   const html = `
