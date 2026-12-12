@@ -151,7 +151,7 @@ const ASSIGNED = {
 };
 
 function SeatTile({ label, horse, tone = "slate", onClick, onRemove, big = false }) {
-  const st = horse ? statusOf(horse) : null;
+  const st = horse ? statusOf(horse, { shoeDays: false }) : null;
   const sty = SEAT_STYLE[tone];
   const tile = (
     <button

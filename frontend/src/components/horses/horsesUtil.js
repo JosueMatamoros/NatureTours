@@ -11,9 +11,10 @@ export function clock(hhmm) {
   return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? "AM" : "PM"}`;
 }
 
-// Cada cuánto se hierra: aviso amarillo a las 6 semanas, rojo a las 8.
-export const HERRAR_PRONTO = 42;
-export const HERRAR_YA = 56;
+// Cada cuánto se hierra: el aviso sale a los 2 meses (60 días), antes no.
+// (HERRAR_PRONTO = HERRAR_YA: ya no hay aviso amarillo previo.)
+export const HERRAR_YA = 60;
+export const HERRAR_PRONTO = HERRAR_YA;
 export const HOOF_NAME = { mi: "Mano izquierda", md: "Mano derecha", pi: "Pata izquierda", pd: "Pata derecha" };
 
 export function shoeSummary(s) {
@@ -28,10 +29,13 @@ export const missingShoe = (s) => s.mi !== s.md || s.pi !== s.pd;
 export const maxDays = (h) => Math.max(h.daysFront ?? -1, h.daysBack ?? -1);
 
 // Estado general de un caballo: { tone, label }
-export function statusOf(h) {
+// shoeDays=false: sin el aviso de "toca herrar" por días (al asignar caballos
+// al guía no le importa; ese aviso es para el panel de Caballos).
+export function statusOf(h, { shoeDays = true } = {}) {
   if (!h.active) return { tone: "gray", label: "Ya no trabaja" };
   if (h.resting) return { tone: "red", label: h.restUntil >= "2999" ? "No disponible" : `Descansa hasta ${shortDay(h.restUntil)}` };
   if (missingShoe(h.shoes)) return { tone: "amber", label: "Le falta una herradura" };
+  if (!shoeDays) return { tone: "green", label: "" };
   const d = maxDays(h);
   if (d >= HERRAR_YA) return { tone: "red", label: `Toca herrar (${d} días)` };
   if (d >= HERRAR_PRONTO) return { tone: "amber", label: `Herrar pronto (${d} días)` };
