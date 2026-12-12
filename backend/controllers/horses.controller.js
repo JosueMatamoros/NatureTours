@@ -468,7 +468,9 @@ export async function horsesStats(req, res) {
         work: work[r.id] || [],
         streak,
         lastWorked: last,
-        daysOff: last ? daysSince(last, today) : null,
+        // Días de descanso COMPLETOS: hoy no cuenta (el día no ha terminado).
+        // Salió ayer → 0; salió anteayer → 1 (ayer).
+        daysOff: last ? Math.max(daysSince(last, today) - 1, 0) : null,
       };
     });
     return res.json({ ok: true, today, from: p.data.from, to: p.data.to, horses });

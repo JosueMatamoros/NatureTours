@@ -91,7 +91,8 @@ function Tile({ value, label, tone = "text-slate-900" }) {
 function StreakBadge({ h }) {
   if (h.streak >= RACHA_ALTA) return <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-black text-red-700">{h.streak} días seguidos</span>;
   if (h.streak >= 2) return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{h.streak} días seguidos</span>;
-  if (h.daysOff != null && h.daysOff >= 2) return <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800">descansa hace {h.daysOff} días</span>;
+  // daysOff = días completos sin salir (hoy no cuenta hasta que termine).
+  if (h.daysOff != null && h.daysOff >= 1) return <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800">{h.daysOff} {h.daysOff === 1 ? "día" : "días"} descansando</span>;
   return null;
 }
 
@@ -279,8 +280,10 @@ function HorseStatsSheet({ horse: h, range, today, mode, label, onClose }) {
   const work = h.fwork;
   const perDay = {};
   work.forEach((w) => { perDay[w.date] = (perDay[w.date] || 0) + 1; });
-  const lastDay = range.to < today ? range.to : today;
-  const pastDays = daysBetween(range.from, lastDay);
+  // Descanso: solo días ya terminados (hoy no cuenta como descanso; si hoy
+  // salió, eso ya cuenta como trabajo en el calendario y las salidas).
+  const lastDay = range.to < today ? range.to : shiftYmd(today, -1);
+  const pastDays = range.from <= lastDay ? daysBetween(range.from, lastDay) : [];
   const rest = pastDays.filter((d) => !perDay[d]).length;
   const best = longestRun(work.map((w) => w.date));
 
