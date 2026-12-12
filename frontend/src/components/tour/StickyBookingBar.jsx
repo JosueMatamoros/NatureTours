@@ -7,10 +7,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { TbHorse, TbClock, TbArrowRight, TbX } from "react-icons/tb";
 import { TOURS } from "../../data/tours";
+import { useLang } from "../../i18n/lang";
 
 const SHOW_AFTER_PX = 480;
 
 export default function StickyBookingBar({ tourId = 2 }) {
+  const es = useLang() === "es";
   const tour = TOURS[tourId];
   const [visible, setVisible] = useState(false);
   const dismissed = useRef(false);
@@ -48,16 +50,16 @@ export default function StickyBookingBar({ tourId = 2 }) {
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-slate-900 sm:text-base">
-            {tour.name}
+            {es ? tour.es?.name ?? tour.name : tour.name}
           </p>
           <p className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 sm:text-sm">
             <span className="font-semibold text-emerald-700">
-              From ${tour.price}
+              {es ? "Desde" : "From"} ${tour.price}
             </span>
             <span className="text-slate-300">·</span>
             <span className="inline-flex items-center gap-1">
               <TbClock className="h-3.5 w-3.5" />
-              {tour.duration}
+              {es ? tour.es?.duration ?? tour.duration : tour.duration}
             </span>
           </p>
         </div>
@@ -66,7 +68,7 @@ export default function StickyBookingBar({ tourId = 2 }) {
           to={`/checkout?tourType=${tourId}`}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 sm:px-5"
         >
-          Book now
+          {es ? "Reservar" : "Book now"}
           <TbArrowRight className="h-4 w-4" />
         </Link>
 
@@ -76,7 +78,7 @@ export default function StickyBookingBar({ tourId = 2 }) {
             dismissed.current = true;
             setVisible(false);
           }}
-          aria-label="Hide booking bar"
+          aria-label={es ? "Ocultar barra de reserva" : "Hide booking bar"}
           className="shrink-0 rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
         >
           <TbX className="h-4 w-4" />

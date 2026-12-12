@@ -1,8 +1,15 @@
 import { HiOutlineSparkles } from "react-icons/hi2";
 import { Link } from "react-router-dom";
-import { PATHS } from "../seo/seoData";
+import { usePaths, useCopy } from "../i18n/lang";
+
+const COPY = {
+  en: { h1a: "Horseback Riding Tours", h1b: "in La Fortuna, Costa Rica", pill: "Eco tours • Wildlife • Adventure", book: "Book Now", view: "View the Tour", scroll: "Scroll" },
+  es: { h1a: "Cabalgatas y tours a caballo", h1b: "en La Fortuna, Costa Rica", pill: "Ecoturismo • Naturaleza • Aventura", book: "Reservar", view: "Ver el tour", scroll: "Desliza" },
+};
 
 export default function HeroSection() {
+  const P = usePaths();
+  const c = useCopy(COPY);
   return (
     <section
       className="
@@ -37,8 +44,8 @@ export default function HeroSection() {
             </span>
           </p>
           <h1 className="mt-4 text-[13px] font-semibold uppercase leading-relaxed tracking-[0.18em] text-white/90" style={{ textShadow: "0 1px 12px rgba(0,0,0,0.8)" }}>
-            <span className="block">Horseback Riding Tours</span>
-            <span className="block text-emerald-300">in La Fortuna, Costa Rica</span>
+            <span className="block">{c.h1a}</span>
+            <span className="block text-emerald-300">{c.h1b}</span>
           </h1>
         </div>
 
@@ -46,16 +53,16 @@ export default function HeroSection() {
 
         <div className="flex items-center justify-center gap-3">
           <Link
-            to={PATHS.tours}
+            to={P.tours}
             className="rounded-full bg-gradient-to-r from-green-400 to-emerald-500 px-8 py-3.5 text-sm font-bold text-black shadow-lg shadow-green-500/30 transition-all hover:scale-105"
           >
-            Book Now
+            {c.book}
           </Link>
           <Link
-            to={PATHS.horseback}
+            to={P.horseback}
             className="rounded-full bg-black/40 px-8 py-3.5 text-sm font-semibold text-white backdrop-blur-md border border-white/25 transition-all hover:scale-105 hover:bg-black/50"
           >
-            View the Tour
+            {c.view}
           </Link>
         </div>
       </div>
@@ -65,7 +72,7 @@ export default function HeroSection() {
         <div className="text-center">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-5 py-2 text-xs font-medium tracking-wide text-white/90 backdrop-blur-md border border-white/20 shadow-[0_4px_20px_rgba(0,0,0,0.35)] mb-4">
             <HiOutlineSparkles className="h-4 w-4" />
-            Eco tours • Wildlife • Adventure
+            {c.pill}
           </p>
           <p className="text-7xl lg:text-8xl font-black tracking-tight" style={{ filter: "drop-shadow(0 2px 20px rgba(0,0,0,0.85))" }}>
             <span className="block text-white">
@@ -76,7 +83,7 @@ export default function HeroSection() {
             </span>
           </p>
           <p className="mt-5 text-sm lg:text-base font-semibold uppercase tracking-[0.22em] text-white/90" style={{ textShadow: "0 1px 12px rgba(0,0,0,0.8)" }}>
-            Horseback Riding Tours <span className="text-emerald-300">in La Fortuna, Costa Rica</span>
+            {c.h1a} <span className="text-emerald-300">{c.h1b}</span>
           </p>
         </div>
 
@@ -84,16 +91,16 @@ export default function HeroSection() {
 
         <div className="flex items-center justify-center gap-3">
           <Link
-            to={PATHS.tours}
+            to={P.tours}
             className="rounded-full bg-gradient-to-r from-green-400 to-emerald-500 px-8 py-3.5 text-sm font-bold text-black shadow-lg shadow-green-500/30 hover:shadow-green-500/50 transition-all hover:scale-105"
           >
-            Book Now
+            {c.book}
           </Link>
           <Link
-            to={PATHS.horseback}
+            to={P.horseback}
             className="rounded-full bg-white/10 px-8 py-3.5 text-sm font-semibold text-white backdrop-blur-md border border-white/20 shadow-[0_4px_20px_rgba(0,0,0,0.35)] transition-all hover:scale-105 hover:bg-white/20"
           >
-            View the Tour
+            {c.view}
           </Link>
         </div>
       </div>
@@ -104,7 +111,7 @@ export default function HeroSection() {
           <rect x="1" y="1" width="22" height="36" rx="11" stroke="white" strokeWidth="1.5"/>
           <circle cx="12" cy="10" r="3" fill="white" className="animate-[mouseDot_2s_ease-in-out_infinite]"/>
         </svg>
-        <span className="text-[9px] font-medium tracking-[0.3em] uppercase text-white/50">Scroll</span>
+        <span className="text-[9px] font-medium tracking-[0.3em] uppercase text-white/50">{c.scroll}</span>
       </div>
 
       <style>{`

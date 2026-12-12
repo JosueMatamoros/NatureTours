@@ -8,6 +8,12 @@ import {
   HiOutlineMapPin,
   HiArrowRight,
 } from "react-icons/hi2";
+import { useCopy } from "../../i18n/lang";
+
+const COPY = {
+  en: { duration: "Duration", group: "Group", where: "Where", more: "More details", from: "From", book: "Book Now" },
+  es: { duration: "Duración", group: "Grupo", where: "Dónde", more: "Más detalles", from: "Desde", book: "Reservar" },
+};
 
 export default function TourCard({
   imageSrcMobile,
@@ -25,10 +31,11 @@ export default function TourCard({
   onMoreInfo,
   reverse = false,
 }) {
+  const c = useCopy(COPY);
   const facts = [
-    { icon: HiOutlineClock, label: "Duration", value: stats.duration },
-    { icon: HiOutlineUsers, label: "Group", value: stats.group },
-    { icon: HiOutlineMapPin, label: "Where", value: stats.location },
+    { icon: HiOutlineClock, label: c.duration, value: stats.duration },
+    { icon: HiOutlineUsers, label: c.group, value: stats.group },
+    { icon: HiOutlineMapPin, label: c.where, value: stats.location },
   ];
 
   return (
@@ -62,7 +69,7 @@ export default function TourCard({
               onClick={onMoreInfo}
               className="group/more mt-1 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700"
             >
-              More details
+              {c.more}
               <HiArrowRight className="h-4 w-4 transition-transform group-hover/more:translate-x-1" />
             </button>
           </div>
@@ -97,7 +104,7 @@ export default function TourCard({
 
           <div className="mt-auto flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
             <div>
-              <div className="text-[11px] uppercase tracking-wide text-slate-400">From</div>
+              <div className="text-[11px] uppercase tracking-wide text-slate-400">{c.from}</div>
               <div className="flex items-baseline gap-1.5">
                 {oldPrice && (
                   <span className="text-base text-slate-400 line-through">
@@ -117,7 +124,7 @@ export default function TourCard({
               onClick={onReserve}
               className="group/btn inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-700/20 transition hover:bg-emerald-800 active:scale-95"
             >
-              Book Now
+              {c.book}
               <HiArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
             </button>
           </div>

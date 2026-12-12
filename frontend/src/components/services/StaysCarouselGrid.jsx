@@ -5,9 +5,40 @@ import { FiWind } from "react-icons/fi";
 import { MdHotTub, MdPets, MdGarage} from "react-icons/md";
 import { BiBed } from "react-icons/bi";
 import { GiShower } from "react-icons/gi";
-import { FaUmbrellaBeach } from "react-icons/fa";
+import { useLang } from "../../i18n/lang";
+
+// Textos en español de cada hospedaje (por título) y de las comodidades.
+const STAYS_ES = {
+  "Villa Alma Verde": {
+    subtitle: "A solo 3 km (unos 5 minutos) del centro de La Fortuna, con vistas increíbles al bosque y al río. Amplia, cómoda y perfecta para grupos grandes.",
+    highlight: "La de mayor capacidad",
+  },
+  "Villa Aurora": {
+    subtitle: "En pleno centro de La Fortuna, cerca de todo, pero privada y tranquila. Disfruta potreros verdes, vacas amigables y relájate en el jacuzzi después de un día de aventura.",
+    locationLabel: "Centro de La Fortuna",
+    highlight: "La más cerca del centro",
+  },
+  "Casa Luciernaga": {
+    subtitle: "A solo 20 minutos de La Fortuna, esta casa amplia es perfecta para grupos grandes o familias. Tiene jacuzzi con hidromasaje y cascada, y mucho espacio para descansar y compartir.",
+    highlight: "Cerca de nuestro tour",
+  },
+  "Cabaña Yalala": {
+    subtitle: "Dentro de Nature Tours, esta cabaña es perfecta para parejas o viajeros solos que buscan vivir la naturaleza de cerca, con todas las comodidades modernas.",
+    highlight: "Dentro de Nature Tours",
+  },
+};
+
+const AMENITY_ES = {
+  "Outdoor shower": "Ducha al aire libre",
+  "Pet friendly": "Se aceptan mascotas",
+  Garage: "Cochera",
+  "1 bedrooms": "1 habitación",
+  "2 bedrooms": "2 habitaciones",
+  "3 bedrooms": "3 habitaciones",
+};
 
 export default function StaysCarouselGrid() {
+  const es = useLang() === "es";
   const stays = [
     {
       title: "Villa Alma Verde",
@@ -108,7 +139,12 @@ export default function StaysCarouselGrid() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-6 lg:grid-cols-2">
           {stays.map((s) => (
-            <StayCarouselCard key={s.title} {...s} />
+            <StayCarouselCard
+              key={s.title}
+              {...s}
+              {...(es ? STAYS_ES[s.title] : {})}
+              amenities={es ? s.amenities.map((a) => ({ ...a, label: AMENITY_ES[a.label] ?? a.label })) : s.amenities}
+            />
           ))}
         </div>
       </div>

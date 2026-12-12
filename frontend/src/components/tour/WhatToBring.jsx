@@ -1,25 +1,33 @@
-import { TOURS } from "../../data/tours"; // ajusta el alias si no usas "@/"
-// por ejemplo: "../data/tours"
+import { TOURS } from "../../data/tours";
+import { useLang } from "../../i18n/lang";
 
 const WhatToBring = ({ tourId = 2 }) => {
+  const es = useLang() === "es";
   const tour = TOURS?.[tourId];
   if (!tour?.recommendations?.length) return null;
 
-  const items = tour.recommendations;
+  // En español, mismos íconos con el texto de tour.es.recommendations.
+  const items = es && tour.es?.recommendations
+    ? tour.recommendations.map((r, i) => {
+        const [title, text] = tour.es.recommendations[i] ?? [r.title, r.text];
+        return { ...r, title, text };
+      })
+    : tour.recommendations;
 
   return (
     <section className="w-full">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:py-10 sm:px-6 lg:px-8">
         <div>
           <p className="text-sm font-semibold uppercase tracking-widest text-emerald-600">
-            BEFORE YOU GO
+            {es ? "ANTES DE IR" : "BEFORE YOU GO"}
           </p>
           <h2 className=" text-4xl font-extrabold text-gray-900">
-            What to Bring
+            {es ? "Qué llevar" : "What to Bring"}
           </h2>
           <p className="mt-4 max-w-3xl text-lg text-gray-600 leading-relaxed">
-            We provide all necessary riding equipment. Here&apos;s what we
-            recommend you bring for the best experience.
+            {es
+              ? "Nosotros ponemos todo el equipo para montar. Esto es lo que te recomendamos traer para disfrutar al máximo."
+              : "We provide all necessary riding equipment. Here's what we recommend you bring for the best experience."}
           </p>
         </div>
 

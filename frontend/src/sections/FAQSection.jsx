@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { HiPlus, HiMinus } from "react-icons/hi2";
+import { useLang } from "../i18n/lang";
 
 export const FAQS = [
   {
@@ -44,6 +45,55 @@ export const FAQS = [
   },
 ];
 
+// Las mismas preguntas en español (mismo orden).
+export const FAQS_ES = [
+  {
+    question: "¿Se necesita experiencia previa montando a caballo?",
+    answer:
+      "No se necesita experiencia. Antes de empezar, el guía explica cómo manejar el caballo, que es muy sencillo y fácil de aprender. El tour es apto para principiantes, incluso para personas que nunca han montado y para niños.",
+  },
+  {
+    question: "¿La cabalgata es apta para niños?",
+    answer:
+      "Sí, el tour es totalmente apto para niños. Recomendamos 12 años como edad para que un niño monte solo en su propio caballo. Aun así, la decisión final siempre es de los padres: los niños pueden ir solos o acompañados por un adulto.",
+  },
+  {
+    question: "¿Los niños pagan un precio diferente?",
+    answer:
+      "Sí. Los adultos (13 años o más) pagan $60, los niños de 4 a 12 años montan su propio caballo y pagan $40, y los bebés menores de 4 años van con un adulto sin costo.",
+  },
+  {
+    question: "¿Es segura la cabalgata?",
+    answer:
+      "El tour es muy seguro. Todos los caballos están bien entrenados, son tranquilos y mansos. La mayoría de los senderos son fáciles y relajados, por lo que el riesgo de accidentes es muy bajo. Un guía te acompaña en todo momento.",
+  },
+  {
+    question: "¿Qué vamos a ver durante la cabalgata?",
+    answer:
+      "Durante el tour disfrutarás paisajes de bosque, ríos y campo abierto. Puedes ver animales de finca y, con un poco de suerte, fauna silvestre. Hacemos paradas en los lugares que elijan los visitantes, y te recomendamos mucho detenerte en los ríos para descansar y disfrutar el paisaje.",
+  },
+  {
+    question: "¿Cuánto dura la cabalgata?",
+    answer:
+      "La cabalgata dura aproximadamente 2 horas, incluyendo las instrucciones de seguridad y el recorrido, siempre a un ritmo tranquilo. Pero el ritmo lo pones tú: según cuántas pausas o paradas para fotos quieras hacer, el tour puede extenderse y durar un poco más.",
+  },
+  {
+    question: "¿Qué ropa debo usar para la cabalgata?",
+    answer:
+      "Recomendamos ropa cómoda, pantalón largo y zapatos cerrados, como tenis de montaña o botas. El bloqueador solar y el repelente son muy recomendables. También sugerimos llevar una muda de ropa extra, sobre todo si piensas detenerte en el río.",
+  },
+  {
+    question: "¿Qué pasa si llueve?",
+    answer:
+      "El tour opera normalmente con lluvia. De hecho, cabalgar por el bosque mientras llueve es una experiencia única y especial: el ambiente se vuelve más tranquilo y el paisaje se ve completamente distinto, lo que hace el recorrido todavía más relajante.",
+  },
+];
+
+/** Las preguntas frecuentes en el idioma de la página. */
+export function useFaqs() {
+  return useLang() === "es" ? FAQS_ES : FAQS;
+}
+
 function FAQItem({ question, answer }) {
   const [open, setOpen] = useState(false);
 
@@ -78,11 +128,14 @@ function FAQItem({ question, answer }) {
 }
 
 export default function FAQSection() {
+  const faqs = useFaqs();
+  const es = useLang() === "es";
   useEffect(() => {
     const schema = {
       "@context": "https://schema.org",
       "@type": "FAQPage",
-      "mainEntity": FAQS.map(({ question, answer }) => ({
+      "inLanguage": es ? "es" : "en",
+      "mainEntity": faqs.map(({ question, answer }) => ({
         "@type": "Question",
         "name": question,
         "acceptedAnswer": { "@type": "Answer", "text": answer },
@@ -94,12 +147,12 @@ export default function FAQSection() {
     script.textContent = JSON.stringify(schema);
     document.head.appendChild(script);
     return () => document.getElementById("faq-schema")?.remove();
-  }, []);
+  }, [faqs, es]);
 
   // Split FAQs into two columns
-  const midpoint = Math.ceil(FAQS.length / 2);
-  const leftColumn = FAQS.slice(0, midpoint);
-  const rightColumn = FAQS.slice(midpoint);
+  const midpoint = Math.ceil(faqs.length / 2);
+  const leftColumn = faqs.slice(0, midpoint);
+  const rightColumn = faqs.slice(midpoint);
 
   return (
     <section >
@@ -107,10 +160,10 @@ export default function FAQSection() {
         {/* Header */}
         <div className="text-center mb-10">
           <h2 className="text-3xl font-bold text-gray-900 sm:text-4xl">
-            Frequently Asked Questions
+            {es ? "Preguntas frecuentes" : "Frequently Asked Questions"}
           </h2>
           <p className="mt-3 text-gray-600">
-            Everything you need to know about our horseback riding tour
+            {es ? "Todo lo que necesitas saber sobre nuestra cabalgata" : "Everything you need to know about our horseback riding tour"}
           </p>
         </div>
 

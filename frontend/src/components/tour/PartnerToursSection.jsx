@@ -7,11 +7,41 @@ import {
   PARTNER_TOURS,
   TOUR_GROUPS,
   PARTNER_CATEGORIES,
+  PARTNER_CATEGORIES_ES,
+  PARTNER_TOURS_ES,
+  TOUR_GROUPS_ES,
+  durationEs,
 } from "../../data/partnerTours";
+import { useLang } from "../../i18n/lang";
 
-const CATEGORY_LABEL = Object.fromEntries(
-  PARTNER_CATEGORIES.map((c) => [c.id, c.label]),
-);
+const CATEGORY_LABEL = {
+  en: Object.fromEntries(PARTNER_CATEGORIES.map((c) => [c.id, c.label])),
+  es: PARTNER_CATEGORIES_ES,
+};
+
+const UI = {
+  en: {
+    from: "From", per: "/ person", live: "See live pricing", book: "Book",
+    title: "Tours by our partners",
+    intro: "Beyond our own horseback riding tour, we work with trusted local operators so you can plan your whole Arenal adventure with us. Ask us about any of these experiences and we'll help you arrange it.",
+    transport: ["Transportation included.", "Every partner tour includes round-trip transportation from La Fortuna — no need to rent a car or arrange a ride."],
+    all: "All tours", none: "No tours match this filter yet.",
+  },
+  es: {
+    from: "Desde", per: "/ persona", live: "Ver precio actual", book: "Reservar",
+    title: "Tours de nuestros socios",
+    intro: "Además de nuestra cabalgata, trabajamos con operadores locales de confianza para que planees toda tu aventura en el Arenal con nosotros. Pregúntanos por cualquiera de estas experiencias y te ayudamos a organizarla.",
+    transport: ["Transporte incluido.", "Todos los tours de socios incluyen transporte de ida y vuelta desde La Fortuna: no necesitas alquilar carro ni buscar cómo llegar."],
+    all: "Todos los tours", none: "Todavía no hay tours con este filtro.",
+  },
+};
+
+/** El tour con sus textos en el idioma de la página. */
+function localize(tour, lang) {
+  if (lang !== "es") return tour;
+  const es = PARTNER_TOURS_ES[tour.id] ?? {};
+  return { ...tour, ...es, duration: durationEs(tour.duration) };
+}
 
 // "combo" filtra por el flag `combo`, no por `categories`.
 function matchesFilter(tour, filter) {
@@ -20,11 +50,14 @@ function matchesFilter(tour, filter) {
   return tour.categories?.includes(filter);
 }
 
-function TourCard({ tour }) {
+function TourCard({ tour: raw }) {
+  const lang = useLang();
+  const ui = UI[lang];
+  const tour = localize(raw, lang);
   const Icon = tour.icon;
   // Etiquetas de categoría: solo en combos, para mostrar todo lo que incluyen.
   const comboTags = tour.combo
-    ? tour.categories?.map((c) => CATEGORY_LABEL[c]).filter(Boolean)
+    ? tour.categories?.map((c) => CATEGORY_LABEL[lang][c]).filter(Boolean)
     : null;
 
   return (
@@ -109,24 +142,24 @@ function TourCard({ tour }) {
             {tour.priceFrom ? (
               <>
                 <p className="text-[11px] uppercase tracking-wide text-slate-400">
-                  From
+                  {ui.from}
                 </p>
                 <p className="text-xl font-black text-emerald-700">
                   ${tour.priceFrom.toFixed(2)}
                   <span className="ml-1 text-xs font-medium text-slate-500">
-                    / person
+                    {ui.per}
                   </span>
                 </p>
               </>
             ) : (
               <p className="text-sm font-semibold text-slate-500">
-                See live pricing
+                {ui.live}
               </p>
             )}
           </div>
 
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition group-hover:bg-emerald-800">
-            Book
+            {ui.book}
             <TbArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
           </span>
         </div>
@@ -146,6 +179,9 @@ const ALL_TOURS = [
 
 export default function PartnerToursSection() {
   const [filter, setFilter] = useState(null);
+  const lang = useLang();
+  const ui = UI[lang];
+  const groupEs = (g) => (lang === "es" ? TOUR_GROUPS_ES[g.id] ?? {} : {});
 
   // Sin filtro ("All tours"): vista agrupada con títulos y subtítulos.
   const featured = useMemo(
@@ -174,13 +210,11 @@ export default function PartnerToursSection() {
     <section className="mx-auto max-w-6xl px-4 pb-16">
       <header className="mb-8 text-center">
         <h2 className="text-3xl font-extrabold tracking-tight text-[#2B241D] sm:text-4xl lg:text-5xl">
-          Tours by our partners
+          {ui.title}
         </h2>
 
         <p className="mx-auto mt-4 max-w-3xl text-base leading-relaxed text-emerald-900/70 sm:text-lg">
-          Beyond our own horseback riding tour, we work with trusted local
-          operators so you can plan your whole Arenal adventure with us. Ask us
-          about any of these experiences and we&apos;ll help you arrange it.
+          {ui.intro}
         </p>
 
         <div className="mx-auto mt-6 h-1 w-20 rounded-full bg-emerald-900/20" />
@@ -192,9 +226,7 @@ export default function PartnerToursSection() {
           <TbBus className="h-6 w-6" />
         </div>
         <p className="text-sm leading-relaxed text-emerald-900 sm:text-base">
-          <span className="font-bold">Transportation included.</span> Every
-          partner tour includes round-trip transportation from La Fortuna — no
-          need to rent a car or arrange a ride.
+          <span className="font-bold">{ui.transport[0]}</span> {ui.transport[1]}
         </p>
       </div>
 
@@ -209,7 +241,7 @@ export default function PartnerToursSection() {
               : "bg-white text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-50"
           }`}
         >
-          All tours
+          {ui.all}
         </button>
         {PARTNER_CATEGORIES.map((cat) => (
           <button
@@ -222,14 +254,14 @@ export default function PartnerToursSection() {
                 : "bg-white text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-50"
             }`}
           >
-            {cat.label}
+            {CATEGORY_LABEL[lang][cat.id] ?? cat.label}
           </button>
         ))}
       </div>
 
       {noResults && (
         <p className="py-10 text-center text-sm text-slate-400">
-          No tours match this filter yet.
+          {ui.none}
         </p>
       )}
 
@@ -255,10 +287,10 @@ export default function PartnerToursSection() {
         <div key={group.id} className="mt-14">
           <div className="mb-6">
             <h3 className="text-2xl font-bold tracking-tight text-[#2B241D] sm:text-3xl">
-              {group.title}
+              {groupEs(group).title ?? group.title}
             </h3>
             <p className="mt-1.5 text-sm text-emerald-900/60 sm:text-base">
-              {group.subtitle}
+              {groupEs(group).subtitle ?? group.subtitle}
             </p>
           </div>
 
@@ -275,7 +307,7 @@ export default function PartnerToursSection() {
             <div key={section.label} className="mt-10">
               <div className="mb-5 flex items-center gap-3">
                 <h4 className="shrink-0 text-base font-bold text-emerald-800 sm:text-lg">
-                  {section.label}
+                  {groupEs(group).sections?.[section.label] ?? section.label}
                 </h4>
                 <span className="h-px flex-1 bg-emerald-900/10" />
               </div>

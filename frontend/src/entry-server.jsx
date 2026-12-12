@@ -7,7 +7,7 @@ import Home from './pages/HomePage'
 import ToursPage from './pages/ToursPage'
 import SelecTourPage from './pages/SelecTourPage'
 import NightWalkPage from './pages/NightWalkPage'
-import { PATHS } from './seo/seoData'
+import { PATHS, PATHS_ES } from './seo/seoData'
 import AboutUs from './pages/AboutUs'
 import ServicesPage from './pages/ServicesPage'
 import ContactPage from './pages/ContactPage'
@@ -34,6 +34,12 @@ const routes = [
       { path: '/about', element: <AboutUs /> },
       { path: '/services', element: <ServicesPage /> },
       { path: '/contact', element: <ContactPage /> },
+      { path: PATHS_ES.home, element: <Home /> },
+      { path: PATHS_ES.horseback, element: <ToursPage /> },
+      { path: PATHS_ES.tours, element: <SelecTourPage /> },
+      { path: PATHS_ES.about, element: <AboutUs /> },
+      { path: PATHS_ES.services, element: <ServicesPage /> },
+      { path: PATHS_ES.contact, element: <ContactPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },

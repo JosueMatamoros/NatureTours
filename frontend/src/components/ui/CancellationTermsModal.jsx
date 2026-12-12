@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { FiX, FiClock, FiAlertTriangle, FiSlash, FiCreditCard } from "react-icons/fi";
+import { useLang } from "../../i18n/lang";
 
 export default function CancellationTermsModal({ open, onClose }) {
+  const es = useLang() === "es";
   useEffect(() => {
     if (!open) return;
 
@@ -27,13 +29,13 @@ export default function CancellationTermsModal({ open, onClose }) {
       className="fixed inset-0 z-50 flex items-center justify-center px-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Cancellation terms"
+      aria-label={es ? "Política de cancelación" : "Cancellation terms"}
     >
       {/* Backdrop */}
       <button
         type="button"
         className="absolute inset-0 bg-black/40"
-        aria-label="Close modal"
+        aria-label={es ? "Cerrar" : "Close modal"}
         onClick={onClose}
       />
 
@@ -42,14 +44,14 @@ export default function CancellationTermsModal({ open, onClose }) {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-200 px-6 py-5">
           <h2 className="text-xl font-semibold text-gray-900">
-            Cancellation Terms
+            {es ? "Política de cancelación" : "Cancellation Terms"}
           </h2>
 
           <button
             type="button"
             onClick={onClose}
             className="inline-flex items-center justify-center rounded-full p-2 text-gray-400 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
-            aria-label="Close"
+            aria-label={es ? "Cerrar" : "Close"}
           >
             <FiX className="h-5 w-5" />
           </button>
@@ -65,10 +67,12 @@ export default function CancellationTermsModal({ open, onClose }) {
               </div>
               <div className="flex-1">
                 <div className="text-base font-semibold text-emerald-900">
-                  More than 48 hours before
+                  {es ? "Más de 48 horas antes" : "More than 48 hours before"}
                 </div>
                 <div className="mt-1 text-sm text-emerald-800">
-                  You will receive a <span className="font-semibold">100% refund</span> of your purchase.
+                  {es
+                    ? <>Recibes el <span className="font-semibold">reembolso del 100%</span> de tu compra.</>
+                    : <>You will receive a <span className="font-semibold">100% refund</span> of your purchase.</>}
                 </div>
               </div>
             </div>
@@ -80,10 +84,12 @@ export default function CancellationTermsModal({ open, onClose }) {
               </div>
               <div className="flex-1">
                 <div className="text-base font-semibold text-orange-900">
-                  Between 24 and 48 hours before
+                  {es ? "Entre 24 y 48 horas antes" : "Between 24 and 48 hours before"}
                 </div>
                 <div className="mt-1 text-sm text-orange-800">
-                  You will receive a <span className="font-semibold">50% refund</span> of your purchase.
+                  {es
+                    ? <>Recibes el <span className="font-semibold">reembolso del 50%</span> de tu compra.</>
+                    : <>You will receive a <span className="font-semibold">50% refund</span> of your purchase.</>}
                 </div>
               </div>
             </div>
@@ -95,10 +101,12 @@ export default function CancellationTermsModal({ open, onClose }) {
               </div>
               <div className="flex-1">
                 <div className="text-base font-semibold text-rose-900">
-                  Less than 24 hours before
+                  {es ? "Menos de 24 horas antes" : "Less than 24 hours before"}
                 </div>
                 <div className="mt-1 text-sm text-rose-800">
-                  <span className="font-semibold">No refund</span> will be issued.
+                  {es
+                    ? <><span className="font-semibold">No hay reembolso</span>.</>
+                    : <><span className="font-semibold">No refund</span> will be issued.</>}
                 </div>
               </div>
             </div>
@@ -110,11 +118,16 @@ export default function CancellationTermsModal({ open, onClose }) {
               </div>
               <div className="flex-1">
                 <div className="text-base font-semibold text-gray-900">
-                  Deposit system (20%)
+                  {es ? "Sistema de adelanto (20%)" : "Deposit system (20%)"}
                 </div>
                 <div className="mt-1 text-sm text-gray-700">
-                  For reservations paid with a <span className="font-semibold">20% deposit</span>, the deposit is{" "}
-                  <span className="font-semibold">non-refundable</span> if the service is cancelled.
+                  {es ? (
+                    <>En las reservas pagadas con un <span className="font-semibold">adelanto del 20%</span>, el adelanto{" "}
+                    <span className="font-semibold">no es reembolsable</span> si se cancela el servicio.</>
+                  ) : (
+                    <>For reservations paid with a <span className="font-semibold">20% deposit</span>, the deposit is{" "}
+                    <span className="font-semibold">non-refundable</span> if the service is cancelled.</>
+                  )}
                 </div>
               </div>
             </div>
@@ -127,7 +140,7 @@ export default function CancellationTermsModal({ open, onClose }) {
               onClick={onClose}
               className="w-full rounded-xl bg-gray-900 px-4 py-3 text-sm font-semibold text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
             >
-              Got it
+              {es ? "Entendido" : "Got it"}
             </button>
           </div>
         </div>

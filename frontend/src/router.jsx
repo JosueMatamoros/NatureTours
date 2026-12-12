@@ -8,7 +8,7 @@ import {
 import ScrollToTop from "./ScrollToTop";
 import AdminGuard from "./router/AdminGuard";
 import { useAppShell } from "./hooks/useAppShell";
-import { PATHS } from "./seo/seoData";
+import { PATHS, PATHS_ES } from "./seo/seoData";
 
 import Home from "./pages/HomePage";
 import NotFound from "./pages/NotFound";
@@ -73,6 +73,15 @@ const router = createBrowserRouter([
     element: <RootLayout />,
     children: [
       { path: "/", element: <Home /> },
+
+      // Versión en español: las mismas páginas con URLs en español. El idioma
+      // sale de la URL (src/i18n/lang.js).
+      { path: PATHS_ES.home, element: <Home /> },
+      { path: PATHS_ES.horseback, element: <LazyPage><ToursPage /></LazyPage> },
+      { path: PATHS_ES.tours, element: <LazyPage><SelecTour /></LazyPage> },
+      { path: PATHS_ES.about, element: <LazyPage><AboutUs /></LazyPage> },
+      { path: PATHS_ES.services, element: <LazyPage><ServicesPage /></LazyPage> },
+      { path: PATHS_ES.contact, element: <LazyPage><ContactPage /></LazyPage> },
 
       {
         path: "/checkout",

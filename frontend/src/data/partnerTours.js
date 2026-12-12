@@ -350,3 +350,151 @@ export const TOUR_GROUPS = [
     ],
   },
 ];
+
+// ── Versión en español (/es/...) ─────────────────────────────────────────────
+// Por id: nombre, descripción y edades. La duración se traduce sola
+// ("7 hours" → "7 horas").
+export const PARTNER_CATEGORIES_ES = {
+  river: "Tours en río",
+  adrenaline: "Adrenalina",
+  hiking: "Caminatas",
+  bridges: "Puentes colgantes",
+  waterfall: "Catarata",
+  volcano: "Volcán",
+  hotsprings: "Aguas termales",
+  combo: "Combos",
+};
+
+export const TOUR_GROUPS_ES = {
+  rivers: {
+    title: "Río abajo",
+    subtitle: "La forma más tranquila de ver de cerca la fauna de La Fortuna.",
+  },
+  "hiking-hot-springs": {
+    title: "Caminatas y aguas termales",
+    subtitle: "Camina por las coladas de lava de 1968 y luego relájate en aguas termales volcánicas.",
+  },
+  "hiking-trails": {
+    title: "Caminatas y senderos",
+    subtitle: "Caminatas guiadas por campos de lava, senderos del parque y bosque primario.",
+    sections: { "Hanging bridges included": "Con puentes colgantes" },
+  },
+  "wildlife-night": {
+    title: "Fauna y caminatas nocturnas",
+    subtitle: "Perezosos al atardecer y el bosque de noche, con un naturalista.",
+  },
+};
+
+export const PARTNER_TOURS_ES = {
+  "rafting-sarapiqui": {
+    name: "Rafting en aguas blancas — Río Sarapiquí",
+    description:
+      "Rápidos clase II–III en medio del bosque lluvioso, con la posibilidad de ver tucanes, monos e iguanas en el camino. La aventura con más adrenalina cerca del Arenal.",
+    minAge: "Desde 7 años",
+  },
+  "rio-celeste": {
+    name: "Tour guiado a Río Celeste",
+    description:
+      "Caminata en el Parque Nacional Volcán Tenorio hasta la catarata turquesa de 30 metros y Los Teñideros, donde dos ríos se unen y se vuelven de un azul intenso.",
+    minAge: "Desde 5 años · 5–11: 25% de descuento",
+  },
+  "hanging-bridges-waterfall": {
+    name: "Puentes colgantes y Catarata La Fortuna",
+    description:
+      "Recorre el dosel del bosque sobre puentes colgantes con vistas panorámicas al volcán y luego refréscate en las pozas naturales al pie de la catarata.",
+    minAge: "Niños 0–3 gratis · 4–11 mitad de precio",
+  },
+  "safari-float-river": {
+    name: "Safari Float en el río",
+    description:
+      "Un recorrido seguro en aguas tranquilas por el río Peñas Blancas para ver monos, cocodrilos y aves: toda la emoción del río, sin rápidos intensos.",
+    minAge: "Niños 3–11: 40% de descuento",
+  },
+  "safari-float-kayak": {
+    name: "Safari Float en kayak",
+    description:
+      "Rema tu propio kayak por las aguas tranquilas del río Peñas Blancas, disfrutando la flora y fauna nativas, con una parada en un jardín para aprender sobre café, chocolate y caña de azúcar.",
+    minAge: "Desde 5 años",
+  },
+  "cano-negro": {
+    name: "Paseo en bote por Caño Negro",
+    description:
+      "Un paseo en bote por el río Frío a través de los humedales de Caño Negro, hogar de más de 300 especies de aves, monos y caimanes, con visita a la comunidad local y su comida tradicional.",
+    minAge: "Niños 0–3 gratis · 4–11: 30% de descuento",
+  },
+  "bridges-waterfall-hiking-baldi-dinner": {
+    name: "Puentes colgantes, catarata, caminata al volcán y Baldi",
+    description:
+      "El día completo en La Fortuna: puentes colgantes Místico, la catarata de 70 metros, los senderos de lava del volcán y las aguas termales Baldi, con almuerzo y cena típica.",
+    minAge: "Niños 0–3 gratis · 4–11 mitad de precio",
+  },
+  "volcano-hiking-baldi": {
+    name: "Caminata al volcán y aguas termales Baldi",
+    description:
+      "Camina por el bosque primario y los campos de lava de 1968, y luego relájate en Baldi: más de 25 piscinas y cascadas a distintas temperaturas.",
+    minAge: "Niños 0–3 gratis · 4–11 mitad de precio",
+  },
+  "volcano-hiking-paradise": {
+    name: "Caminata al volcán y aguas termales Paradise",
+    description:
+      "Una caminata guiada de dos horas con miradores al cono y al Lago Arenal, que termina en las piscinas termales más tranquilas de Paradise.",
+    minAge: "Niños 0–3 gratis · 4–11 mitad de precio",
+  },
+  "arenal-volcano-hiking-trails": {
+    name: "Senderos del Volcán Arenal",
+    description:
+      "Una caminata de dos horas sobre las coladas de lava de 1968 del volcán de 1633 metros, viendo cómo el bosque vuelve a crecer y con vista al Lago Arenal.",
+    minAge: "Niños 0–3 gratis · 4–11 mitad de precio",
+  },
+  "arenal-national-park-trails": {
+    name: "Senderos del Parque Nacional Volcán Arenal",
+    description:
+      "De antiguos campos de lava a bosque lluvioso denso, con guías certificados que cuentan la historia natural y la geología de la zona, en senderos bien marcados para todo nivel.",
+    minAge: "Desde 3 años · Niños de 11 o menos: 40% de descuento",
+  },
+  "jungle-trekking-culture": {
+    name: "Caminata en la selva y cultura local",
+    description:
+      "Unos 7 km por bosque primario cerca del Bosque Eterno de los Niños, un chapuzón en una poza natural y un almuerzo a la leña con empanadas y frijoles.",
+    minAge: "Desde 3 años · 3–11: 40% de descuento",
+  },
+  "hanging-bridges-guided": {
+    name: "Tour guiado a los puentes colgantes de La Fortuna",
+    description:
+      "Una caminata de 3 km por bosque primario cruzando 6 puentes colgantes y 10 puentes de estructura metálica, con vistas al Volcán Arenal y la oportunidad de ver mamíferos, aves, insectos y más.",
+    minAge: "Niños 0–3 gratis · 4–11 mitad de precio",
+  },
+  "lava-trails-waterfall-bridges": {
+    name: "Senderos de lava, catarata y puentes colgantes",
+    description:
+      "Camina por los senderos de lava con vista al Volcán Arenal, báñate en la Catarata La Fortuna y cruza los puentes colgantes Místico; incluye transporte, guía y almuerzo típico. Si quieres, termina el día en las aguas termales que prefieras.",
+    minAge: "Niños 0–3 gratis · 4–11 mitad de precio",
+  },
+  "bridges-waterfall-hiking-paradise-dinner": {
+    name: "Puentes colgantes, catarata, caminata al volcán y Paradise",
+    description:
+      "El día completo con aguas termales Paradise: puentes Místico, la catarata de 70 metros, los senderos de lava y las piscinas termales, con almuerzo y cena típica.",
+    minAge: "Niños 0–3 gratis · 4–11 mitad de precio",
+  },
+  "sloth-encounter": {
+    name: "Encuentro con perezosos",
+    description:
+      "Un sendero fácil de 800 metros por un santuario reforestado para ver perezosos de dos y tres dedos, con telescopio, binoculares y una merienda casera.",
+    minAge: "Desde 5 años · Niños hasta 11: 40% de descuento",
+  },
+  "night-walk": {
+    name: "Caminata nocturna: maravillas de la noche",
+    description:
+      "Un sendero de 800 metros después del atardecer para buscar ranas de ojos rojos, caimanes, reptiles, insectos que brillan y aves nocturnas, con una merienda de frutas tropicales, repostería y jugos naturales antes de salir. Linterna incluida.",
+    minAge: "Desde 5 años · Niños hasta 11: 40% de descuento",
+  },
+  "twilight-expedition": {
+    name: "Expedición al atardecer: perezosos y ranas",
+    description:
+      "Una caminata escénica al atardecer para ver perezosos, una merienda de frutas tropicales y jugos naturales, y luego una caminata nocturna guiada con linternas para encontrar ranas, insectos y reptiles. Grupos pequeños de hasta 12.",
+    minAge: "Desde 5 años",
+  },
+};
+
+/** "7 hours" → "7 horas", "5–6 hours" → "5–6 horas". */
+export const durationEs = (d) => d?.replace(/\bhours?\b/, (m) => (m === "hour" ? "hora" : "horas"));

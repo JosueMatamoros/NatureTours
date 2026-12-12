@@ -1,9 +1,14 @@
 import { COMPANY_WHATSAPP_E164 } from "../../utils/phone";
+import { useLang } from "../../i18n/lang";
 
 export default function WhatsAppButton({
   phone = COMPANY_WHATSAPP_E164,
-  message = "Hello, I would like more information about the tour.",
+  message,
 }) {
+  const es = useLang() === "es";
+  message ??= es
+    ? "Hola, me gustaría más información sobre el tour."
+    : "Hello, I would like more information about the tour.";
   const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(
     message
   )}`;
@@ -14,7 +19,7 @@ export default function WhatsAppButton({
       target="_blank"
       rel="noopener noreferrer"
       className="nt-wa fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-green-500 shadow-[0_14px_30px_-10px_rgba(37,211,102,0.7)] transition hover:scale-110 hover:bg-green-600"
-      aria-label="Contact us on WhatsApp"
+      aria-label={es ? "Escríbenos por WhatsApp" : "Contact us on WhatsApp"}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

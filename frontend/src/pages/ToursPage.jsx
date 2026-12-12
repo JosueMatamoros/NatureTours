@@ -13,14 +13,14 @@ import Footer from "../components/home/Footer";
 import TourImagesBento from "../components/tour/TourImagesBento";
 import WhatToBring from "../components/tour/WhatToBring";
 import StickyBookingBar from "../components/tour/StickyBookingBar";
-import { useSEO, SEO_CONFIG } from "../hooks/useSEO";
+import { usePageSEO } from "../hooks/useSEO";
 
 // Página de la cabalgata, contada como un recorrido: video + datos clave →
 // capítulos con fotos → sabores locales → galería → estilos de ruta → niños →
 // qué llevar → cómo llegar, preguntas y reserva. Las fotos van repartidas
 // entre las secciones, no amontonadas al final.
 export default function ToursPage() {
-  useSEO(SEO_CONFIG.horseback);
+  usePageSEO("horseback");
 
   return (
     <div>

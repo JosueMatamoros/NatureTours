@@ -6,6 +6,7 @@ import {
   HiOutlineChevronRight,
 } from "react-icons/hi";
 import { FaAirbnb } from "react-icons/fa";
+import { useLang } from "../../i18n/lang";
 
 export default function StayCarouselCard({
   title,
@@ -17,6 +18,7 @@ export default function StayCarouselCard({
   images = [],
   amenities = [],
 }) {
+  const es = useLang() === "es";
   const safeImages = useMemo(() => (images?.length ? images : [""]), [images]);
   const [index, setIndex] = useState(0);
 
@@ -35,7 +37,7 @@ export default function StayCarouselCard({
       <div className="relative aspect-[16/10] w-full overflow-hidden">
         <img
           src={safeImages[index]}
-          alt={`${title} photo ${index + 1}`}
+          alt={es ? `${title}, foto ${index + 1}` : `${title} photo ${index + 1}`}
           className="h-full w-full object-cover "
           loading="lazy"
         />
@@ -67,7 +69,7 @@ export default function StayCarouselCard({
             <button
               type="button"
               onClick={prev}
-              aria-label="Previous image"
+              aria-label={es ? "Imagen anterior" : "Previous image"}
               className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-[#2B241D] shadow-sm ring-1 ring-black/5 transition hover:bg-white"
             >
               <HiOutlineChevronLeft className="h-5 w-5" />
@@ -75,7 +77,7 @@ export default function StayCarouselCard({
             <button
               type="button"
               onClick={next}
-              aria-label="Next image"
+              aria-label={es ? "Imagen siguiente" : "Next image"}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-[#2B241D] shadow-sm ring-1 ring-black/5 transition hover:bg-white"
             >
               <HiOutlineChevronRight className="h-5 w-5" />
@@ -91,7 +93,7 @@ export default function StayCarouselCard({
                 key={i}
                 type="button"
                 onClick={() => setIndex(i)}
-                aria-label={`Go to image ${i + 1}`}
+                aria-label={es ? `Ir a la imagen ${i + 1}` : `Go to image ${i + 1}`}
                 className={[
                   "h-2 w-2 rounded-full transition",
                   i === index ? "bg-white" : "bg-white/40 hover:bg-white/70",
@@ -140,7 +142,7 @@ export default function StayCarouselCard({
             className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FF385C] px-6 py-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-[#FF385C]/40"
           >
             <FaAirbnb className="h-5 w-5" />
-            View on Airbnb
+            {es ? "Ver en Airbnb" : "View on Airbnb"}
           </a>
         </div>
       </div>

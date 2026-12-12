@@ -1,4 +1,31 @@
 import React from "react";
+import { Link } from "react-router-dom";
+import { useCopy } from "../../i18n/lang";
+
+const COPY = {
+  en: {
+    direct: "Direct line", noAvail: "Couldn't find availability?", help: "Call or message us and we'll help you open up spots.", call: "Call",
+    hide: "Hide information", important: "Important information",
+    extra: "Additional services", extraText: "If you need any extra service, mention it in the comment.", viewServices: "View all services",
+    booking: "Already have a booking?", bookingText: "Mention the booking number or details so we can help you faster.",
+    policies: "Cancellation policies",
+    policiesText: <>In case of no-show, <b className="text-gray-800">no refund will be issued</b>. <b className="text-gray-800">No cancellations</b> due to weather conditions.</>,
+    viewPolicies: "View policies",
+    final: "Final prices · taxes included",
+    finalText: "No hidden fees. We're a local family, not a commercial company, and we offer fair and honest treatment to every visitor.",
+  },
+  es: {
+    direct: "Línea directa", noAvail: "¿No encontraste espacio?", help: "Llámanos o escríbenos y te ayudamos a abrir cupos.", call: "Llamar",
+    hide: "Ocultar información", important: "Información importante",
+    extra: "Servicios adicionales", extraText: "Si necesitas algún servicio extra, menciónalo en el comentario.", viewServices: "Ver todos los servicios",
+    booking: "¿Ya tienes una reserva?", bookingText: "Menciona el número o los datos de la reserva para ayudarte más rápido.",
+    policies: "Política de cancelación",
+    policiesText: <>Si no te presentas, <b className="text-gray-800">no hay reembolso</b>. <b className="text-gray-800">No se cancela</b> por condiciones del clima.</>,
+    viewPolicies: "Ver política",
+    final: "Precios finales · impuestos incluidos",
+    finalText: "Sin cargos ocultos. Somos una familia local, no una empresa comercial, y damos un trato justo y honesto a cada visitante.",
+  },
+};
 import CancellationTermsModal from "../ui/CancellationTermsModal";
 import WhatsAppButton from "../ui/WhatsAppButton";
 import { FaWhatsapp } from "react-icons/fa";
@@ -23,6 +50,7 @@ export default function ContactInfoPanel({
     whatsappMessage
   )}`;
 
+  const c = useCopy(COPY);
   const [showCancellation, setShowCancellation] = React.useState(false);
 
   // Mobile-only toggle for the white info card
@@ -40,14 +68,14 @@ export default function ContactInfoPanel({
         <div className="relative">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-emerald-100 ring-1 ring-white/15">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />
-            Direct line
+            {c.direct}
           </span>
 
           <h3 className="mt-3 text-2xl font-extrabold tracking-tight">
-            Couldn&apos;t find availability?
+            {c.noAvail}
           </h3>
           <p className="mt-1 text-sm text-emerald-100/80">
-            Call or message us and we&apos;ll help you open up spots.
+            {c.help}
           </p>
 
           <a
@@ -73,7 +101,7 @@ export default function ContactInfoPanel({
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-bold text-white ring-1 ring-white/25 transition hover:-translate-y-0.5 hover:bg-white/15"
             >
               <FiPhone className="h-4 w-4" />
-              Call
+              {c.call}
             </a>
           </div>
         </div>
@@ -85,7 +113,7 @@ export default function ContactInfoPanel({
           onClick={() => setShowImportantMobile((v) => !v)}
           className="flex w-full items-center justify-between rounded-2xl bg-white px-5 py-3.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50"
         >
-          {showImportantMobile ? "Hide information" : "Important information"}
+          {showImportantMobile ? c.hide : c.important}
           <FiChevronDown className={`h-4 w-4 transition-transform ${showImportantMobile ? "rotate-180" : ""}`} />
         </button>
       </div>
@@ -93,30 +121,29 @@ export default function ContactInfoPanel({
       <div className={`${showImportantMobile ? "block" : "hidden"} lg:block`}>
         <div className="rounded-3xl bg-white p-6 shadow-[0_10px_30px_rgba(6,78,59,0.08)] ring-1 ring-black/5 sm:p-7">
           <h4 className="hidden text-lg font-extrabold text-gray-900 lg:block">
-            Important information
+            {c.important}
           </h4>
 
           <ul className="divide-y divide-gray-100 lg:mt-3">
-            <InfoRow icon={FiPlusCircle} title="Additional services">
-              If you need any extra service, mention it in the comment.{" "}
-              <a href={servicesHref} className="font-semibold text-emerald-700 hover:underline">
-                View all services
-              </a>
+            <InfoRow icon={FiPlusCircle} title={c.extra}>
+              {c.extraText}{" "}
+              <Link to={servicesHref} className="font-semibold text-emerald-700 hover:underline">
+                {c.viewServices}
+              </Link>
             </InfoRow>
 
-            <InfoRow icon={FiBookmark} title="Already have a booking?">
-              Mention the booking number or details so we can help you faster.
+            <InfoRow icon={FiBookmark} title={c.booking}>
+              {c.bookingText}
             </InfoRow>
 
-            <InfoRow icon={FiShield} title="Cancellation policies">
-              In case of no-show, <b className="text-gray-800">no refund will be issued</b>.{" "}
-              <b className="text-gray-800">No cancellations</b> due to weather conditions.{" "}
+            <InfoRow icon={FiShield} title={c.policies}>
+              {c.policiesText}{" "}
               <button
                 type="button"
                 onClick={() => setShowCancellation(true)}
                 className="font-semibold text-emerald-700 hover:underline"
               >
-                View policies
+                {c.viewPolicies}
               </button>
             </InfoRow>
           </ul>
@@ -125,11 +152,10 @@ export default function ContactInfoPanel({
             <FiHeart className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
             <div>
               <h4 className="text-sm font-extrabold text-amber-900">
-                Final prices · taxes included
+                {c.final}
               </h4>
               <p className="mt-1 text-xs leading-relaxed text-amber-900/80">
-                No hidden fees. We&apos;re a local family, not a commercial
-                company, and we offer fair and honest treatment to every visitor.
+                {c.finalText}
               </p>
             </div>
           </div>

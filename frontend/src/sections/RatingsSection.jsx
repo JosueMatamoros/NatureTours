@@ -1,5 +1,21 @@
 import { FaTripadvisor, FaGoogle, FaStar } from "react-icons/fa";
 import { FiArrowUpRight } from "react-icons/fi";
+import { useCopy } from "../i18n/lang";
+
+const COPY = {
+  en: {
+    aria: (label, r, n) => `${label}: ${r} out of 5 stars from ${n} reviews`,
+    reviews: "reviews", read: "Read reviews", kicker: "Traveler reviews",
+    title: "Top-rated by 470+ travelers",
+    intro: "Hundreds of travelers give us top marks on GetYourGuide, Tripadvisor and Google. See what they say before you book your ride.",
+  },
+  es: {
+    aria: (label, r, n) => `${label}: ${r} de 5 estrellas en ${n} reseñas`,
+    reviews: "reseñas", read: "Leer reseñas", kicker: "Opiniones de viajeros",
+    title: "Más de 470 viajeros nos califican con 5 estrellas",
+    intro: "Cientos de viajeros nos dan la nota más alta en GetYourGuide, Tripadvisor y Google. Mira lo que dicen antes de reservar tu cabalgata.",
+  },
+};
 
 // ── Reseñas por plataforma ───────────────────────────────────────────────────
 // Datos reales confirmados (28 nov 2026). Actualizá aquí cuando cambien.
@@ -64,6 +80,7 @@ function PlatformBrand({ id, label }) {
 
 function RatingCard({ platform }) {
   const { url, rating, reviews } = platform;
+  const c = useCopy(COPY);
 
   return (
     <a
@@ -71,7 +88,7 @@ function RatingCard({ platform }) {
       target="_blank"
       rel="noreferrer"
       className="group flex flex-col items-center gap-4 rounded-3xl border border-emerald-100 bg-white px-6 py-8 text-center shadow-[0_12px_35px_rgba(6,78,59,0.07)] transition duration-300 hover:-translate-y-1.5 hover:border-emerald-200 hover:shadow-[0_24px_50px_rgba(6,78,59,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
-      aria-label={`${platform.label}: ${rating.toFixed(1)} out of 5 stars from ${reviews} reviews`}
+      aria-label={c.aria(platform.label, rating.toFixed(1), reviews)}
     >
       <div className="flex h-8 items-center">
         <PlatformBrand id={platform.id} label={platform.label} />
@@ -81,11 +98,11 @@ function RatingCard({ platform }) {
 
       <div>
         <p className="text-4xl font-black text-emerald-800">{rating.toFixed(1)}</p>
-        <p className="mt-0.5 text-sm text-gray-500">{reviews} reviews</p>
+        <p className="mt-0.5 text-sm text-gray-500">{reviews} {c.reviews}</p>
       </div>
 
       <span className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 transition group-hover:gap-1.5">
-        Read reviews
+        {c.read}
         <FiArrowUpRight className="h-4 w-4" />
       </span>
     </a>
@@ -93,19 +110,19 @@ function RatingCard({ platform }) {
 }
 
 export default function RatingsSection() {
+  const c = useCopy(COPY);
   return (
     <section className="py-14 sm:py-16">
       <div className="mx-auto max-w-6xl px-4">
         <header className="mx-auto mb-12 max-w-2xl text-center">
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-emerald-600">
-            Traveler reviews
+            {c.kicker}
           </p>
           <h2 className="text-3xl font-extrabold tracking-tight text-[#2B241D] sm:text-4xl lg:text-5xl">
-            Top-rated by 470+ travelers
+            {c.title}
           </h2>
           <p className="mx-auto mt-4 text-base leading-relaxed text-emerald-900/70 sm:text-lg">
-            Hundreds of travelers give us top marks on GetYourGuide, Tripadvisor
-            and Google. See what they say before you book your ride.
+            {c.intro}
           </p>
         </header>
 

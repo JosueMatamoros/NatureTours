@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { PATHS } from "../seo/seoData";
+import { usePaths, useLang } from "../i18n/lang";
 import { FiArrowRight } from "react-icons/fi";
 import Navbar from "../components/home/Navbar";
 import Footer from "../components/home/Footer";
@@ -12,14 +12,16 @@ import FAQSection from "../sections/FAQSection";
 import WhatsAppButton from "../components/ui/WhatsAppButton";
 import TourImagesBento from "../components/tour/TourImagesBento";
 import HorsesSection from "../sections/HorsesSection";
-import { useSEO, SEO_CONFIG } from "../hooks/useSEO";
+import { usePageSEO } from "../hooks/useSEO";
 import InstagramSection from "../sections/InstagramSection";
 import RatingsSection from "../sections/RatingsSection";
 import Reveal from "../components/ui/Reveal";
 
 export default function Home() {
   const navigate = useNavigate();
-  useSEO(SEO_CONFIG.home);
+  const P = usePaths();
+  const es = useLang() === "es";
+  usePageSEO("home");
 
   return (
     <div
@@ -50,10 +52,10 @@ export default function Home() {
       /></Reveal>
       <div className="w-full  flex justify-center sm:-mt-8">
         <Link
-          to={PATHS.horseback}
+          to={P.horseback}
           className="it rounded-xl border border-emerald-700 px-5 py-2.5 text-sm font-semibold text-emerald-700 transition-all duration-300 hover:bg-emerald-50 hover:scale-105 inline-flex items-center gap-2"
         >
-          More about our horseback riding tour
+          {es ? "Más sobre nuestra cabalgata" : "More about our horseback riding tour"}
           <FiArrowRight className="h-4 w-4" />
         </Link>
       </div>
@@ -62,10 +64,10 @@ export default function Home() {
       <div className="w-full  flex justify-center mt-4">
         <button
           type="button"
-          onClick={() => navigate("/about#horses")}
+          onClick={() => navigate(`${P.about}#horses`)}
           className="it rounded-xl border border-emerald-700 px-5 py-2.5 text-sm font-semibold text-emerald-700 transition-all duration-300 hover:bg-emerald-50 hover:scale-105 inline-flex items-center gap-2"
         >
-          Know more about our horses
+          {es ? "Conoce a nuestros caballos" : "Know more about our horses"}
           <FiArrowRight className="h-4 w-4" />
         </button>
       </div>

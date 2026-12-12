@@ -1,9 +1,18 @@
 import { Link } from "react-router-dom";
 import { FaHorse, FaWhatsapp, FaInstagram } from "react-icons/fa";
 import { FiPhone, FiMapPin } from "react-icons/fi";
+import { useLang } from "../../i18n/lang";
+import { PATHS_BY_LANG } from "../../seo/seoData";
+
+const COPY = {
+  en: { tagline: "A local family sharing our horses, trails and rivers with you since day one.", find: "Find us", book: "Book your ride", credit: "Designed & developed by" },
+  es: { tagline: "Una familia local que comparte contigo sus caballos, senderos y ríos desde el primer día.", find: "Encuéntranos", book: "Reserva tu cabalgata", credit: "Diseño y desarrollo:" },
+};
 
 // Footer verde bosque; empieza con uno de nuestros caballos que se funde en el verde.
 export default function Footer() {
+  const lang = useLang();
+  const c = COPY[lang];
   return (
     <>
       <footer className="relative bg-[#0f2e22] text-emerald-50">
@@ -13,7 +22,7 @@ export default function Footer() {
           <div className="grid grid-cols-1 gap-y-10 text-center sm:grid-cols-2 sm:gap-x-10 sm:text-left">
             {/* Marca */}
             <div className="flex flex-col items-center sm:items-start">
-              <Link to="/" className="flex items-center gap-3">
+              <Link to={PATHS_BY_LANG[lang].home} className="flex items-center gap-3">
                 <img
                   src="/logo.webp"
                   alt="Nature Tours La Fortuna logo - Horse tours Costa Rica"
@@ -25,7 +34,7 @@ export default function Footer() {
                 </span>
               </Link>
               <p className="mt-4 max-w-xs text-sm leading-relaxed text-emerald-100/70">
-                A local family sharing our horses, trails and rivers with you since day one.
+                {c.tagline}
               </p>
               <div className="mt-5 flex gap-2.5">
                 <a
@@ -49,7 +58,7 @@ export default function Footer() {
               </div>
             </div>
 
-            <FooterCol title="Find us" className="sm:justify-self-end">
+            <FooterCol title={c.find} className="sm:justify-self-end">
               <li className="flex items-start justify-center gap-2 text-sm text-emerald-100/75 sm:justify-start">
                 <FiMapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                 Chachagua, La Fortuna, Costa Rica
@@ -69,7 +78,7 @@ export default function Footer() {
                   className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-4 py-2 text-sm font-bold text-[#0f2e22] transition hover:-translate-y-0.5 hover:bg-amber-200"
                 >
                   <FaHorse className="h-4 w-4" />
-                  Book your ride
+                  {c.book}
                 </Link>
               </li>
             </FooterCol>
@@ -81,7 +90,7 @@ export default function Footer() {
               © {new Date().getFullYear()} Nature Tours La Fortuna.
             </p>
             <p className="text-xs text-emerald-100/50">
-              Designed & developed by{" "}
+              {c.credit}{" "}
               <a
                 href="https://matamoros.pages.dev/"
                 target="_blank"

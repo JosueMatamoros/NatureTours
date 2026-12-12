@@ -1,5 +1,23 @@
 import { useMemo, useState } from "react";
 import Maps from "../components/maps/Maps";
+import { useCopy } from "../i18n/lang";
+
+const COPY = {
+  en: {
+    title: "How to find us",
+    intro: "Nature Tours La Fortuna is located just a few minutes from downtown La Fortuna, San Carlos, near the Arenal Volcano. From the central park, take Route 702 south toward Chachagua. Easy access for horseback riding tours!",
+    api: "Distance calculated using the Directions API.",
+    distance: "DISTANCE", miles: "miles", directions: "Get directions", from: "From your current location",
+    search: ["If you prefer, you can also open your favorite browser and search for", "."],
+  },
+  es: {
+    title: "Cómo llegar",
+    intro: "Nature Tours La Fortuna está a pocos minutos del centro de La Fortuna, San Carlos, cerca del Volcán Arenal. Desde el parque central, toma la Ruta 702 hacia el sur, en dirección a Chachagua. ¡Fácil acceso para tu cabalgata!",
+    api: "Distancia calculada con la API de Google Directions.",
+    distance: "DISTANCIA", miles: "millas", directions: "Cómo llegar", from: "Desde tu ubicación actual",
+    search: ["Si prefieres, también puedes abrir tu navegador favorito y buscar", "."],
+  },
+};
 
 const ORIGIN = { lat: 10.4711965, lng: -84.645415 };
 const DESTINATION = { lat: 10.406555, lng: -84.580452 };
@@ -18,6 +36,7 @@ function buildGoogleMapsDirectionsUrl(destination) {
 }
 
 export default function MapSection() {
+  const c = useCopy(COPY);
   const [distanceText, setDistanceText] = useState("");
   const [distanceKm, setDistanceKm] = useState(null);
   const [errorText, setErrorText] = useState("");
@@ -38,13 +57,11 @@ export default function MapSection() {
         {/* Header */}
         <div className="text-center">
           <h2 className="mt-6 text-center text-4xl font-extrabold tracking-tight text-[#2B241D] sm:text-5xl lg:text-6xl">
-            How to find us
+            {c.title}
           </h2>
 
           <p className="mx-auto mt-4 max-w-3xl text-base leading-relaxed text-emerald-900/70 sm:text-lg">
-            Nature Tours La Fortuna is located just a few minutes from downtown
-            La Fortuna, San Carlos, near the Arenal Volcano. From the central park, take Route 702 south
-            toward Chachagua. Easy access for horseback riding tours!
+            {c.intro}
           </p>
 
           <div className="mx-auto mt-6 h-1 w-20 rounded-full bg-emerald-900/20" />
@@ -75,7 +92,7 @@ export default function MapSection() {
               </p>
             ) : (
               <p className="mt-3 text-xs text-emerald-900/50">
-                Distance calculated using the Directions API.
+                {c.api}
               </p>
             )}
           </div>
@@ -85,7 +102,7 @@ export default function MapSection() {
             <div className="overflow-hidden rounded-3xl bg-emerald-900 text-white shadow-sm">
               <div className="px-6 py-7">
                 <p className="text-center text-sm font-medium tracking-[0.18em] text-white/80">
-                  DISTANCE
+                  {c.distance}
                 </p>
 
                 <div className="mt-6 grid grid-cols-2 gap-4">
@@ -104,7 +121,7 @@ export default function MapSection() {
                     <div className="text-5xl font-semibold leading-none">
                       {miles || "…"}
                     </div>
-                    <div className="mt-2 text-sm text-white/80">miles</div>
+                    <div className="mt-2 text-sm text-white/80">{c.miles}</div>
                   </div>
                 </div>
 
@@ -116,7 +133,7 @@ export default function MapSection() {
                     className="group inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 py-4 text-emerald-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-50 active:translate-y-0"
                   >
                     <span className="text-lg font-semibold">
-                      Get directions
+                      {c.directions}
                     </span>
                     <svg
                       className="h-5 w-5 transition group-hover:translate-x-0.5"
@@ -131,19 +148,18 @@ export default function MapSection() {
                   </a>
 
                   <div className="mt-2 text-xs text-white/75">
-                    From your current location
+                    {c.from}
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="mx-auto mt-4 max-w-4xl text-center text-sm ">
-              If you prefer, you can also open your favorite browser and search
-              for{" "}
+              {c.search[0]}{" "}
               <span className="font-semibold text-emerald-900">
                 Nature Tours La Fortuna
               </span>
-              .
+              {c.search[1]}
             </div>
           </aside>
         </div>

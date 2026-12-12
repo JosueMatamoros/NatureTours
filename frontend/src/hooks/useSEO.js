@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { PAGES, SITE_URL, absUrl, NIGHT_WALK_LIVE } from "../seo/seoData";
+import { PAGES, PAGES_ES, SITE_URL, absUrl, NIGHT_WALK_LIVE } from "../seo/seoData";
+import { useLang } from "../i18n/lang";
 
 /**
  * Hook to handle dynamic SEO per page
@@ -21,6 +22,8 @@ export function useSEO({
   image = "https://naturetourslafortuna.com/og-image.webp",
   type = "website",
   robots = "index, follow",
+  lang = "en",
+  alternates = null, // { en: "/about", es: "/es/nosotros" }
 }) {
   useEffect(() => {
     // Actualizar título
@@ -73,7 +76,39 @@ export function useSEO({
       canonicalLink.setAttribute("href", canonical);
       document.head.appendChild(canonicalLink);
     }
-  }, [title, description, keywords, canonical, image, type, robots]);
+    // Idioma de la página y sus versiones en otros idiomas (hreflang).
+    document.documentElement.lang = lang;
+    updateMeta('meta[property="og:locale"]', "content", lang === "es" ? "es_CR" : "en_US");
+    document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+    if (alternates?.es) {
+      for (const [hl, path] of [...Object.entries(alternates), ["x-default", alternates.en]]) {
+        const link = document.createElement("link");
+        link.rel = "alternate";
+        link.hreflang = hl;
+        link.href = absUrl(path);
+        document.head.appendChild(link);
+      }
+    }
+  }, [title, description, keywords, canonical, image, type, robots, lang, alternatesKey(alternates)]);
+}
+
+const alternatesKey = (a) => (a ? `${a.en}|${a.es}` : "");
+
+/**
+ * SEO de una página pública en el idioma de la URL: usePageSEO("about").
+ * Pone título, descripción, canonical, idioma y los hreflang de las dos
+ * versiones.
+ */
+export function usePageSEO(key) {
+  const lang = useLang();
+  const page = (lang === "es" ? PAGES_ES : PAGES)[key];
+  const noindex = key === "nightWalk" && !NIGHT_WALK_LIVE;
+  useSEO({
+    ...fromPage(page),
+    lang,
+    alternates: noindex || key === "nightWalk" ? null : { en: PAGES[key].path, es: PAGES_ES[key].path },
+    robots: noindex ? "noindex, follow" : "index, follow",
+  });
 }
 
 // SEO por página: sale de src/seo/seoData.js (misma fuente que el prerender

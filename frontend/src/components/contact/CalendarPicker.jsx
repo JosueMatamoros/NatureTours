@@ -1,5 +1,7 @@
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
+import { es as esLocale } from "react-day-picker/locale";
+import { useLang } from "../../i18n/lang";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 function fromYMDLocal(ymd) {
@@ -30,6 +32,7 @@ export default function CalendarPicker({ selected, onSelect }) {
       ? fromYMDLocal(selected)
       : normalizeToNoon(selected);
 
+  const es = useLang() === "es";
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -37,6 +40,7 @@ export default function CalendarPicker({ selected, onSelect }) {
     <div className="w-min rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
       <DayPicker
         mode="single"
+        locale={es ? esLocale : undefined}
         selected={selectedDate}
         onSelect={(d) => {
           const normalized = normalizeToNoon(d);
@@ -72,7 +76,7 @@ export default function CalendarPicker({ selected, onSelect }) {
         }}
       />
       <p className="mt-3 text-xs text-gray-500">
-        Seleccione una fecha disponible .
+        {es ? "Elige una fecha disponible." : "Pick an available date."}
       </p>
     </div>
   );

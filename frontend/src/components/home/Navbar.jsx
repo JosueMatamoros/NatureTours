@@ -5,18 +5,38 @@ import { motion as Motion, AnimatePresence, useReducedMotion } from "framer-moti
 import { HiOutlineLocationMarker } from "react-icons/hi";
 import { FiArrowRight } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
-import { PATHS } from "../../seo/seoData";
+import { PATHS_BY_LANG } from "../../seo/seoData";
+import { useLang } from "../../i18n/lang";
+import LanguageToggle from "./LanguageToggle";
 import { lockScroll } from "../../utils/scrollLock";
 
 // `detail` is the gray line under each row of the phone menu.
-const LINKS = [
-  { label: "Home",     to: "/",               detail: "Our family farm in Chachagua" },
-  { label: "Horseback Riding", to: PATHS.horseback, detail: "Two hours of forest, farms and rivers" },
-  { label: "About Us", to: "/about",          detail: "The local family behind the horses" },
-  { label: "Services", to: "/services",       detail: "Stays and transport from our partners" },
-  { label: "Contact",  to: "/contact",        detail: "WhatsApp, phone or email" },
-  { label: "Location", to: "/#location",      detail: "How to find us near La Fortuna" },
-];
+const linksFor = (lang) => {
+  const P = PATHS_BY_LANG[lang];
+  const home = P.home;
+  return lang === "es"
+    ? [
+        { label: "Inicio",     to: home,        detail: "Nuestra finca familiar en Chachagua" },
+        { label: "Cabalgata",  to: P.horseback, detail: "Dos horas de bosque, fincas y ríos" },
+        { label: "Nosotros",   to: P.about,     detail: "La familia local detrás de los caballos" },
+        { label: "Servicios",  to: P.services,  detail: "Hospedaje y transporte de nuestros socios" },
+        { label: "Contacto",   to: P.contact,   detail: "WhatsApp, teléfono o correo" },
+        { label: "Ubicación",  to: `${home}#location`, detail: "Cómo llegar, cerca de La Fortuna", isLocation: true },
+      ]
+    : [
+        { label: "Home",     to: home,        detail: "Our family farm in Chachagua" },
+        { label: "Horseback Riding", to: P.horseback, detail: "Two hours of forest, farms and rivers" },
+        { label: "About Us", to: P.about,     detail: "The local family behind the horses" },
+        { label: "Services", to: P.services,  detail: "Stays and transport from our partners" },
+        { label: "Contact",  to: P.contact,   detail: "WhatsApp, phone or email" },
+        { label: "Location", to: "/#location", detail: "How to find us near La Fortuna", isLocation: true },
+      ];
+};
+
+const UI = {
+  en: { book: "Book Now", bookRide: "Book Your Ride", open: "Open menu", close: "Close menu", menu: "Menu" },
+  es: { book: "Reservar", bookRide: "Reserva tu cabalgata", open: "Abrir menú", close: "Cerrar menú", menu: "Menú" },
+};
 
 export default function Navbar({ variant = "overlay" }) {
   const [open, setOpen]       = useState(false);
@@ -25,6 +45,10 @@ export default function Navbar({ variant = "overlay" }) {
   const isOverlay = variant === "overlay";
   const location  = useLocation();
   const still     = useReducedMotion();
+  const lang      = useLang();
+  const LINKS     = linksFor(lang);
+  const ui        = UI[lang];
+  const P         = PATHS_BY_LANG[lang];
   /** While the menu is open (and right after closing it) page scroll events are ignored. */
   const quietUntil = useRef(0);
 
@@ -79,7 +103,7 @@ export default function Navbar({ variant = "overlay" }) {
   const handleLinkClick = (e, to) => {
     if (to.includes("#")) {
       const [path, hash] = to.split("#");
-      if (location.pathname === (path || "/")) {
+      if (location.pathname.replace(/\/+$/, "") === ((path || "/").replace(/\/+$/, ""))) {
         e.preventDefault();
         document.getElementById(hash)?.scrollIntoView({ behavior: "smooth" });
       }
@@ -107,14 +131,14 @@ export default function Navbar({ variant = "overlay" }) {
         >
 
           {/* Brand */}
-          <Link to="/" className="flex items-center gap-2.5 shrink-0">
+          <Link to={P.home} className="flex items-center gap-2 min-[360px]:gap-2.5 shrink-0">
             <img
               src="/logo.webp"
               alt="Nature Tours La Fortuna"
-              className="h-11 w-11"
+              className="h-9 w-9 min-[360px]:h-11 min-[360px]:w-11"
             />
             <span
-              className={["text-base font-600 leading-tight", isOverlay ? "text-white/90" : "text-gray-900"].join(" ")}
+              className={["text-sm min-[360px]:text-base font-600 leading-tight", isOverlay ? "text-white/90" : "text-gray-900"].join(" ")}
               style={{ fontFamily: "'Montserrat', sans-serif", letterSpacing: "-0.01em" }}
             >
               Nature Tours
@@ -127,7 +151,7 @@ export default function Navbar({ variant = "overlay" }) {
           {/* Desktop links */}
           <div className="hidden lg:flex absolute left-1/2 -translate-x-1/2 items-center gap-0.5 xl:gap-1 whitespace-nowrap">
             {LINKS.map((item) => {
-              const isLocation = item.to === "/#location";
+              const isLocation = item.isLocation;
 
               if (isLocation) {
                 return (
@@ -179,14 +203,16 @@ export default function Navbar({ variant = "overlay" }) {
 
           {/* Right actions */}
           <div className="flex items-center gap-2">
+            <LanguageToggle dark={isOverlay} />
+
             {/* CTA */}
             <Motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }} className="hidden lg:block">
               <NavLink
-                to={PATHS.tours}
+                to={P.tours}
                 className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-5 py-2 text-sm font-700 text-black shadow-md shadow-emerald-500/30 hover:bg-emerald-400 transition-colors"
                 style={{ fontFamily: "'Montserrat', sans-serif" }}
               >
-                Book Now
+                {ui.book}
                 <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none">
                   <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
@@ -197,7 +223,7 @@ export default function Navbar({ variant = "overlay" }) {
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
-              aria-label={open ? "Close menu" : "Open menu"}
+              aria-label={open ? ui.close : ui.open}
               aria-expanded={open}
               aria-controls="phone-menu"
               className={["lg:hidden h-10 w-10 rounded-xl border flex items-center justify-center transition-colors",
@@ -250,11 +276,11 @@ export default function Navbar({ variant = "overlay" }) {
               : { clipPath: "circle(0px at calc(100% - 44px) 44px)", transition: { duration: 0.35, ease: [0.4, 0, 0.6, 1] } }}
             className="fixed inset-0 z-40 flex flex-col bg-[#FAF8F2] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[calc(6rem+env(safe-area-inset-top))] text-emerald-950 lg:hidden"
           >
-            <nav aria-label="Menu" className="-mx-1 mb-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1">
+            <nav aria-label={ui.menu} className="-mx-1 mb-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1">
               <ol>
                 {LINKS.map((item, i) => {
                   // «Location» is a section of Home: it's never the current page.
-                  const current = !item.to.includes("#") && location.pathname === item.to;
+                  const current = !item.to.includes("#") && location.pathname.replace(/\/+$/, "") === item.to.replace(/\/+$/, "");
                   return (
                     <Motion.li
                       key={item.to}
@@ -288,11 +314,11 @@ export default function Navbar({ variant = "overlay" }) {
               className="space-y-4"
             >
               <Link
-                to={PATHS.tours}
+                to={P.tours}
                 onClick={() => setOpen(false)}
                 className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-base font-bold text-black shadow-md shadow-emerald-500/30 transition-[background-color,transform] duration-150 hover:bg-emerald-400 active:scale-[0.98]"
               >
-                Book Your Ride <FiArrowRight className="h-5 w-5" aria-hidden />
+                {ui.bookRide} <FiArrowRight className="h-5 w-5" aria-hidden />
               </Link>
               <div className="flex items-center justify-between text-sm text-gray-500">
                 <span>Chachagua · La Fortuna, Costa Rica</span>

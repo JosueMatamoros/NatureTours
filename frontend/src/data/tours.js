@@ -75,6 +75,19 @@ export const TOURS = {
     oldPrice: null,
     currency: "$",
     per: "/ person",
+    // Textos de la versión en español del sitio (/es/...).
+    es: {
+      name: "Tour a caballo",
+      duration: "2 horas",
+      recommendations: [
+        ["Protección solar", "Bloqueador y una gorra, si quieres."],
+        ["Repelente de insectos", "Sobre todo útil en las zonas de bosque."],
+        ["Zapatos cerrados", "Tenis de montaña o botas, para más seguridad."],
+        ["Mejor pantalón largo", "Jeans o licras, para ir más cómodo."],
+        ["Botella de agua", "Trae agua para mantenerte hidratado durante el tour."],
+        ["Muda de ropa extra", "Recomendada por la lluvia o el cruce de ríos."],
+      ],
+    },
     // Fotos mezcladas (las del equipo y las de clientes); en el teléfono
     // se ven todas en el mismo orden.
     // Fotos mezcladas. No se repiten fotos que ya salen en otra parte del

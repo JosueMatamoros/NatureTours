@@ -3,6 +3,7 @@ import { FiChevronDown, FiSearch } from "react-icons/fi";
 import { AsYouType, getCountries, getCountryCallingCode, parsePhoneNumberFromString } from "libphonenumber-js";
 import Dropdown from "./Dropdown";
 import { isPhoneValid } from "../../utils/phone";
+import { useLang } from "../../i18n/lang";
 
 /**
  * Phone number with its country: the flag and code come from the picker, the
@@ -22,9 +23,14 @@ const OTHER = "other";
 const flag = (c) => String.fromCodePoint(...[...c.toUpperCase()].map((l) => 0x1f1e6 + l.charCodeAt(0) - 65));
 const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
-function regionNames() {
-  try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; }
+function regionNames(lang = "en") {
+  try { return new Intl.DisplayNames([lang], { type: "region" }); } catch { return null; }
 }
+
+const UI = {
+  en: { country: "Country", other: "Other", change: "Change", number: "Number", dropdown: "Phone country", where: "Where is your number from?", search: "Search country or code", searchAria: "Search country", common: "Most common", all: "All countries", notListed: "Not listed. Use “Other”.", otherFull: "Other: I'll type the full number" },
+  es: { country: "País", other: "Otro", change: "Cambiar", number: "Número", dropdown: "País del teléfono", where: "¿De dónde es tu número?", search: "Busca país o código", searchAria: "Buscar país", common: "Más comunes", all: "Todos los países", notListed: "No aparece. Usa “Otro”.", otherFull: "Otro: escribo el número completo" },
+};
 
 function read(value) {
   const n = value ? parsePhoneNumberFromString(value) : undefined;
@@ -50,7 +56,9 @@ export default function PhoneInput({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const input = useRef(null);
-  const names = useMemo(regionNames, []);
+  const lang = useLang();
+  const ui = UI[lang];
+  const names = useMemo(() => regionNames(lang), [lang]);
   const nameOf = (c) => names?.of(c) ?? c;
 
   /** What's stored: E.164 when it parses; otherwise + code + digits. */
@@ -144,11 +152,11 @@ export default function PhoneInput({
             onClick={() => setOpen((a) => !a)}
             aria-expanded={open}
             aria-haspopup="dialog"
-            aria-label={`Country: ${country === OTHER ? "other" : nameOf(country)}. Change`}
+            aria-label={`${ui.country}: ${country === OTHER ? ui.other : nameOf(country)}. ${ui.change}`}
             className="flex min-w-[5.5rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 border-r border-black/5 bg-emerald-50/70 px-2.5 text-[15px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
           >
             {country === OTHER ? (
-              <span className="text-sm">Other</span>
+              <span className="text-sm">{ui.other}</span>
             ) : (
               <>
                 <span className="text-xl leading-none" aria-hidden>{flag(country)}</span>
@@ -166,7 +174,7 @@ export default function PhoneInput({
             value={number}
             onChange={(e) => type(e.target.value)}
             onBlur={onBlur}
-            placeholder={country === OTHER ? "+00 000 000 0000" : country === "US" || country === "CA" ? "(555) 123-4567" : country === "CR" ? "8888 8888" : "Number"}
+            placeholder={country === OTHER ? "+00 000 000 0000" : country === "US" || country === "CA" ? "(555) 123-4567" : country === "CR" ? "8888 8888" : ui.number}
             maxLength={24}
             aria-invalid={invalid || undefined}
             aria-describedby={help ? `phone-help-${id}` : undefined}
@@ -174,7 +182,7 @@ export default function PhoneInput({
           />
         </div>
 
-        <Dropdown open={open} onClose={() => { setOpen(false); setQuery(""); }} label="Phone country" title="Where is your number from?" className="sm:w-[22rem]">
+        <Dropdown open={open} onClose={() => { setOpen(false); setQuery(""); }} label={ui.dropdown} title={ui.where} className="sm:w-[22rem]">
           <div className="flex max-h-[min(26rem,70dvh)] flex-col">
             <div className="p-3 pb-2">
               <div className="flex h-11 items-center gap-2 rounded-xl bg-gray-100 px-3">
@@ -182,8 +190,8 @@ export default function PhoneInput({
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search country or code"
-                  aria-label="Search country"
+                  placeholder={ui.search}
+                  aria-label={ui.searchAria}
                   className="min-w-0 flex-1 bg-transparent text-base text-gray-900 outline-none placeholder:text-gray-400"
                 />
               </div>
@@ -191,13 +199,13 @@ export default function PhoneInput({
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
               {list.common.length > 0 && (
                 <>
-                  <p className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">Most common</p>
+                  <p className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">{ui.common}</p>
                   <ul>{list.common.map(row)}</ul>
-                  <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">All countries</p>
+                  <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">{ui.all}</p>
                 </>
               )}
               <ul>{list.rest.map(row)}</ul>
-              {list.rest.length === 0 && <p className="px-3 py-3 text-sm text-gray-500">Not listed. Use “Other”.</p>}
+              {list.rest.length === 0 && <p className="px-3 py-3 text-sm text-gray-500">{ui.notListed}</p>}
             </div>
             <div className="border-t border-gray-100 p-2">
               <button
@@ -206,7 +214,7 @@ export default function PhoneInput({
                 className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[15px] hover:bg-emerald-50 ${country === OTHER ? "bg-emerald-50 font-semibold text-emerald-800" : "text-gray-900"}`}
               >
                 <span className="text-xl leading-none" aria-hidden>🌐</span>
-                <span className="flex-1">Other: I&apos;ll type the full number</span>
+                <span className="flex-1">{ui.otherFull}</span>
               </button>
             </div>
           </div>

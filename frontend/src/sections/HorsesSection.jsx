@@ -1,6 +1,20 @@
 import HorseCard from "../components/aboutUs/HorseCard";
 import { FiHeart, FiUsers } from "react-icons/fi";
 import { GiPawPrint, GiHorseHead } from "react-icons/gi";
+import { useLang } from "../i18n/lang";
+
+// Saludo de cada caballo en español (por id).
+const GREETING_ES = {
+  1: "¡Hola! Soy Careta, me llamo así por mi carita.",
+  2: "¡Hola! Soy Lucero y tengo una marquita en la frente.",
+  3: "Hola, soy Mamona y siempre tengo sueño.",
+  4: "¡Hola! Soy Rojita y estoy un poquito loca.",
+  5: "¡Hey! Soy Mora. También soy blanca, pero de pelo negro.",
+  6: "¡Hola! Soy Canela y me encanta comer.",
+  7: "¡Hola! Soy Colita y tengo manchas negras por todo el cuerpo.",
+  8: "¡Hola! Soy Cola Larga y me llevo muy bien con los niños.",
+  9: "¡Saludos! Soy Josefina, la más joven de la familia.",
+};
 
 const HORSES = [
   {
@@ -75,7 +89,9 @@ const CardWrap = ({ children }) => (
 export default function HorsesSection({ limit }) {
   const hasLimit = typeof limit === "number" && limit > 0;
 
-  const horsesToShow = hasLimit ? HORSES.slice(0, limit) : HORSES;
+  const es = useLang() === "es";
+  const horses = es ? HORSES.map((h) => ({ ...h, greeting: GREETING_ES[h.id] ?? h.greeting })) : HORSES;
+  const horsesToShow = hasLimit ? horses.slice(0, limit) : horses;
 
   return (
     <section
@@ -85,27 +101,27 @@ export default function HorsesSection({ limit }) {
       {/* Header */}
       <div className="text-center">
         <h2 className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">
-          Meet our horses
+          {es ? "Conoce a nuestros caballos" : "Meet our horses"}
         </h2>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <span className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700 ring-1 ring-rose-100">
             <FiHeart className="h-4 w-4" />
-            15 hearts
+            {es ? "15 corazones" : "15 hearts"}
           </span>
 
           <span className="hidden sm:inline-block h-1 w-1 rounded-full bg-slate-300" />
 
           <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 ring-1 ring-amber-100">
             <GiPawPrint className="h-4 w-4" />
-            60 paws
+            {es ? "60 patas" : "60 paws"}
           </span>
 
           <span className="hidden sm:inline-block h-1 w-1 rounded-full bg-slate-300" />
 
           <span className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-4 py-2 text-sm font-medium text-sky-700 ring-1 ring-sky-100">
             <FiUsers className="h-4 w-4" />
-            one family
+            {es ? "una familia" : "one family"}
           </span>
         </div>
 
@@ -131,12 +147,12 @@ export default function HorsesSection({ limit }) {
                 <FiHeart className="h-5 w-5 text-amber-300" />
               </span>
               <div>
-                <p className="text-xl font-bold tracking-tight sm:text-2xl">…and our family keeps growing</p>
-                <p className="mt-0.5 text-sm text-emerald-100/80">New horses have joined the herd. Their photos are on the way.</p>
+                <p className="text-xl font-bold tracking-tight sm:text-2xl">{es ? "…y la familia sigue creciendo" : "…and our family keeps growing"}</p>
+                <p className="mt-0.5 text-sm text-emerald-100/80">{es ? "Llegaron caballos nuevos a la manada. Sus fotos vienen en camino." : "New horses have joined the herd. Their photos are on the way."}</p>
               </div>
             </div>
             <span className="shrink-0 rounded-full bg-amber-300 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-950">
-              Come meet them
+              {es ? "Ven a conocerlos" : "Come meet them"}
             </span>
           </div>
         </div>

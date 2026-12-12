@@ -10,21 +10,7 @@ const ssrPath = path.resolve(distPath, '.ssr')
 import { PRERENDERED_PAGES, PRERENDERED_PATHS, SITE_URL, absUrl } from '../src/seo/seoData.js'
 
 // Páginas, títulos y descripciones salen de src/seo/seoData.js (misma fuente
-// que el sitio y el sitemap).
-const ROUTES = PRERENDERED_PATHS
-const SEO_PER_ROUTE = Object.fromEntries(
-  PRERENDERED_PAGES.map((p) => [
-    p.path,
-    {
-      title: p.title,
-      description: p.description,
-      canonical: absUrl(p.path),
-      ogUrl: absUrl(p.path),
-      image: `${SITE_URL}${p.image}`,
-    },
-  ]),
-)
-
+// que el sitio y el sitemap), en inglés y en español.
 const escapeHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
 function patchMeta(html, seo) {
@@ -54,6 +40,20 @@ function patchMeta(html, seo) {
   return out
 }
 
+/** Idioma del documento y enlaces hreflang a la otra versión. */
+function patchLang(html, page) {
+  const links = !page.alternates.es ? '' : [
+    ...Object.entries(page.alternates),
+    ['x-default', page.alternates.en],
+  ]
+    .map(([hl, p]) => `<link rel="alternate" hreflang="${hl}" href="${absUrl(p)}" />`)
+    .join('\n    ')
+  return html
+    .replace(/<html lang="[^"]*">/, `<html lang="${page.lang}">`)
+    .replace(/(<meta property="og:locale" content=")[^"]*(")/, `$1${page.lang === 'es' ? 'es_CR' : 'en_US'}$2`)
+    .replace(/(<link rel="canonical"[^>]*>)/, `$1\n    ${links}`)
+}
+
 // Load SSR entry built by Vite
 const { render } = await import(path.join(ssrPath, 'entry-server.js'))
 
@@ -63,7 +63,8 @@ const template = (await fs.readFile(path.join(distPath, 'index.html'), 'utf-8'))
   `var prerendered = ${JSON.stringify(PRERENDERED_PATHS)};`,
 )
 
-for (const url of ROUTES) {
+for (const page of PRERENDERED_PAGES) {
+  const url = page.path
   process.stdout.write(`Rendering ${url} ...`)
 
   const appHtml = render(url)
@@ -74,17 +75,21 @@ for (const url of ROUTES) {
     `<div id="root" data-server-rendered="true">${appHtml}</div>`
   )
 
-  // Patch meta tags per route
-  const seo = SEO_PER_ROUTE[url]
-  if (seo) html = patchMeta(html, seo)
+  html = patchMeta(html, {
+    title: page.title,
+    description: page.description,
+    canonical: absUrl(url),
+    ogUrl: absUrl(url),
+    image: `${SITE_URL}${page.image}`,
+  })
+  html = patchLang(html, page)
 
-  // dist/index.html para el inicio y dist/<ruta>.html para el resto: así
-  // Cloudflare sirve /<ruta> directo (200) sin redirigir a /<ruta>/, y la URL
-  // coincide con el canonical y el sitemap.
-  const file =
-    url === '/'
-      ? path.join(distPath, 'index.html')
-      : path.join(distPath, ...url.split('/').filter(Boolean)) + '.html'
+  // dist/index.html para el inicio, dist/es/index.html para "/es/" y
+  // dist/<ruta>.html para el resto: así Cloudflare sirve /<ruta> directo
+  // (200) sin redirigir, y la URL coincide con el canonical y el sitemap.
+  const file = url.endsWith('/')
+    ? path.join(distPath, ...url.split('/').filter(Boolean), 'index.html')
+    : path.join(distPath, ...url.split('/').filter(Boolean)) + '.html'
   await fs.mkdir(path.dirname(file), { recursive: true })
   await fs.writeFile(file, html)
 
@@ -94,12 +99,14 @@ for (const url of ROUTES) {
 // Sitemap generado en cada build (fecha de hoy, solo páginas indexables).
 const today = new Date().toISOString().slice(0, 10)
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${PRERENDERED_PAGES.map((p) => `  <url>
     <loc>${absUrl(p.path)}</loc>
     <lastmod>${today}</lastmod>
     <changefreq>${p.changefreq}</changefreq>
     <priority>${p.priority}</priority>
+${Object.entries(p.alternates).map(([hl, a]) => `    <xhtml:link rel="alternate" hreflang="${hl}" href="${absUrl(a)}" />`).join('\n')}
+    <xhtml:link rel="alternate" hreflang="x-default" href="${absUrl(p.alternates.en)}" />
     <image:image><image:loc>${SITE_URL}${p.image}</image:loc></image:image>
   </url>`).join('\n')}
 </urlset>

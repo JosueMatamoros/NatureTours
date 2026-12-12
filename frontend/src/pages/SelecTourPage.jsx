@@ -4,44 +4,84 @@ import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../components/home/Navbar";
 import Footer from "../components/home/Footer";
 import PartnerToursSection from "../components/tour/PartnerToursSection";
-import { useSEO, SEO_CONFIG } from "../hooks/useSEO";
-import { PATHS, NIGHT_WALK_LIVE } from "../seo/seoData";
+import { usePageSEO } from "../hooks/useSEO";
+import { NIGHT_WALK_LIVE } from "../seo/seoData";
+import { useLang, usePaths } from "../i18n/lang";
 
 const TOURS = [
   {
     id: 2,
-    title: "Horseback Riding Tour",
-    description:
-      "Enjoy a memorable horseback riding experience along scenic forest trails and crystal-clear rivers. Ride through lush tropical landscapes, spot local wildlife, and take in the natural beauty that makes Costa Rica truly unforgettable.",
     image: "/tours/familyHorsebackRiding.webp",
-    duration: "2 hours",
     price: 60,
     objectPosition: "object-[center_65%]",
     available: true,
-    cta: "Select date",
-    where: "Forest & rivers",
-    infoHref: PATHS.horseback, // página con el detalle completo del tour
+    infoKey: "horseback", // página con el detalle completo del tour
+    en: {
+      title: "Horseback Riding Tour",
+      description:
+        "Enjoy a memorable horseback riding experience along scenic forest trails and crystal-clear rivers. Ride through lush tropical landscapes, spot local wildlife, and take in the natural beauty that makes Costa Rica truly unforgettable.",
+      duration: "2 hours",
+      cta: "Select date",
+      where: "Forest & rivers",
+    },
+    es: {
+      title: "Tour a caballo",
+      description:
+        "Vive una cabalgata inolvidable por senderos de bosque y ríos cristalinos. Recorre paisajes tropicales llenos de vida, observa la fauna local y disfruta la belleza natural que hace única a Costa Rica.",
+      duration: "2 horas",
+      cta: "Elegir fecha",
+      where: "Bosque y ríos",
+    },
   },
   {
     id: 1,
-    title: "Night Walk Tour",
-    description:
-      "Join a guided night walk through the tropical forest and discover a completely different side of Costa Rica. Observe nocturnal wildlife such as red-eyed tree frogs, insects, and other fascinating creatures that come to life after sunset.",
     image: "/tours/AgalychnisCallidryas.webp",
-    duration: "2 hours",
     price: 55,
     objectPosition: "object-top",
     available: false,
-    cta: "Coming soon",
-    badge: "Coming Soon",
-    where: "Rainforest",
-    infoHref: NIGHT_WALK_LIVE ? PATHS.nightWalk : null,
+    infoKey: NIGHT_WALK_LIVE ? "nightWalk" : null,
+    en: {
+      title: "Night Walk Tour",
+      description:
+        "Join a guided night walk through the tropical forest and discover a completely different side of Costa Rica. Observe nocturnal wildlife such as red-eyed tree frogs, insects, and other fascinating creatures that come to life after sunset.",
+      duration: "2 hours",
+      cta: "Coming soon",
+      badge: "Coming Soon",
+      where: "Rainforest",
+    },
+    es: {
+      title: "Caminata nocturna",
+      description:
+        "Únete a una caminata nocturna guiada por el bosque tropical y descubre una cara completamente distinta de Costa Rica. Observa fauna nocturna como la rana de ojos rojos, insectos y otras criaturas fascinantes que cobran vida al caer el sol.",
+      duration: "2 horas",
+      cta: "Muy pronto",
+      badge: "Muy pronto",
+      where: "Bosque lluvioso",
+    },
   },
 ];
 
+const UI = {
+  en: {
+    h1: "Tours in La Fortuna",
+    intro: "Guided experiences by a local family near Arenal Volcano: horseback riding with river crossings through forest and farms, and a night walk to discover the rainforest after dark.",
+    details: "See tour details", duration: "Duration", where: "Where", from: "From", per: "/ person",
+    bookAria: (t) => `Book the ${t}`,
+  },
+  es: {
+    h1: "Tours en La Fortuna",
+    intro: "Experiencias guiadas por una familia local cerca del Volcán Arenal: cabalgata con cruce de río por bosque y fincas, y una caminata nocturna para descubrir el bosque de noche.",
+    details: "Ver detalles del tour", duration: "Duración", where: "Dónde", from: "Desde", per: "/ persona",
+    bookAria: (t) => `Reservar: ${t}`,
+  },
+};
+
 export default function SelecTour() {
   const navigate = useNavigate();
-  useSEO(SEO_CONFIG.tours);
+  const lang = useLang();
+  const ui = UI[lang];
+  const P = usePaths();
+  usePageSEO("tours");
 
   return (
     <div>
@@ -51,13 +91,11 @@ export default function SelecTour() {
         {/* HEADER */}
         <header className=" mb-6 md:mb-16  text-center">
           <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-[#2B241D] sm:text-5xl lg:text-6xl">
-            Tours in La Fortuna
+            {ui.h1}
           </h1>
 
           <p className="mx-auto mt-4 max-w-3xl text-base leading-relaxed text-emerald-900/70 sm:text-lg">
-            Guided experiences by a local family near Arenal Volcano: horseback riding with
-            river crossings through forest and farms, and a night walk to discover the
-            rainforest after dark.
+            {ui.intro}
           </p>
 
           <div className="mx-auto mt-6 h-1 w-20 rounded-full bg-emerald-900/20" />
@@ -65,7 +103,8 @@ export default function SelecTour() {
 
         {/* GRID */}
         <section className="grid gap-10 md:grid-cols-2  mb-6  md:mb-16">
-          {TOURS.map((tour) => {
+          {TOURS.map((base) => {
+            const tour = { ...base, ...base[lang], infoHref: base.infoKey ? P[base.infoKey] : null };
             const isDisabled = !tour.available;
 
             return (
@@ -107,24 +146,24 @@ export default function SelecTour() {
                       to={tour.infoHref}
                       className="group/more relative z-20 mt-1 inline-flex w-fit items-center gap-1 text-sm font-semibold text-emerald-700"
                     >
-                      See tour details
+                      {ui.details}
                       <FiArrowRight className="h-4 w-4 transition-transform group-hover/more:translate-x-1" />
                     </Link>
                   )}
 
                   {/* Datos */}
                   <div className="mb-5 mt-4 grid grid-cols-2 rounded-2xl bg-gradient-to-br from-emerald-50 via-[#F5F5F0] to-[#F5F5F0] p-1.5 ring-1 ring-emerald-100/70">
-                    <Fact icon={HiOutlineClock} label="Duration" value={tour.duration} />
-                    <Fact icon={HiOutlineMapPin} label="Where" value={tour.where} />
+                    <Fact icon={HiOutlineClock} label={ui.duration} value={tour.duration} />
+                    <Fact icon={HiOutlineMapPin} label={ui.where} value={tour.where} />
                   </div>
 
                   {/* Precio + botón */}
                   <div className="mt-auto flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
                     <div>
-                      <div className="text-[11px] uppercase tracking-wide text-slate-400">From</div>
+                      <div className="text-[11px] uppercase tracking-wide text-slate-400">{ui.from}</div>
                       <div className="flex items-baseline gap-1">
                         <span className={`text-2xl font-bold ${isDisabled ? "text-slate-400" : "text-emerald-600"}`}>${tour.price}</span>
-                        <span className="text-xs text-slate-500">/ person</span>
+                        <span className="text-xs text-slate-500">{ui.per}</span>
                       </div>
                     </div>
 
@@ -153,7 +192,7 @@ export default function SelecTour() {
                   <Link
                     to={`/checkout?tourType=${tour.id}`}
                     className="absolute inset-0 z-10"
-                    aria-label={`Book the ${tour.title}`}
+                    aria-label={ui.bookAria(tour.title)}
                   />
                 )}
               </article>

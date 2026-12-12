@@ -1,7 +1,40 @@
 import { useEffect, useMemo, useState } from "react";
 import { PiHandTap } from "react-icons/pi";
+import { useCopy } from "../../i18n/lang";
+
+const COPY = {
+  en: {
+    title: "River crossings on horseback",
+    intro: "One of the highlights of our horseback riding tour is crossing beautiful rivers in La Fortuna. These spots are perfect for family photos, short breaks, and letting children explore nature in a calm and safe environment.",
+    change: "Show next photo", tap: "Tap to explore",
+    photo: (n) => `Horseback riding adventure La Fortuna photo ${n}`,
+    alts: [
+      "Happy group raising their arms on a horseback tour in La Fortuna",
+      "Girl resting on a water buffalo in the river in La Fortuna",
+      "Couple on horseback crossing a tropical river in Costa Rica",
+      "Nature Tours guide leading riders on a country road in La Fortuna",
+      "Kids on horseback crossing a river in La Fortuna",
+      "Visitors taking a selfie with a water buffalo in the river",
+    ],
+  },
+  es: {
+    title: "Cruce de ríos a caballo",
+    intro: "Uno de los mejores momentos de nuestra cabalgata es cruzar los ríos de La Fortuna. Son lugares perfectos para fotos en familia, pausas cortas y para que los niños exploren la naturaleza en un ambiente tranquilo y seguro.",
+    change: "Ver la siguiente foto", tap: "Toca para ver más",
+    photo: (n) => `Cabalgata en La Fortuna, foto ${n}`,
+    alts: [
+      "Grupo feliz levantando los brazos en una cabalgata en La Fortuna",
+      "Niña descansando sobre un búfalo de agua en el río en La Fortuna",
+      "Pareja a caballo cruzando un río tropical en Costa Rica",
+      "Guía de Nature Tours guiando jinetes por un camino rural en La Fortuna",
+      "Niños a caballo cruzando un río en La Fortuna",
+      "Visitantes tomándose una selfie con un búfalo de agua en el río",
+    ],
+  },
+};
 
 const TourImagesBento = ({ images, mobileImages }) => {
+  const c = useCopy(COPY);
   // En el teléfono la foto va vertical (4:5): mejor fotos verticales para que
   // no salga gente cortada.
   const mobile = mobileImages?.length ? mobileImages : images;
@@ -65,13 +98,11 @@ const TourImagesBento = ({ images, mobileImages }) => {
     <section className="mx-auto max-w-6xl px-4 py-6 sm:py-10 sm:px-6 lg:px-8 space-y-6">
       <div className="text-center">
         <h2 className="mt-0 text-center text-4xl font-extrabold tracking-tight text-[#2B241D] sm:text-5xl lg:text-6xl">
-          River crossings on horseback
+          {c.title}
         </h2>
 
         <p className="mx-auto mt-4 max-w-3xl text-base leading-relaxed text-emerald-900/70 sm:text-lg">
-          One of the highlights of our horseback riding tour is crossing beautiful rivers in La Fortuna. These spots
-          are perfect for family photos, short breaks, and letting children explore nature
-          in a calm and safe environment.
+          {c.intro}
         </p>
 
         <div className="mx-auto mt-6 h-1 w-20 rounded-full bg-emerald-900/20" />
@@ -84,7 +115,7 @@ const TourImagesBento = ({ images, mobileImages }) => {
             type="button"
             onClick={onNext}
             className="relative w-full"
-            aria-label="Cambiar imagen"
+            aria-label={c.change}
           >
             <div className="relative aspect-[4/5] w-full">
               {/* Debajo: la siguiente foto, ya cargada */}
@@ -101,7 +132,7 @@ const TourImagesBento = ({ images, mobileImages }) => {
               <img
                 key={`t-${active}`}
                 src={mobile[active]}
-                alt={`Horseback riding adventure La Fortuna photo ${active + 1}`}
+                alt={c.photo(active + 1)}
                 className={`${imgClass} absolute inset-0 shadow-xl ring-1 ring-black/10 transition-[transform,opacity] duration-300 ease-in motion-reduce:transition-none`}
                 style={{
                   transform:
@@ -123,7 +154,7 @@ const TourImagesBento = ({ images, mobileImages }) => {
                       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white/80 animate-[ripple_1.2s_ease-out_infinite]" />
                     </div>
                     <span className="rounded-full bg-black/50 backdrop-blur-sm px-4 py-1.5 text-sm text-white font-medium shadow-lg">
-                      Tap to explore
+                      {c.tap}
                     </span>
                   </div>
                 </div>
@@ -153,32 +184,32 @@ const TourImagesBento = ({ images, mobileImages }) => {
           <div className="grid grid-cols-12 gap-1">
             {/* Hero grande */}
             <div className="col-span-12 md:col-span-8 row-span-2">
-              <img src={images[0]} alt="Happy group raising their arms on a horseback tour in La Fortuna" className={imgClass} />
+              <img src={images[0]} alt={c.alts[0]} className={imgClass} />
             </div>
 
             {/* Top right */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[1]} alt="Girl resting on a water buffalo in the river in La Fortuna" className={imgClass} />
+              <img src={images[1]} alt={c.alts[1]} className={imgClass} />
             </div>
 
             {/* Bottom right */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[2]} alt="Couple on horseback crossing a tropical river in Costa Rica" className={imgClass} />
+              <img src={images[2]} alt={c.alts[2]} className={imgClass} />
             </div>
 
             {/* Bottom left small */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[3]} alt="Nature Tours guide leading riders on a country road in La Fortuna" className={imgClass} />
+              <img src={images[3]} alt={c.alts[3]} className={imgClass} />
             </div>
 
             {/* Bottom center wide */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[4]} alt="Kids on horseback crossing a river in La Fortuna" className={imgClass} />
+              <img src={images[4]} alt={c.alts[4]} className={imgClass} />
             </div>
 
             {/* Bottom right tall */}
             <div className="col-span-12 md:col-span-4">
-              <img src={images[5]} alt="Visitors taking a selfie with a water buffalo in the river" className={imgClass} />
+              <img src={images[5]} alt={c.alts[5]} className={imgClass} />
             </div>
           </div>
         </div>

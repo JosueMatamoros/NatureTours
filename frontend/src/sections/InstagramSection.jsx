@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FiInstagram, FiArrowRight } from "react-icons/fi";
+import { useLang } from "../i18n/lang";
 
 const INSTAGRAM_HANDLE = "nature_tours_la_fortuna";
 const INSTAGRAM_URL    = `https://www.instagram.com/${INSTAGRAM_HANDLE}/`;
@@ -68,6 +69,7 @@ function BeholdFeed({ widgetId }) {
 }
 
 export default function InstagramSection() {
+  const es = useLang() === "es";
   // null = checking, true = reachable, false = 403/error
   const [beholdOk, setBeholdOk] = useState(null);
 
@@ -93,7 +95,7 @@ export default function InstagramSection() {
               Instagram
             </div>
             <h2 className="text-3xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">
-              Follow our adventures
+              {es ? "Sigue nuestras aventuras" : "Follow our adventures"}
             </h2>
             <p className="mt-2 text-gray-500">
               @{INSTAGRAM_HANDLE}
@@ -107,7 +109,7 @@ export default function InstagramSection() {
             className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:bg-gray-50 hover:scale-105"
           >
             <FiInstagram className="h-4 w-4" />
-            Follow us
+            {es ? "Síguenos" : "Follow us"}
             <FiArrowRight className="h-4 w-4" />
           </a>
         </div>
