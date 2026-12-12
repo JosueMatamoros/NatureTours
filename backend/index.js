@@ -217,6 +217,8 @@ const startupMigrations = [
   // Pagos abandonados: contacto del cliente antes de pagar + cuándo se avisó.
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS contact_customer_id uuid REFERENCES customers(id) ON DELETE SET NULL`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS abandon_notified_at timestamptz`,
+  // Guía que asigna caballos solo en los tours donde está confirmado.
+  `ALTER TABLE guides ADD COLUMN IF NOT EXISTS can_assign_horses boolean NOT NULL DEFAULT false`,
   `CREATE INDEX IF NOT EXISTS bookings_abandoned_idx ON bookings (expires_at) WHERE contact_customer_id IS NOT NULL AND abandon_notified_at IS NULL`,
 ];
 

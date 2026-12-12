@@ -196,6 +196,7 @@ export async function guideMe(req, res) {
       isViewer: Boolean(req.guide.isViewer),
       isGuide: Boolean(req.guide.isGuide),
       canHorses: Boolean(req.guide.canHorses),
+      canAssignHorses: Boolean(req.guide.canAssignHorses),
     },
   });
 }

@@ -48,7 +48,7 @@ function Toggle({ checked, onChange, disabled, label }) {
 
 const EMPTY = {
   name: "", email: "", phone: "", cedula: "", password: "",
-  canCreateManual: false, isAdmin: false, isSupervisor: false, isGuide: true, canHorses: false,
+  canCreateManual: false, isAdmin: false, isSupervisor: false, isGuide: true, canHorses: false, canAssignHorses: false,
 };
 
 function GuideModal({ guide, onClose, onSaved }) {
@@ -68,6 +68,7 @@ function GuideModal({ guide, onClose, onSaved }) {
         canCreateManual: !!guide.canCreateManual, isAdmin: !!guide.isAdmin, isSupervisor: !!guide.isSupervisor,
         isGuide: guide.isGuide !== false,
         canHorses: !!guide.canHorses,
+        canAssignHorses: !!guide.canAssignHorses,
       });
     } else {
       setForm(EMPTY);
@@ -92,6 +93,7 @@ function GuideModal({ guide, onClose, onSaved }) {
         isSupervisor: form.isSupervisor,
         isGuide: form.isGuide,
         canHorses: form.canHorses,
+        canAssignHorses: form.canAssignHorses,
       };
       if (editing) await updateGuide(guide.id, payload);
       else await createGuide(payload);
@@ -181,6 +183,12 @@ function GuideModal({ guide, onClose, onSaved }) {
               <span className="text-sm font-medium text-gray-700">Encargado de caballos <span className="text-gray-400">(herraduras y caballos por tour)</span></span>
               <Toggle checked={form.canHorses} onChange={(v) => set("canHorses", v)} label="Encargado de caballos" />
             </div>
+            {!form.canHorses && !form.isAdmin && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-gray-700">Asigna caballos en sus tours <span className="text-gray-400">(solo los tours donde está)</span></span>
+                <Toggle checked={form.canAssignHorses} onChange={(v) => set("canAssignHorses", v)} label="Asigna caballos en sus tours" />
+              </div>
+            )}
           </div>
         </div>
 
@@ -207,6 +215,7 @@ function GuideCard({ g, onEdit, onToggleActive, onDelete, busy }) {
             {g.isAdmin && <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">Admin</span>}
             {g.isSupervisor && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">Supervisor</span>}
             {g.canHorses && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Caballos</span>}
+            {!g.canHorses && g.canAssignHorses && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 ring-1 ring-amber-200">Caballos en sus tours</span>}
             {!g.active && <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-semibold text-gray-600">Inactivo</span>}
           </div>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500"><FiMail className="h-3.5 w-3.5" /> {g.email}</p>

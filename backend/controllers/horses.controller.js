@@ -288,7 +288,7 @@ export async function horsesDay(req, res) {
         [date],
       ),
       pool.query(
-        `SELECT sg.tour_id, to_char(sg.start_time,'HH24:MI') AS st, g.id, g.name
+        `SELECT sg.tour_id, to_char(sg.start_time,'HH24:MI') AS st, g.id, g.name, sg.status
          FROM slot_guides sg JOIN guides g ON g.id = sg.guide_id
          WHERE sg.tour_date = $1::date ORDER BY sg.created_at`,
         [date],
@@ -337,11 +337,19 @@ export async function horsesDay(req, res) {
     }
 
     const today = todayYmdInBusinessZone();
+    let list = [...slots.values()];
+    // Quien solo asigna en sus tours ve únicamente los horarios donde está confirmado.
+    if (req.horseUser?.ownOnly) {
+      const mine = new Set(
+        gq.rows.filter((g) => g.id === req.horseUser.guideId && g.status === "confirmed").map((g) => `${g.tour_id}|${g.st}`),
+      );
+      list = list.filter((s) => mine.has(`${s.tourId}|${s.startTime}`));
+    }
     return res.json({
       ok: true,
       date,
       today,
-      slots: [...slots.values()].sort((a, b) => a.startTime.localeCompare(b.startTime)),
+      slots: list.sort((a, b) => a.startTime.localeCompare(b.startTime)),
       horses: hq.rows.map((r) => mapHorse(r, today)),
       usage,
     });
@@ -381,6 +389,15 @@ export async function assignHorse(req, res) {
   const role = seat.startsWith("m:") ? "encargado" : seat.startsWith("g:") ? "guia" : seat.startsWith("b:") ? "cliente" : "extra";
   const bookingId = role === "cliente" ? seat.split(":")[1] : null;
   const guideId = (role === "guia" && seat !== "g:0") || role === "encargado" ? seat.slice(2) : null;
+
+  if (req.horseUser?.ownOnly) {
+    const own = await pool.query(
+      `SELECT 1 FROM slot_guides WHERE tour_id = $1 AND tour_date = $2::date AND start_time = $3::time
+         AND guide_id = $4 AND status = 'confirmed'`,
+      [tourId, date, startTime, req.horseUser.guideId],
+    );
+    if (!own.rowCount) return res.status(403).json({ ok: false, message: "Solo puedes asignar caballos en tus tours" });
+  }
 
   const client = await pool.connect();
   try {

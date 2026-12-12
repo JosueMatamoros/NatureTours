@@ -5,7 +5,7 @@ import { pool } from "../db.js";
 // guía siga activo (y admin, si entra al panel). Desactivarlo corta el acceso.
 async function loadGuide(guideId) {
   const q = await pool.query(
-    `SELECT name, active, is_admin, is_supervisor, is_viewer, is_guide, can_horses FROM guides WHERE id = $1`,
+    `SELECT name, active, is_admin, is_supervisor, is_viewer, is_guide, can_horses, can_assign_horses FROM guides WHERE id = $1`,
     [guideId]
   );
   return q.rows[0] || null;
@@ -85,6 +85,8 @@ export function authenticateGuide(req, res, next) {
       isSupervisor: !isViewer && Boolean(g.is_supervisor),
       isGuide: !isViewer && g.is_guide !== false,
       canHorses: !isViewer && (Boolean(g.can_horses) || Boolean(g.is_admin)),
+      // Solo en sus tours (no ve el panel de Caballos).
+      canAssignHorses: !isViewer && Boolean(g.can_assign_horses),
     };
     next();
   });
@@ -92,6 +94,12 @@ export function authenticateGuide(req, res, next) {
 
 // Caballos: entra el encargado de caballos (guía con can_horses) y cualquier
 // admin, sea con la sesión del portal (guía) o con la del panel (admin).
+// Rutas de Caballos que no son para quien solo asigna en sus tours.
+export function requireFullHorses(req, res, next) {
+  if (req.horseUser?.ownOnly) return res.status(403).json({ message: "Solo puedes asignar caballos en tus tours" });
+  next();
+}
+
 export function authenticateHorses(req, res, next) {
   const authHeader = req.headers.authorization;
   const headerToken = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
@@ -105,8 +113,14 @@ export function authenticateHorses(req, res, next) {
       if (payload?.guideId) {
         const g = await loadGuide(payload.guideId);
         if (!g || !g.active || g.is_viewer) continue;
-        if (!(g.is_admin || g.can_horses)) continue;
-        req.horseUser = { guideId: payload.guideId, name: g.name, isAdmin: Boolean(g.is_admin) };
+        if (!(g.is_admin || g.can_horses || g.can_assign_horses)) continue;
+        req.horseUser = {
+          guideId: payload.guideId,
+          name: g.name,
+          isAdmin: Boolean(g.is_admin),
+          // ownOnly: solo asigna caballos en los tours donde está confirmado.
+          ownOnly: !(g.is_admin || g.can_horses),
+        };
         return next();
       }
       if (payload?.role === "admin") {

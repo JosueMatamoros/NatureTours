@@ -715,10 +715,13 @@ function GuideDay({ guide }) {
   // Caballos de cada tour (admins y encargado de caballos): se tocan en la tarjeta.
   const [horseDay, setHorseDay] = useState(null);
   const [horseSlotKey, setHorseSlotKey] = useState(null);
+  // canAssignHorses: guía que asigna caballos solo en sus tours (el servidor
+  // le devuelve únicamente esos horarios).
+  const horsesOn = guide.canHorses || guide.canAssignHorses;
   const loadHorses = useCallback((d) => {
-    if (!guide.canHorses) return;
+    if (!horsesOn) return;
     horsesDay(d).then(setHorseDay).catch(() => setHorseDay(null));
-  }, [guide.canHorses]);
+  }, [horsesOn]);
   useEffect(() => { setHorseDay(null); loadHorses(date); }, [date, loadHorses]);
   const { openPick, picker: horsePicker } = useHorseAssign(horseDay, setHorseDay, () => loadHorses(date), (m) => console.error("caballos:", m));
   const horseSlotOf = (s) => horseDay?.slots.find((h) => h.tourId === s.tourId && h.startTime === s.startTime) || null;
