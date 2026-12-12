@@ -33,7 +33,7 @@ const UI = {
     leadTime: "Las reservas se hacen con al menos 2 horas de anticipación.",
     justFilled: "Lo sentimos, ese horario se acaba de llenar. Elige otra hora u otra fecha.",
     createFailed: "No pudimos crear la reserva. Inténtalo de nuevo.",
-    title: "Reservar tour", perAdult: "/ adulto",
+    title: "Reservar", perAdult: "/ adulto",
     kidsLine: (p) => `Niños (4–12) $${p} · Bebés gratis`, sunsetOnly: "Cabalgata de las 6 p. m. · solo adultos",
     pickDate: "Elige una fecha", pickTime: "Elige una hora",
     sunsetSlot: (x) => `+$${x} · Solo adultos`,
