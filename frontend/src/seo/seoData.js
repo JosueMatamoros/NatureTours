@@ -39,6 +39,36 @@ export const pathFor = (key, lang = "en") => (PATHS_BY_LANG[lang] ?? PATHS)[key]
 /** "/es/" y "/es" son la misma ruta; "/" se queda igual. */
 export const normPath = (p) => String(p || "/").replace(/\/+$/, "") || "/";
 
+// Pasos de reserva y pago (no se indexan ni se prerenderizan). `:id` es el
+// id del booking, pago, reseller o link.
+export const FLOW_ROUTES = {
+  checkout: { en: "/checkout", es: "/es/reservar" },
+  payment: { en: "/payment/:id", es: "/es/pago/:id" },
+  success: { en: "/success/:id", es: "/es/reserva-exitosa/:id" },
+  reseller: { en: "/reseller/:id", es: "/es/reseller/:id" },
+  link: { en: "/link/:id", es: "/es/link/:id" },
+  customPayment: { en: "/custom-payment", es: "/es/pago-personalizado" },
+  tip: { en: "/tip", es: "/es/propina" },
+  service: { en: "/service", es: "/es/servicio" },
+  balance: { en: "/pay-balance", es: "/es/pagar-saldo" },
+};
+
+/** flowPath("payment", "es", 42) → "/es/pago/42" */
+export const flowPath = (name, lang = "en", id = "") =>
+  (FLOW_ROUTES[name][lang] ?? FLOW_ROUTES[name].en).replace(":id", encodeURIComponent(String(id)));
+
+function flowAlternate(pathname, toLang) {
+  const n = normPath(pathname);
+  for (const name of Object.keys(FLOW_ROUTES)) {
+    for (const pattern of Object.values(FLOW_ROUTES[name])) {
+      const re = new RegExp(`^${pattern.replace(":id", "([^/]+)")}$`);
+      const m = n.match(re);
+      if (m) return flowPath(name, toLang, m[1] ? decodeURIComponent(m[1]) : "");
+    }
+  }
+  return null;
+}
+
 // Páginas que todavía no tienen su versión en español (no se ofrece el cambio).
 const NOT_TRANSLATED = ["nightWalk"];
 
@@ -51,7 +81,7 @@ export function alternatePath(pathname, toLang) {
     );
     if (key) return pathFor(key, toLang);
   }
-  return null;
+  return flowAlternate(pathname, toLang);
 }
 
 // Rutas viejas → nuevas (301 en Cloudflare vía public/_redirects y

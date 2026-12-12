@@ -1,5 +1,8 @@
 // src/components/ui/TimeoutModal.jsx
+import { useLang } from "../../i18n/lang";
+
 export default function TimeoutModal({ open, onClose, onHelp }) {
+  const es = useLang() === "es";
   if (!open) return null;
 
   return (
@@ -13,15 +16,21 @@ export default function TimeoutModal({ open, onClose, onHelp }) {
 
           <div className="flex-1">
             <h3 className="text-lg font-semibold text-gray-900">
-              Time out
+              {es ? "Se acabó el tiempo" : "Time out"}
             </h3>
             <p className="mt-1 text-sm text-gray-600">
-              You have a maximum of <span className="font-semibold">20 minutes</span> to pay for your reservation.
-              Otherwise, it will be released for other customers.
+              {es ? (
+                <>Tienes un máximo de <span className="font-semibold">20 minutos</span> para pagar tu reserva. Si no, el espacio se libera para otros clientes.</>
+              ) : (
+                <>You have a maximum of <span className="font-semibold">20 minutes</span> to pay for your reservation.
+              Otherwise, it will be released for other customers.</>
+              )}
             </p>
 
             <p className="mt-3 text-sm text-gray-600">
-              If you still want to reserve, please go back and try again. If you keep having trouble, contact us and we’ll help you.
+              {es
+                ? "Si todavía quieres reservar, vuelve e inténtalo de nuevo. Si sigues teniendo problemas, escríbenos y te ayudamos."
+                : "If you still want to reserve, please go back and try again. If you keep having trouble, contact us and we’ll help you."}
             </p>
           </div>
         </div>
@@ -31,14 +40,14 @@ export default function TimeoutModal({ open, onClose, onHelp }) {
             onClick={onHelp}
             className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
           >
-            Contact support
+            {es ? "Contactar soporte" : "Contact support"}
           </button>
 
           <button
             onClick={onClose}
             className="rounded-xl bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-black"
           >
-            OK
+            {es ? "Entendido" : "OK"}
           </button>
         </div>
       </div>

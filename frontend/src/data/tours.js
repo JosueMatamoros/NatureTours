@@ -19,6 +19,26 @@ export const TOURS = {
     oldPrice: null,
     currency: "$",
     per: "/ person",
+    es: {
+      name: "Caminata nocturna",
+      duration: "2 horas",
+      about: [
+        "Caminata nocturna guiada para observar la fauna que solo aparece cuando oscurece.",
+        "Incluye un guía con experiencia y un recorrido seguro por senderos naturales del bosque.",
+      ],
+      routes: [
+        "Senderos de bosque tropical con paradas de observación en el camino.",
+        "Ritmo tranquilo, con explicaciones sobre la flora y fauna locales.",
+      ],
+      highlights: ["Guía bilingüe", "Linterna incluida", "Observación de fauna"],
+      recommendations: [
+        ["Protección solar", "Por si llegas temprano."],
+        ["Repelente de insectos", "Muy recomendado."],
+        ["Zapatos cerrados", "Para caminar cómodo."],
+        ["Ropa cómoda", "Ligera, pero que cubra."],
+        ["Opcional", "Agua y una capa ligera para la lluvia."],
+      ],
+    },
     images: [
       "/tours/AgalychnisCallidryas.webp",
     ],
@@ -79,6 +99,15 @@ export const TOURS = {
     es: {
       name: "Tour a caballo",
       duration: "2 horas",
+      about: [
+        "Esta cabalgata dura aproximadamente dos horas, aunque el tiempo exacto puede variar según el ritmo del grupo y el tiempo que pasen disfrutando el paseo, tomando pausas y apreciando la belleza natural de la zona.",
+        "Antes de empezar ofrecemos una merienda ligera con fruta fresca o bocadillos locales, además de jugos naturales o licores locales para probar, según disponibilidad. Durante el recorrido hacemos paradas para disfrutar el paisaje, agarrar confianza con los caballos o descansar a la orilla de los ríos.",
+      ],
+      routes: [
+        "El tour recorre distintos tipos de senderos, desde caminos anchos de lastre hasta senderos más angostos dentro del bosque. También pasamos por fincas locales, donde puedes ver fauna y zonas de cultivo.",
+        "Tenemos varias opciones de ruta según el clima y nuestras recomendaciones. Algunas son muy tranquilas y otras tienen tramos con más barro para quienes buscan un poco de aventura. Cuando las condiciones lo permiten, se pueden cruzar ríos y explorar senderos extra.",
+      ],
+      highlights: ["Rutas tranquilas", "Paisajes de bosque", "Cruce de ríos (si el clima lo permite)"],
       recommendations: [
         ["Protección solar", "Bloqueador y una gorra, si quieres."],
         ["Repelente de insectos", "Sobre todo útil en las zonas de bosque."],
@@ -154,3 +183,23 @@ export const TOURS = {
     ],
   },
 };
+
+/** El tour con sus textos en el idioma de la página (mismos íconos y fotos). */
+export function localizeTour(tour, lang) {
+  if (!tour || lang !== "es" || !tour.es) return tour;
+  const { es } = tour;
+  return {
+    ...tour,
+    name: es.name ?? tour.name,
+    duration: es.duration ?? tour.duration,
+    about: es.about ?? tour.about,
+    routes: es.routes ?? tour.routes,
+    highlights: es.highlights ?? tour.highlights,
+    recommendations: es.recommendations
+      ? tour.recommendations.map((r, i) => {
+          const [title, text] = es.recommendations[i] ?? [r.title, r.text];
+          return { ...r, title, text };
+        })
+      : tour.recommendations,
+  };
+}

@@ -1,6 +1,33 @@
 import { FiDownload } from "react-icons/fi";
+import { useLang, localeOf } from "../../i18n/lang";
+import { formatTime, guestsText, plural } from "../../i18n/format";
+import { TOURS } from "../../data/tours";
+
+const T = {
+  en: {
+    title: "Receipt - Nature Tours", confirmed: "✓ Payment Confirmed", customer: "Customer", name: "Name", phone: "Phone",
+    details: "Booking Details", tour: "Tour", date: "Date", time: "Time", people: "People",
+    payInfo: "Payment Information", payType: "Payment Type", full: "Full Payment", deposit: "20% Deposit",
+    special: "Special price", adults: "Adults", children: "Children", babies: "Babies", free: "Free", perPerson: "Price per person",
+    paid: "Amount Paid", remaining: "Remaining balance to pay on tour day:", refs: "Reference IDs", purchase: "Purchase ID",
+    thanks: "Thank you for choosing Nature Tours!", arrive: "Please arrive 15 minutes before your scheduled time.",
+    questions: "Questions? Contact us at info@naturetours.com", button: "Download PDF Receipt",
+  },
+  es: {
+    title: "Recibo - Nature Tours", confirmed: "✓ Pago confirmado", customer: "Cliente", name: "Nombre", phone: "Teléfono",
+    details: "Detalles de la reserva", tour: "Tour", date: "Fecha", time: "Hora", people: "Personas",
+    payInfo: "Información del pago", payType: "Tipo de pago", full: "Pago completo", deposit: "Adelanto del 20%",
+    special: "Precio especial", adults: "Adultos", children: "Niños", babies: "Bebés", free: "Gratis", perPerson: "Precio por persona",
+    paid: "Monto pagado", remaining: "Saldo por pagar el día del tour:", refs: "Referencias", purchase: "ID de compra",
+    thanks: "¡Gracias por elegir Nature Tours!", arrive: "Llega 15 minutos antes de la hora de tu tour.",
+    questions: "¿Preguntas? Escríbenos a info@naturetours.com", button: "Descargar recibo en PDF",
+  },
+};
 
 export default function ReceiptPDF({ receipt }) {
+  const lang = useLang();
+  const t = T[lang];
+  const tourLabel = lang === "es" ? (/night/i.test(receipt.tour || "") ? TOURS[1].es.name : TOURS[2].es.name) : receipt.tour;
   const generatePDF = () => {
     const adults = Number(receipt.adults ?? 0);
     const children = Number(receipt.children ?? 0);
@@ -17,16 +44,10 @@ export default function ReceiptPDF({ receipt }) {
     const remaining = receipt.mode === "deposit" ? subtotal - receipt.amount : 0;
 
     const peopleText = hasBreakdown
-      ? [
-          `${adults} adult${adults === 1 ? "" : "s"}`,
-          children > 0 ? `${children} child${children === 1 ? "" : "ren"}` : "",
-          babies > 0 ? `${babies} bab${babies === 1 ? "y" : "ies"}` : "",
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : `${receipt.personas} people`;
+      ? guestsText({ adults, children, babies }, lang)
+      : plural(receipt.personas, "guest", lang);
 
-    const fecha = new Date(receipt.fecha).toLocaleDateString("en-US", {
+    const fecha = new Date(receipt.fecha).toLocaleDateString(localeOf(lang), {
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -35,10 +56,10 @@ export default function ReceiptPDF({ receipt }) {
 
     const content = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${lang}">
       <head>
         <meta charset="UTF-8">
-        <title>Receipt - Nature Tours</title>
+        <title>${t.title}</title>
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
           @page { margin: 15mm; }
@@ -119,21 +140,21 @@ export default function ReceiptPDF({ receipt }) {
         <div class="header">
           <img src="/logo.webp" alt="Nature Tours" class="logo-img" />
           <div class="logo-text">Nature Tours</div>
-          <div class="success-badge">✓ Payment Confirmed</div>
+          <div class="success-badge">${t.confirmed}</div>
         </div>
 
         ${(receipt.customerName || receipt.customerPhone) ? `
         <div class="section">
-          <div class="section-title">Customer</div>
+          <div class="section-title">${t.customer}</div>
           ${receipt.customerName ? `
           <div class="row">
-            <span class="row-label">Name</span>
+            <span class="row-label">${t.name}</span>
             <span class="row-value">${receipt.customerName}</span>
           </div>
           ` : ''}
           ${receipt.customerPhone ? `
           <div class="row">
-            <span class="row-label">Phone</span>
+            <span class="row-label">${t.phone}</span>
             <span class="row-value">${receipt.customerPhone}</span>
           </div>
           ` : ''}
@@ -141,60 +162,60 @@ export default function ReceiptPDF({ receipt }) {
         ` : ''}
 
         <div class="section">
-          <div class="section-title">Booking Details</div>
+          <div class="section-title">${t.details}</div>
           <div class="row">
-            <span class="row-label">Tour</span>
-            <span class="row-value">${receipt.tour}</span>
+            <span class="row-label">${t.tour}</span>
+            <span class="row-value">${tourLabel}</span>
           </div>
           <div class="row">
-            <span class="row-label">Date</span>
+            <span class="row-label">${t.date}</span>
             <span class="row-value">${fecha}</span>
           </div>
           <div class="row">
-            <span class="row-label">Time</span>
-            <span class="row-value">${receipt.hora.slice(0, 5)}</span>
+            <span class="row-label">${t.time}</span>
+            <span class="row-value">${formatTime(receipt.hora.slice(0, 5), lang)}</span>
           </div>
           <div class="row">
-            <span class="row-label">People</span>
+            <span class="row-label">${t.people}</span>
             <span class="row-value">${peopleText}</span>
           </div>
         </div>
 
         <div class="section payment-section">
-          <div class="section-title">Payment Information</div>
+          <div class="section-title">${t.payInfo}</div>
           <div class="row">
-            <span class="row-label">Payment Type</span>
+            <span class="row-label">${t.payType}</span>
             <span class="row-value">
               <span class="payment-badge ${receipt.mode === 'full' ? 'badge-full' : 'badge-deposit'}">
-                ${receipt.mode === 'full' ? 'Full Payment' : '20% Deposit'}
+                ${receipt.mode === 'full' ? t.full : t.deposit}
               </span>
             </span>
           </div>
           ${receipt.customPrice ? `
           <div class="row">
-            <span class="row-label">Special price</span>
+            <span class="row-label">${t.special}</span>
             <span class="row-value">$${subtotal.toFixed(2)}</span>
           </div>
           ` : hasBreakdown ? `
           <div class="row">
-            <span class="row-label">Adults (${adults} × $${adultPrice.toFixed(2)})</span>
+            <span class="row-label">${t.adults} (${adults} × $${adultPrice.toFixed(2)})</span>
             <span class="row-value">$${(adults * adultPrice).toFixed(2)}</span>
           </div>
           ${children > 0 ? `
           <div class="row">
-            <span class="row-label">Children (${children} × $${childPrice.toFixed(2)})</span>
+            <span class="row-label">${t.children} (${children} × $${childPrice.toFixed(2)})</span>
             <span class="row-value">$${(children * childPrice).toFixed(2)}</span>
           </div>
           ` : ''}
           ${babies > 0 ? `
           <div class="row">
-            <span class="row-label">Babies (${babies})</span>
-            <span class="row-value">Free</span>
+            <span class="row-label">${t.babies} (${babies})</span>
+            <span class="row-value">${t.free}</span>
           </div>
           ` : ''}
           ` : `
           <div class="row">
-            <span class="row-label">Price per person</span>
+            <span class="row-label">${t.perPerson}</span>
             <span class="row-value">$${adultPrice.toFixed(2)}</span>
           </div>
           `}
@@ -203,20 +224,20 @@ export default function ReceiptPDF({ receipt }) {
             <span class="row-value">$${subtotal.toFixed(2)}</span>
           </div>
           <div class="row total-row">
-            <span class="row-label">Amount Paid</span>
+            <span class="row-label">${t.paid}</span>
             <span class="row-value">$${receipt.amount.toFixed(2)}</span>
           </div>
           ${receipt.mode === 'deposit' ? `
           <div class="remaining">
-            ⚠️ Remaining balance to pay on tour day: <strong>$${remaining.toFixed(2)}</strong>
+            ⚠️ ${t.remaining} <strong>$${remaining.toFixed(2)}</strong>
           </div>
           ` : ''}
         </div>
 
         <div class="section">
-          <div class="section-title">Reference IDs</div>
+          <div class="section-title">${t.refs}</div>
           <div class="row">
-            <span class="row-label">Purchase ID</span>
+            <span class="row-label">${t.purchase}</span>
             <span class="row-value"><span class="id-box">${receipt.reservaId}</span></span>
           </div>
           ${receipt.paypalCaptureId ? `
@@ -228,9 +249,9 @@ export default function ReceiptPDF({ receipt }) {
         </div>
 
         <div class="footer">
-          <p>Thank you for choosing Nature Tours!</p>
-          <p style="margin-top: 8px;">Please arrive 15 minutes before your scheduled time.</p>
-          <p style="margin-top: 16px;">Questions? Contact us at info@naturetours.com</p>
+          <p>${t.thanks}</p>
+          <p style="margin-top: 8px;">${t.arrive}</p>
+          <p style="margin-top: 16px;">${t.questions}</p>
         </div>
       </body>
       </html>
@@ -252,7 +273,7 @@ export default function ReceiptPDF({ receipt }) {
       className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#3d5a3d] py-3 font-semibold text-white hover:bg-[#2f4a2f] transition-colors"
     >
       <FiDownload />
-      Download PDF Receipt
+      {t.button}
     </button>
   );
 }

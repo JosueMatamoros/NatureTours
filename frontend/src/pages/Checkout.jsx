@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useSearchParams, Navigate } from "react-router-dom";
-import { TOURS } from "../data/tours";
+import { TOURS, localizeTour } from "../data/tours";
+import { useLang, usePaths } from "../i18n/lang";
 import ReserveTourCard from "../components/checkout/ReserveTourCard";
 import TourOverviewCard from "../components/checkout/TourOverviewCard";
 import Navbar from "../components/home/Navbar";
@@ -12,17 +13,28 @@ const ENABLED_TOURS = [1, 2];
 export default function Checkout() {
   const [searchParams] = useSearchParams();
   const tourType = Number(searchParams.get("tourType"));
-  useSEO(SEO_CONFIG.checkout);
+  const lang = useLang();
+  const P = usePaths();
+  const es = lang === "es";
+  useSEO({
+    ...SEO_CONFIG.checkout,
+    ...(es && {
+      title: "Reserva tu tour | Nature Tours La Fortuna",
+      description: "Elige la fecha y el tamaño de tu grupo para reservar tu tour en La Fortuna.",
+      canonical: "https://naturetourslafortuna.com/es/reservar",
+    }),
+    lang,
+  });
 
   const isValidTour = ENABLED_TOURS.includes(tourType);
 
   const tour = useMemo(() => {
     if (!isValidTour) return null;
-    return TOURS[tourType];
-  }, [isValidTour, tourType]);
+    return localizeTour(TOURS[tourType], lang);
+  }, [isValidTour, tourType, lang]);
 
   if (!isValidTour) {
-    return <Navigate to="/horseback-riding-la-fortuna" replace />;
+    return <Navigate to={P.horseback} replace />;
   }
 
   return (
@@ -34,7 +46,7 @@ export default function Checkout() {
         <ReserveTourCard tour={tour} />
       </div>
 
-      <WhatsAppButton message="Hello, I would like more information about the horseback riding tour." />
+      <WhatsAppButton message={es ? "Hola, me gustaría más información sobre la cabalgata." : "Hello, I would like more information about the horseback riding tour."} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import React from "react";
 import TourCard from "../components/tour/tourCard";
 import { useNavigate } from "react-router-dom";
-import { useCopy, usePaths, BOOK_URL } from "../i18n/lang";
+import { useCopy, usePaths, useBookUrl } from "../i18n/lang";
 
 const COPY = {
   en: {
@@ -30,6 +30,7 @@ export default function ToursSection() {
   const navigate = useNavigate();
   const c = useCopy(COPY);
   const P = usePaths();
+  const bookUrl = useBookUrl();
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:py-14 py-2 sm:px-6 lg:px-8 space-y-6">
@@ -56,7 +57,7 @@ export default function ToursSection() {
         price={60}
         currency="$"
         per={c.per}
-        onReserve={() => navigate(BOOK_URL)}
+        onReserve={() => navigate(bookUrl)}
         onMoreInfo={() => navigate(P.horseback)}
         reverse
       />

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { useLang } from "../../i18n/lang";
 
 export default function TourImageCarousel({ images = [] }) {
+  const es = useLang() === "es";
   // Carrusel infinito: la pista lleva una copia de la última foto al inicio y
   // de la primera al final. «pos» es la posición en la pista (1 = primera foto);
   // al llegar a una copia se salta sin animación a la foto real.
@@ -147,7 +149,7 @@ export default function TourImageCarousel({ images = [] }) {
             <img
               key={i}
               src={img}
-              alt={i === 0 || i === n + 1 ? "" : `Horseback riding tour La Fortuna photo ${i}`}
+              alt={i === 0 || i === n + 1 ? "" : (es ? `Cabalgata en La Fortuna, foto ${i}` : `Horseback riding tour La Fortuna photo ${i}`)}
               aria-hidden={i === 0 || i === n + 1 ? true : undefined}
               loading={i <= 2 ? "eager" : "lazy"}
               draggable={false}
@@ -162,11 +164,11 @@ export default function TourImageCarousel({ images = [] }) {
         {/* Controles: una sola pastilla abajo al centro (flechas + contador),
             así no tapan la foto. */}
         <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-black/45 p-1 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md">
-          <NavButton onClick={prev} label="Previous photo" icon={FiChevronLeft} />
+          <NavButton onClick={prev} label={es ? "Foto anterior" : "Previous photo"} icon={FiChevronLeft} />
           <span className="min-w-[3.25rem] px-1 text-center text-xs font-semibold tabular-nums">
             {current + 1} / {visibleImages.length}
           </span>
-          <NavButton onClick={next} label="Next photo" icon={FiChevronRight} />
+          <NavButton onClick={next} label={es ? "Foto siguiente" : "Next photo"} icon={FiChevronRight} />
         </div>
       </div>
 
@@ -183,7 +185,7 @@ export default function TourImageCarousel({ images = [] }) {
           >
             <img
               src={img}
-              alt={`Thumbnail ${i + 1}`}
+              alt={es ? `Miniatura ${i + 1}` : `Thumbnail ${i + 1}`}
               loading="lazy"
               decoding="async"
               className="h-20 w-28 object-cover transition-transform duration-300 hover:scale-105"

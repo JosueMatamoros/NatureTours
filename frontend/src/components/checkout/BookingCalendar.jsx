@@ -5,8 +5,12 @@
 // El CalendarPicker (react-day-picker) se queda para las pantallas del admin.
 import { useMemo, useState } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { useLang, localeOf } from "../../i18n/lang";
 
-const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const UI = {
+  en: { weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"], prev: "Previous month", next: "Next month", soldOut: "Sold out", soldOutAria: (d) => `${d}, sold out`, today: "Today" },
+  es: { weekdays: ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"], prev: "Mes anterior", next: "Mes siguiente", soldOut: "Agotado", soldOutAria: (d) => `${d}, agotado`, today: "Hoy" },
+};
 const pad = (n) => String(n).padStart(2, "0");
 const ymdOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
 
@@ -17,6 +21,8 @@ export default function BookingCalendar({
   fullDaysSet, // Set("YYYY-MM-DD") agotados o cerrados
   loading = false, // disponibilidad del mes cargando
 }) {
+  const lang = useLang();
+  const ui = UI[lang];
   const today = new Date();
   const todayYmd = ymdOf(today.getFullYear(), today.getMonth(), today.getDate());
   const [view, setView] = useState(() => {
@@ -43,7 +49,7 @@ export default function BookingCalendar({
     onMonthChange?.(d);
   };
 
-  const monthLabel = new Date(view.y, view.m, 1).toLocaleDateString("en-US", {
+  const monthLabel = new Date(view.y, view.m, 1).toLocaleDateString(localeOf(lang), {
     month: "long",
     year: "numeric",
   });
@@ -54,19 +60,19 @@ export default function BookingCalendar({
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <button type="button" onClick={() => go(-1)} disabled={atCurrentMonth} aria-label="Previous month" className={navBtn}>
+        <button type="button" onClick={() => go(-1)} disabled={atCurrentMonth} aria-label={ui.prev} className={navBtn}>
           <FiChevronLeft className="h-5 w-5" />
         </button>
         <p key={monthLabel} className="nt-fade-in text-sm font-semibold text-gray-900">
           {monthLabel}
         </p>
-        <button type="button" onClick={() => go(1)} aria-label="Next month" className={navBtn}>
+        <button type="button" onClick={() => go(1)} aria-label={ui.next} className={navBtn}>
           <FiChevronRight className="h-5 w-5" />
         </button>
       </div>
 
       <div key={`${view.y}-${view.m}`} className="nt-fade-in grid grid-cols-7 gap-1 text-center">
-        {WEEKDAYS.map((w) => (
+        {ui.weekdays.map((w) => (
           <span key={w} className="pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
             {w}
           </span>
@@ -95,7 +101,7 @@ export default function BookingCalendar({
               type="button"
               disabled={off}
               onClick={() => onSelect?.(ymd)}
-              aria-label={soldOut ? `${d}, sold out` : String(d)}
+              aria-label={soldOut ? ui.soldOutAria(d) : String(d)}
               className={[
                 "flex h-10 flex-col items-center justify-center rounded-lg text-[13px] font-semibold leading-none transition duration-200",
                 "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40",
@@ -106,12 +112,12 @@ export default function BookingCalendar({
               {d}
               {soldOut && (
                 <span className="mt-0.5 text-[7.5px] font-bold uppercase tracking-wide text-rose-400">
-                  Sold out
+                  {ui.soldOut}
                 </span>
               )}
               {isToday && !soldOut && !active && !loading && (
                 <span className="mt-0.5 text-[7.5px] font-bold uppercase tracking-wide text-amber-600">
-                  Today
+                  {ui.today}
                 </span>
               )}
             </button>

@@ -1,12 +1,14 @@
 import { FiLock } from "react-icons/fi";
 import { useEffect, useState } from "react";
 import PayPalCheckout from "../payment/PayPalCheckout";
+import { useLang } from "../../i18n/lang";
 
 function PaypalLoadingPlaceholder() {
+  const es = useLang() === "es";
   return (
     <div className="flex items-center justify-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-4 text-gray-700 shadow-sm">
       <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
-      <span className="text-sm font-semibold">Loading PayPal...</span>
+      <span className="text-sm font-semibold">{es ? "Cargando PayPal..." : "Loading PayPal..."}</span>
     </div>
   );
 }
@@ -24,6 +26,7 @@ export default function PaymentPanel({
   onTimeout,
 }) {
   const [showPaypal, setShowPaypal] = useState(false);
+  const es = useLang() === "es";
 
   useEffect(() => {
     if (mustBlockPay) {
@@ -44,7 +47,7 @@ export default function PaymentPanel({
               <div className="flex items-center justify-center gap-3 rounded-xl bg-gray-200 px-4 py-4 text-gray-700">
                 <FiLock className="h-5 w-5" />
                 <span className="text-base font-semibold">
-                  {mode === "deposit" ? "Reserve and pay" : "Book and pay"}
+                  {es ? (mode === "deposit" ? "Reservar y pagar el adelanto" : "Reservar y pagar") : mode === "deposit" ? "Reserve and pay" : "Book and pay"}
                 </span>
               </div>
               <p className="mt-4 text-center text-sm text-gray-600">

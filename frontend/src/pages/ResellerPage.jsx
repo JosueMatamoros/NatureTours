@@ -5,7 +5,9 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { FiTag } from "react-icons/fi";
-import { TOURS } from "../data/tours";
+import { TOURS, localizeTour } from "../data/tours";
+import LanguageToggle from "../components/home/LanguageToggle";
+import { useDocumentLang } from "../i18n/lang";
 import ReserveTourCard from "../components/checkout/ReserveTourCard";
 import TourOverviewCard from "../components/checkout/TourOverviewCard";
 import WhatsAppButton from "../components/ui/WhatsAppButton";
@@ -17,6 +19,8 @@ const RESELLER_TOUR_ID = 2; // Horseback Riding
 
 export default function ResellerPage() {
   const { resellerId } = useParams();
+  const lang = useDocumentLang();
+  const es = lang === "es";
 
   const [reseller, setReseller] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -63,7 +67,7 @@ export default function ResellerPage() {
 
   if (notFound) return <NotFound />;
 
-  const tour = TOURS[RESELLER_TOUR_ID];
+  const tour = localizeTour(TOURS[RESELLER_TOUR_ID], lang);
 
   return (
     <div>
@@ -72,19 +76,22 @@ export default function ResellerPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-600">
-              Official Partner
+              {es ? "Socio oficial" : "Official Partner"}
             </p>
             <h1 className="text-xl font-bold text-gray-900 md:text-2xl">
               {reseller.name}
             </h1>
           </div>
 
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {Number(reseller.discount) > 0 && (
-            <span className="flex items-center gap-2 rounded-full bg-amber-50 px-4 py-2 text-sm font-bold text-amber-700 ring-1 ring-amber-200">
+            <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 ring-1 ring-amber-200 sm:gap-2 sm:px-4 sm:py-2 sm:text-sm">
               <FiTag className="h-4 w-4" />
-              {reseller.discount}% OFF
+              {reseller.discount}% {es ? "DESC." : "OFF"}
             </span>
           )}
+          <LanguageToggle />
+          </div>
         </div>
       </header>
 
@@ -95,7 +102,7 @@ export default function ResellerPage() {
 
       <WhatsAppButton
         phone={toWhatsAppE164(reseller.phone)}
-        message={`Hi ${reseller.name}, I'm interested in more information about the horseback riding tour.`}
+        message={es ? `Hola ${reseller.name}, me interesa más información sobre la cabalgata.` : `Hi ${reseller.name}, I'm interested in more information about the horseback riding tour.`}
       />
     </div>
   );

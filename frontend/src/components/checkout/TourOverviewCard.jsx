@@ -1,6 +1,22 @@
 import { FiClock, FiUsers, FiCheck, FiChevronDown, FiMap, FiInfo, FiBriefcase } from "react-icons/fi";
 import TourImageCarousel from "./TourImageCarousel";
 import { useState } from "react";
+import { useCopy } from "../../i18n/lang";
+
+const COPY = {
+  en: {
+    duration: "Duration", group: "Group", upTo: (n) => `Up to ${n} guests`,
+    about: "About the tour", aboutHint: "Duration, pace and what it's like",
+    routes: "Routes and experience", routesHint: "Forest trails, farms and river crossings",
+    bring: "What to bring",
+  },
+  es: {
+    duration: "Duración", group: "Grupo", upTo: (n) => `Hasta ${n} personas`,
+    about: "Sobre el tour", aboutHint: "Duración, ritmo y cómo es",
+    routes: "Rutas y experiencia", routesHint: "Senderos de bosque, fincas y cruce de ríos",
+    bring: "Qué llevar",
+  },
+};
 
 /**
  * La información del tour, en tres bloques que se leen de un vistazo:
@@ -12,9 +28,10 @@ import { useState } from "react";
  *    (con el borde de la siguiente asomando); en la computadora, en grilla.
  */
 export default function TourOverviewCard({ tour }) {
+  const c = useCopy(COPY);
   const datos = [
-    { icon: FiClock, label: "Duration", value: tour.duration },
-    tour.capacity ? { icon: FiUsers, label: "Group", value: `Up to ${tour.capacity} guests` } : null,
+    { icon: FiClock, label: c.duration, value: tour.duration },
+    tour.capacity ? { icon: FiUsers, label: c.group, value: c.upTo(tour.capacity) } : null,
   ].filter(Boolean);
 
   return (
@@ -88,9 +105,10 @@ function Bloque({ icon, title, hint, defaultOpen = false, children, className = 
 }
 
 function About({ parrafos = [] }) {
+  const c = useCopy(COPY);
   const [primero, ...resto] = parrafos;
   return (
-    <Bloque icon={FiInfo} title="About the tour" hint="Duration, pace and what it's like" className="bg-white">
+    <Bloque icon={FiInfo} title={c.about} hint={c.aboutHint} className="bg-white">
       <div className="space-y-3 text-[15px] leading-relaxed text-gray-700">
         <p className="text-base text-gray-800 lg:text-[17px]">{primero}</p>
         {resto.map((p, i) => <p key={i}>{p}</p>)}
@@ -100,11 +118,12 @@ function About({ parrafos = [] }) {
 }
 
 function Rutas({ parrafos = [], destacados = [] }) {
+  const c = useCopy(COPY);
   return (
     <Bloque
       icon={FiMap}
-      title="Routes and experience"
-      hint="Forest trails, farms and river crossings"
+      title={c.routes}
+      hint={c.routesHint}
       className="bg-white"
     >
       <div className="space-y-3 text-[15px] leading-relaxed text-gray-700">
@@ -128,8 +147,9 @@ function Rutas({ parrafos = [], destacados = [] }) {
 }
 
 function Llevar({ items = [] }) {
+  const c = useCopy(COPY);
   return (
-    <Bloque icon={FiBriefcase} title="What to bring" hint={items.map((r) => r.title).join(" · ")} className="bg-white">
+    <Bloque icon={FiBriefcase} title={c.bring} hint={items.map((r) => r.title).join(" · ")} className="bg-white">
       <ul className="grid grid-cols-2 gap-2.5 md:gap-3 xl:grid-cols-3">
         {items.map((r) => {
           const Icon = r.icon;

@@ -5,7 +5,7 @@ import Navbar from "../components/home/Navbar";
 import Footer from "../components/home/Footer";
 import PartnerToursSection from "../components/tour/PartnerToursSection";
 import { usePageSEO } from "../hooks/useSEO";
-import { NIGHT_WALK_LIVE } from "../seo/seoData";
+import { NIGHT_WALK_LIVE, flowPath } from "../seo/seoData";
 import { useLang, usePaths } from "../i18n/lang";
 
 const TOURS = [
@@ -171,7 +171,7 @@ export default function SelecTour() {
                       disabled={isDisabled}
                       onClick={() => {
                         if (isDisabled) return;
-                        navigate(`/checkout?tourType=${tour.id}`);
+                        navigate(`${flowPath("checkout", lang)}?tourType=${tour.id}`);
                       }}
                       className={[
                         "group/btn relative z-20 inline-flex shrink-0 items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition",
@@ -190,7 +190,7 @@ export default function SelecTour() {
                     tour (z-10, bajo el botón y "See tour details"). */}
                 {!isDisabled && (
                   <Link
-                    to={`/checkout?tourType=${tour.id}`}
+                    to={`${flowPath("checkout", lang)}?tourType=${tour.id}`}
                     className="absolute inset-0 z-10"
                     aria-label={ui.bookAria(tour.title)}
                   />

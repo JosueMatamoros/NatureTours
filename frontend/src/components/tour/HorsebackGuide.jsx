@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { FiClock, FiDollarSign, FiMapPin, FiUsers, FiSun, FiCheck, FiArrowRight } from "react-icons/fi";
 import { useFaqs } from "../../sections/FAQSection";
 import { SITE_URL, absUrl, PAGES, PAGES_ES, PATHS_BY_LANG, NIGHT_WALK_LIVE } from "../../seo/seoData";
-import { useLang, useCopy, usePaths, BOOK_URL } from "../../i18n/lang";
+import { useLang, useCopy, usePaths, useBookUrl } from "../../i18n/lang";
 
 // Contenido de la página de la cabalgata, en secciones para intercalarlas con
 // fotos (patrón "storytelling": intro → capítulos del recorrido → detalles →
@@ -90,6 +90,7 @@ const INTRO = {
 
 export function HorsebackIntro() {
   const c = useCopy(INTRO);
+  const BOOK_URL = useBookUrl();
   return (
     <section className={section}>
       <JsonLd />
@@ -411,6 +412,7 @@ const VISIT = {
 
 export function HorsebackVisit() {
   const c = useCopy(VISIT);
+  const BOOK_URL = useBookUrl();
   const P = usePaths();
   const faqs = useFaqs();
   return (

@@ -7,13 +7,14 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { TbHorse, TbClock, TbArrowRight, TbX } from "react-icons/tb";
 import { TOURS } from "../../data/tours";
-import { useLang } from "../../i18n/lang";
+import { useLang, useBookUrl } from "../../i18n/lang";
 
 const SHOW_AFTER_PX = 480;
 
 export default function StickyBookingBar({ tourId = 2 }) {
   const es = useLang() === "es";
   const tour = TOURS[tourId];
+  const bookUrl = useBookUrl(tourId);
   const [visible, setVisible] = useState(false);
   const dismissed = useRef(false);
 
@@ -65,7 +66,7 @@ export default function StickyBookingBar({ tourId = 2 }) {
         </div>
 
         <Link
-          to={`/checkout?tourType=${tourId}`}
+          to={bookUrl}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 sm:px-5"
         >
           {es ? "Reservar" : "Book now"}

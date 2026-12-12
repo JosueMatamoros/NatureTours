@@ -13,7 +13,7 @@ const OPTIONS = [
 ];
 
 export default function LanguageToggle({ dark = false, className = "" }) {
-  const { pathname, hash, state } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
   const still = useReducedMotion();
   const current = langOf(pathname);
   const other = alternatePath(pathname, current === "es" ? "en" : "es");
@@ -53,7 +53,7 @@ export default function LanguageToggle({ dark = false, className = "" }) {
         return (
           <Link
             key={o.lang}
-            to={`${to}${hash}`}
+            to={`${to}${search}${hash}`}
             hrefLang={o.lang}
             lang={o.lang}
             state={{ keepScroll: true }}

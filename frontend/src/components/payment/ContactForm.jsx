@@ -1,5 +1,19 @@
 import { FiUser, FiMail } from "react-icons/fi";
 import PhoneInput from "../ui/PhoneInput";
+import { useLang } from "../../i18n/lang";
+
+const UI = {
+  en: {
+    name: "Full name", namePh: "Your full name", nameErr: "The name can only contain letters and spaces (no numbers or symbols).",
+    phone: "Phone number", phoneHint: "Optional · we'll use it to reach you by call or WhatsApp.",
+    email: "Email address", emailPh: "you@email.com", emailErr: "Enter a valid email like", emailEx: "name@domain.com",
+  },
+  es: {
+    name: "Nombre completo", namePh: "Tu nombre completo", nameErr: "El nombre solo puede tener letras y espacios (sin números ni símbolos).",
+    phone: "Teléfono", phoneHint: "Opcional · lo usamos para llamarte o escribirte por WhatsApp.",
+    email: "Correo electrónico", emailPh: "tu@correo.com", emailErr: "Escribe un correo válido, como", emailEx: "nombre@dominio.com",
+  },
+};
 
 export default function ContactForm({
   fullName,
@@ -15,11 +29,12 @@ export default function ContactForm({
   inputClass,
   showError,
 }) {
+  const ui = UI[useLang()];
   return (
     <div className="px-8 pb-6 ">
       {/* Full Name */}
       <label className="block text-sm font-semibold text-gray-800">
-        Full name <span className="text-red-500">*</span>
+        {ui.name} <span className="text-red-500">*</span>
       </label>
       <div className={inputClass(fullNameValid, showError("fullName"))}>
         <FiUser className="h-5 w-5 text-gray-400" />
@@ -27,7 +42,7 @@ export default function ContactForm({
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
-          placeholder="Your full name"
+          placeholder={ui.namePh}
           className="w-full bg-transparent text-sm text-gray-900 placeholder:text-gray-400 outline-none"
           autoComplete="name"
           inputMode="text"
@@ -35,7 +50,7 @@ export default function ContactForm({
       </div>
       {showError("fullName") && !fullNameValid ? (
         <p className="mt-2 text-xs text-red-600">
-          The name can only contain letters and spaces (no numbers or symbols).
+          {ui.nameErr}
         </p>
       ) : null}
 
@@ -43,7 +58,7 @@ export default function ContactForm({
       <div className="mt-5">
         <PhoneInput
           id="checkout"
-          label="Phone number"
+          label={ui.phone}
           value={phone}
           onChange={(v) => {
             setPhone(v);
@@ -52,13 +67,13 @@ export default function ContactForm({
           }}
           onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
           error={showError("phone") && !phoneValid}
-          hint="Optional · we'll use it to reach you by call or WhatsApp."
+          hint={ui.phoneHint}
         />
       </div>
 
       {/* Email */}
       <label className="mt-5 block text-sm font-semibold text-gray-800">
-        Email address <span className="text-red-500">*</span>
+        {ui.email} <span className="text-red-500">*</span>
       </label>
       <div className={inputClass(emailValid, showError("email"))}>
         <FiMail className="h-5 w-5 text-gray-400" />
@@ -66,7 +81,7 @@ export default function ContactForm({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-          placeholder="you@email.com"
+          placeholder={ui.emailPh}
           className="w-full bg-transparent text-sm text-gray-900 placeholder:text-gray-400 outline-none"
           autoComplete="email"
           inputMode="email"
@@ -74,8 +89,8 @@ export default function ContactForm({
       </div>
       {showError("email") && !emailValid ? (
         <p className="mt-2 text-xs text-red-600">
-          Enter a valid email like{" "}
-          <span className="font-semibold">name@domain.com</span>.
+          {ui.emailErr}{" "}
+          <span className="font-semibold">{ui.emailEx}</span>.
         </p>
       ) : null}
     </div>

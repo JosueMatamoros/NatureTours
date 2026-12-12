@@ -1,4 +1,5 @@
 import { FiMinus, FiPlus } from "react-icons/fi";
+import { useLang } from "../../i18n/lang";
 
 // Fila de contador +/− (adultos, niños, bebés). Usada en el checkout y en el admin.
 export default function GuestCounterRow({
@@ -10,6 +11,7 @@ export default function GuestCounterRow({
   decreaseDisabled,
   increaseDisabled,
 }) {
+  const es = useLang() === "es";
   return (
     <div className="flex items-center justify-between px-4 py-3">
       <div>
@@ -23,7 +25,7 @@ export default function GuestCounterRow({
           onClick={onDecrease}
           disabled={decreaseDisabled}
           className="grid h-9 w-9 place-items-center rounded-lg border border-gray-200 bg-white text-gray-800 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-          aria-label={`Decrease ${label.toLowerCase()}`}
+          aria-label={es ? `Quitar: ${label.toLowerCase()}` : `Decrease ${label.toLowerCase()}`}
         >
           <FiMinus />
         </button>
@@ -37,7 +39,7 @@ export default function GuestCounterRow({
           onClick={onIncrease}
           disabled={increaseDisabled}
           className="grid h-9 w-9 place-items-center rounded-lg border border-gray-200 bg-white text-gray-800 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-          aria-label={`Increase ${label.toLowerCase()}`}
+          aria-label={es ? `Agregar: ${label.toLowerCase()}` : `Increase ${label.toLowerCase()}`}
         >
           <FiPlus />
         </button>

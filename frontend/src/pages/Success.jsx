@@ -19,25 +19,63 @@ import {
 } from "react-icons/fi";
 import ReceiptPDF from "../components/payment/ReceiptPDF";
 import { trackPurchase } from "../utils/analytics";
+import { useLang, useDocumentLang, usePaths, localeOf } from "../i18n/lang";
+import { formatTime, guestsText, plural } from "../i18n/format";
+import { TOURS } from "../data/tours";
+
+const UI = {
+  en: {
+    loadFailed: "We couldn't load your confirmation",
+    chargedSafe: "If you were charged, your booking is safe. Check your email or contact us on WhatsApp.",
+    home: "Back to home", date: "Date", time: "Time", guests: "Guests",
+    hello: (n) => (n ? `Pura vida, ${n}!` : "Pura vida!"), booked: "You're booked!", onItsWay: "Your confirmation is on its way to your email.",
+    yourBooking: "Your booking", confirmed: "Confirmed",
+    last: "A couple of last details", lastSub: "Optional. They help your guide prepare.",
+    tourLang: "Tour language", enHint: "Default", esHint: "Spanish",
+    esNote: <>Spanish will be the <strong>main language</strong> of your tour. Your guide may speak limited English.</>,
+    notes: "Anything we should know?", notesPh: "Description", viewReceipt: "View my receipt",
+    saving: "Saving…", saved: "Saved", notSaved: "Not saved",
+    back: "Back", due: "Due on tour day", payAtCheckin: "Pay at check-in", paidOnline: "Paid online", paidFull: "Paid in full",
+    payDetails: "Payment details", tourTotal: "Tour total", depositPaid: "Deposit paid (20%)",
+    before: "Before you come", early: <>Arrive <strong className="text-[#2B241D]">15 minutes early</strong> to check in.</>,
+    inSpanish: <>Your tour will be in <strong className="text-[#2B241D]">Spanish</strong>.</>,
+    reference: "Reference", bookingId: "Booking ID", copyId: "Copy booking ID", loadingAria: "Loading your confirmation",
+  },
+  es: {
+    loadFailed: "No pudimos cargar tu confirmación",
+    chargedSafe: "Si ya se te cobró, tu reserva está segura. Revisa tu correo o escríbenos por WhatsApp.",
+    home: "Volver al inicio", date: "Fecha", time: "Hora", guests: "Personas",
+    hello: (n) => (n ? `¡Pura vida, ${n}!` : "¡Pura vida!"), booked: "¡Tu reserva está lista!", onItsWay: "Tu confirmación va en camino a tu correo.",
+    yourBooking: "Tu reserva", confirmed: "Confirmada",
+    last: "Un par de detalles finales", lastSub: "Opcional. Le ayudan a tu guía a prepararse.",
+    tourLang: "Idioma del tour", enHint: "Inglés", esHint: "Sugerido",
+    esNote: <>El <strong>español</strong> será el idioma principal de tu tour.</>,
+    notes: "¿Algo que debamos saber?", notesPh: "Por ejemplo: alergias, edades, si alguien nunca ha montado…", viewReceipt: "Ver mi recibo",
+    saving: "Guardando…", saved: "Guardado", notSaved: "No se guardó",
+    back: "Volver", due: "Por pagar el día del tour", payAtCheckin: "Se paga al llegar", paidOnline: "Pagado en línea", paidFull: "Pagado por completo",
+    payDetails: "Detalle del pago", tourTotal: "Total del tour", depositPaid: "Adelanto pagado (20%)",
+    before: "Antes de venir", early: <>Llega <strong className="text-[#2B241D]">15 minutos antes</strong> para registrarte.</>,
+    inSpanish: <>Tu tour será en <strong className="text-[#2B241D]">español</strong>.</>,
+    reference: "Referencia", bookingId: "ID de reserva", copyId: "Copiar el ID de reserva", loadingAria: "Cargando tu confirmación",
+  },
+};
+
+const useUI = () => UI[useLang()];
+
+/** Nombre del tour en el idioma de la página (el servidor lo manda en inglés). */
+const tourName = (tour, lang) =>
+  lang === "es" ? (isNight(tour) ? TOURS[1].es.name : TOURS[2].es.name) : tour;
 
 /* ───────────── utilidades ───────────── */
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
-const dateShort = (d) =>
-  new Date(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-function time12(hhmm) {
-  const [h, m] = String(hhmm || "").slice(0, 5).split(":").map(Number);
-  if (!Number.isFinite(h)) return "";
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-}
-function guests(r) {
+const dateShort = (d, lang) =>
+  new Date(d).toLocaleDateString(localeOf(lang), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const time12 = (hhmm, lang) => formatTime(String(hhmm || "").slice(0, 5), lang);
+function guests(r, lang) {
   const a = Number(r.adults ?? 0), c = Number(r.children ?? 0), b = Number(r.babies ?? 0);
-  if (a + c + b === 0) return `${r.personas} guests`;
-  return [
-    `${a} ${a === 1 ? "adult" : "adults"}`,
-    c > 0 && `${c} ${c === 1 ? "child" : "children"}`,
-    b > 0 && `${b} ${b === 1 ? "baby" : "babies"}`,
-  ].filter(Boolean).join(" · ");
+  if (a + c + b === 0) return plural(r.personas, "guest", lang);
+  return guestsText({ adults: a, children: c, babies: b }, lang);
 }
 const isNight = (tour) => /night/i.test(tour || "");
 const tourImage = (tour) => (isNight(tour) ? "/tours/AgalychnisCallidryas.webp" : "/tours/horsebackCoverMobile.webp");
@@ -48,6 +86,9 @@ const tourImage = (tour) => (isNight(tour) ? "/tours/AgalychnisCallidryas.webp" 
  */
 export default function Success() {
   const { paymentId } = useParams();
+  const lang = useDocumentLang();
+  const ui = UI[lang];
+  const P = usePaths();
   const [params, setParams] = useSearchParams();
   const view = params.get("view") === "receipt" ? "receipt" : "details";
 
@@ -64,16 +105,16 @@ export default function Success() {
         setError("");
         const res = await getPaymentById(paymentId);
         const data = res?.data ?? res;
-        if (!data?.ok || !data?.receipt) throw new Error(data?.message || "We couldn't load your confirmation");
+        if (!data?.ok || !data?.receipt) throw new Error(data?.message || ui.loadFailed);
         if (!cancelled) setReceipt(data.receipt);
       } catch (e) {
-        if (!cancelled) setError(e?.response?.data?.message || e?.message || "We couldn't load your confirmation");
+        if (!cancelled) setError(lang === "es" ? ui.loadFailed : e?.response?.data?.message || e?.message || ui.loadFailed);
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [paymentId]);
+  }, [paymentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Conversión para Google Analytics / Google Ads (una vez por pago).
   useEffect(() => {
@@ -99,10 +140,10 @@ export default function Success() {
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-red-50">
             <FiAlertCircle aria-hidden="true" className="h-6 w-6 text-red-600" />
           </span>
-          <p className="mt-4 text-sm text-[#2B241D]">{error || "We couldn't load your confirmation"}</p>
-          <p className="mt-1 text-xs text-[#6A6259]">If you were charged, your booking is safe. Check your email or contact us on WhatsApp.</p>
-          <Link to="/" className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-[#2f4a2f] px-6 text-sm font-bold text-white">
-            Back to home
+          <p className="mt-4 text-sm text-[#2B241D]">{error || ui.loadFailed}</p>
+          <p className="mt-1 text-xs text-[#6A6259]">{ui.chargedSafe}</p>
+          <Link to={P.home} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-[#2f4a2f] px-6 text-sm font-bold text-white">
+            {ui.home}
           </Link>
         </div>
       </main>
@@ -142,11 +183,13 @@ function PhotoHero({ tour, eyebrow, title, subtitle }) {
 }
 
 function Facts({ receipt }) {
+  const lang = useLang();
+  const ui = UI[lang];
   return (
     <dl className="grid grid-cols-3 divide-x divide-[#2B241D]/8 text-center">
-      <Fact icon={FiCalendar} label="Date" value={dateShort(receipt.fecha)} />
-      <Fact icon={FiClock} label="Time" value={time12(receipt.hora)} />
-      <Fact icon={FiUsers} label="Guests" value={guests(receipt)} />
+      <Fact icon={FiCalendar} label={ui.date} value={dateShort(receipt.fecha, lang)} />
+      <Fact icon={FiClock} label={ui.time} value={time12(receipt.hora, lang)} />
+      <Fact icon={FiUsers} label={ui.guests} value={guests(receipt, lang)} />
     </dl>
   );
 }
@@ -167,7 +210,11 @@ const card = "rounded-3xl bg-white shadow-[0_12px_40px_-18px_rgba(43,36,29,0.3)]
 /* ───────────── Últimos detalles (idioma + observaciones) ───────────── */
 
 function LastDetails({ paymentId, receipt, onReceipt }) {
-  const [language, setLanguage] = useState(receipt.tourLanguage || "en");
+  const lang = useLang();
+  const ui = UI[lang];
+  const P = usePaths();
+  // Quien reservó en español arranca con el tour en español (lo puede cambiar).
+  const [language, setLanguage] = useState(receipt.tourLanguage || (lang === "es" ? "es" : "en"));
   const [notes, setNotes] = useState(receipt.guestNotes || "");
   const [state, setState] = useState("idle"); // idle | saving | saved | error
   const lastSaved = useRef({ language: receipt.tourLanguage || "en", notes: receipt.guestNotes || "" });
@@ -205,25 +252,33 @@ function LastDetails({ paymentId, receipt, onReceipt }) {
     await save({ language, notes });
   }
 
+  // …y eso se guarda de una vez (solo si todavía no había elegido idioma).
+  const autoSpanish = useRef(false);
+  useEffect(() => {
+    if (lang !== "es" || receipt.tourLanguage || autoSpanish.current) return;
+    autoSpanish.current = true;
+    Promise.resolve().then(() => save({ language: "es", notes }));
+  }, [lang, receipt.tourLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const first = (receipt.customerName || "").trim().split(/\s+/)[0];
 
   return (
     <main className="min-h-dvh bg-[#FBF9F4] pb-12">
       <PhotoHero
         tour={receipt.tour}
-        eyebrow={first ? `Pura vida, ${first}!` : "Pura vida!"}
-        title="You're booked!"
-        subtitle={<><FiMail aria-hidden="true" className="mr-1 inline h-4 w-4 -translate-y-px" />Your confirmation is on its way to your email.</>}
+        eyebrow={ui.hello(first)}
+        title={ui.booked}
+        subtitle={<><FiMail aria-hidden="true" className="mr-1 inline h-4 w-4 -translate-y-px" />{ui.onItsWay}</>}
       />
 
       <div className="relative mx-auto -mt-16 max-w-lg space-y-5 px-4">
         {/* Resumen de la reserva */}
-        <section className={card + " overflow-hidden"} aria-label="Your booking">
+        <section className={card + " overflow-hidden"} aria-label={ui.yourBooking}>
           <div className="flex items-center gap-3 px-5 pt-5">
             <img src={tourImage(receipt.tour)} alt="" aria-hidden="true" width="56" height="56" className="h-14 w-14 shrink-0 rounded-2xl object-cover" />
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#3d5a3d]">Confirmed</p>
-              <h2 className="truncate text-lg font-bold text-[#2B241D]">{receipt.tour}</h2>
+              <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#3d5a3d]">{ui.confirmed}</p>
+              <h2 className="truncate text-lg font-bold text-[#2B241D]">{tourName(receipt.tour, lang)}</h2>
               <p className="text-sm text-[#6A6259]">La Fortuna, Costa Rica</p>
             </div>
           </div>
@@ -236,17 +291,17 @@ function LastDetails({ paymentId, receipt, onReceipt }) {
         <section className={card + " p-5 sm:p-6"} aria-labelledby="last-details">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 id="last-details" className="text-lg font-bold text-[#2B241D]">A couple of last details</h2>
-              <p className="mt-0.5 text-sm text-[#6A6259]">Optional. They help your guide prepare.</p>
+              <h2 id="last-details" className="text-lg font-bold text-[#2B241D]">{ui.last}</h2>
+              <p className="mt-0.5 text-sm text-[#6A6259]">{ui.lastSub}</p>
             </div>
             <SaveState state={state} />
           </div>
 
           <fieldset className="mt-6">
-            <legend className="text-sm font-bold text-[#2B241D]">Tour language</legend>
+            <legend className="text-sm font-bold text-[#2B241D]">{ui.tourLang}</legend>
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <LangOption flag={<FlagUS />} label="English" hint="Default" active={language === "en"} onClick={() => chooseLanguage("en")} />
-              <LangOption flag={<FlagES />} label="Español" hint="Spanish" active={language === "es"} onClick={() => chooseLanguage("es")} />
+              <LangOption flag={<FlagUS />} label="English" hint={ui.enHint} active={language === "en"} onClick={() => chooseLanguage("en")} />
+              <LangOption flag={<FlagES />} label="Español" hint={ui.esHint} active={language === "es"} onClick={() => chooseLanguage("es")} />
             </div>
             <div
               className={`grid transition-all duration-300 ease-out ${language === "es" ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
@@ -255,14 +310,14 @@ function LastDetails({ paymentId, receipt, onReceipt }) {
               <div className="overflow-hidden">
                 <p className="flex gap-2.5 rounded-2xl bg-amber-50 p-3.5 text-sm leading-relaxed text-amber-900 ring-1 ring-amber-200">
                   <FiInfo aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                  <span>Spanish will be the <strong>main language</strong> of your tour. Your guide may speak limited English.</span>
+                  <span>{ui.esNote}</span>
                 </p>
               </div>
             </div>
           </fieldset>
 
           <div className="mt-7">
-            <label htmlFor="notes" className="text-sm font-bold text-[#2B241D]">Anything we should know?</label>
+            <label htmlFor="notes" className="text-sm font-bold text-[#2B241D]">{ui.notes}</label>
             <textarea
               id="notes"
               rows={3}
@@ -270,7 +325,7 @@ function LastDetails({ paymentId, receipt, onReceipt }) {
               value={notes}
               onChange={(e) => changeNotes(e.target.value)}
               onBlur={flush}
-              placeholder="Description"
+              placeholder={ui.notesPh}
               className="mt-3 w-full resize-none rounded-2xl border-0 bg-[#F5F2EA] p-4 text-base leading-relaxed text-[#2B241D] ring-1 ring-transparent transition placeholder:text-[#6A6259]/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3d5a3d]"
             />
           </div>
@@ -282,15 +337,15 @@ function LastDetails({ paymentId, receipt, onReceipt }) {
             onClick={async () => { await flush(); onReceipt(); }}
             className="group flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#2f4a2f] px-6 text-base font-bold text-white shadow-[0_10px_24px_-10px_rgba(47,74,47,0.8)] transition hover:bg-[#263d26] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4a2f]"
           >
-            <FiFileText aria-hidden="true" className="h-5 w-5" /> View my receipt
+            <FiFileText aria-hidden="true" className="h-5 w-5" /> {ui.viewReceipt}
             <FiArrowRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </button>
           <Link
-            to="/"
+            to={P.home}
             onClick={flush}
             className="flex min-h-12 w-full items-center justify-center rounded-full text-sm font-bold text-[#3d5a3d] transition hover:bg-[#3d5a3d]/8"
           >
-            Back to home
+            {ui.home}
           </Link>
         </div>
       </div>
@@ -351,7 +406,8 @@ function FlagES() {
 }
 
 function SaveState({ state }) {
-  const txt = { saving: "Saving…", saved: "Saved", error: "Not saved" }[state];
+  const ui = useUI();
+  const txt = { saving: ui.saving, saved: ui.saved, error: ui.notSaved }[state];
   return (
     <span aria-live="polite" className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold transition-opacity ${txt ? "opacity-100" : "opacity-0"} ${state === "error" ? "bg-red-50 text-red-700" : "bg-[#3d5a3d]/8 text-[#3d5a3d]"}`}>
       {state === "saved" && <FiCheck aria-hidden="true" className="mr-0.5 inline h-3 w-3 -translate-y-px" strokeWidth={3} />}
@@ -363,6 +419,9 @@ function SaveState({ state }) {
 /* ───────────── Recibo ───────────── */
 
 function Receipt({ receipt, onBack }) {
+  const lang = useLang();
+  const ui = UI[lang];
+  const P = usePaths();
   const subtotal = Number.isFinite(Number(receipt.subtotal))
     ? Number(receipt.subtotal)
     : Number(receipt.pricePerPerson) * receipt.personas;
@@ -386,7 +445,7 @@ function Receipt({ receipt, onBack }) {
           onClick={onBack}
           className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 text-sm font-bold text-[#3d5a3d] transition hover:bg-[#3d5a3d]/8 print:hidden"
         >
-          <FiArrowLeft aria-hidden="true" /> Back
+          <FiArrowLeft aria-hidden="true" /> {ui.back}
         </button>
 
         <article className={card + " mt-3 overflow-hidden"}>
@@ -396,9 +455,9 @@ function Receipt({ receipt, onBack }) {
             <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#2f4a2f] via-[#2f4a2f]/40 to-transparent" />
             <div className="absolute inset-x-5 bottom-4 text-white">
               <p className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.08em] text-[#2f4a2f]">
-                <FiCheck aria-hidden="true" className="h-3 w-3" strokeWidth={3.5} /> Confirmed
+                <FiCheck aria-hidden="true" className="h-3 w-3" strokeWidth={3.5} /> {ui.confirmed}
               </p>
-              <h1 className="mt-2 text-xl font-bold leading-tight">{receipt.tour}</h1>
+              <h1 className="mt-2 text-xl font-bold leading-tight">{tourName(receipt.tour, lang)}</h1>
             </div>
           </div>
 
@@ -411,20 +470,20 @@ function Receipt({ receipt, onBack }) {
             <div className="bg-amber-50 px-5 py-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-sm font-bold text-[#2B241D]">Due on tour day</p>
-                  <p className="text-xs text-amber-900">Pay at check-in</p>
+                  <p className="text-sm font-bold text-[#2B241D]">{ui.due}</p>
+                  <p className="text-xs text-amber-900">{ui.payAtCheckin}</p>
                 </div>
                 <p className="text-3xl font-bold tabular-nums tracking-tight text-[#2B241D]">{money(balance)}</p>
               </div>
               <p className="mt-2 text-right text-xs text-[#6A6259]">
-                Paid online <span className="font-bold tabular-nums text-[#2B241D]">{money(paid)}</span>
+                {ui.paidOnline} <span className="font-bold tabular-nums text-[#2B241D]">{money(paid)}</span>
               </p>
             </div>
           ) : (
             <div className="flex items-center justify-between gap-4 bg-[#3d5a3d]/6 px-5 py-4">
               <p className="flex items-center gap-2 text-sm font-bold text-[#2B241D]">
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-[#3d5a3d] text-white"><FiCheck aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={3} /></span>
-                Paid in full
+                {ui.paidFull}
               </p>
               <p className="text-xl font-bold tabular-nums text-[#2B241D]">{money(paid)}</p>
             </div>
@@ -432,18 +491,18 @@ function Receipt({ receipt, onBack }) {
 
           {/* Lo demás, plegado */}
           <div className="divide-y divide-[#2B241D]/8 border-t border-[#2B241D]/8">
-            <Fold title="Payment details">
+            <Fold title={ui.payDetails}>
               <dl className="space-y-2 text-sm">
-                <Line label="Tour total" value={money(subtotal)} />
-                <Line label={deposit ? "Deposit paid (20%)" : "Paid online"} value={money(paid)} strong />
-                {deposit && balance > 0 && <Line label="Due on tour day" value={money(balance)} strong />}
+                <Line label={ui.tourTotal} value={money(subtotal)} />
+                <Line label={deposit ? ui.depositPaid : ui.paidOnline} value={money(paid)} strong />
+                {deposit && balance > 0 && <Line label={ui.due} value={money(balance)} strong />}
               </dl>
             </Fold>
-            <Fold title="Before you come" defaultOpen>
+            <Fold title={ui.before} defaultOpen>
               <ul className="space-y-2.5 text-sm leading-relaxed text-[#6A6259]">
                 <li className="flex gap-2.5">
                   <FiClock aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 text-[#3d5a3d]" />
-                  <span>Arrive <strong className="text-[#2B241D]">15 minutes early</strong> to check in.</span>
+                  <span>{ui.early}</span>
                 </li>
                 <li className="flex gap-2.5">
                   <FiMapPin aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 text-[#3d5a3d]" />
@@ -452,17 +511,17 @@ function Receipt({ receipt, onBack }) {
                 {receipt.tourLanguage === "es" && (
                   <li className="flex gap-2.5">
                     <FiInfo aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 text-[#3d5a3d]" />
-                    <span>Your tour will be in <strong className="text-[#2B241D]">Spanish</strong>.</span>
+                    <span>{ui.inSpanish}</span>
                   </li>
                 )}
               </ul>
             </Fold>
-            <Fold title="Reference">
+            <Fold title={ui.reference}>
               <dl className="space-y-2 text-sm">
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-[#6A6259]">Booking ID</dt>
+                  <dt className="text-[#6A6259]">{ui.bookingId}</dt>
                   <dd>
-                    <button type="button" onClick={copyId} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#F5F2EA] px-2 font-mono text-xs text-[#2B241D] transition hover:bg-[#ECE7DA]" aria-label="Copy booking ID">
+                    <button type="button" onClick={copyId} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#F5F2EA] px-2 font-mono text-xs text-[#2B241D] transition hover:bg-[#ECE7DA]" aria-label={ui.copyId}>
                       {receipt.reservaId.slice(0, 8).toUpperCase()}
                       {copied ? <FiCheck aria-hidden="true" className="h-3.5 w-3.5 text-[#3d5a3d]" /> : <FiCopy aria-hidden="true" className="h-3.5 w-3.5 text-[#6A6259]" />}
                     </button>
@@ -479,8 +538,8 @@ function Receipt({ receipt, onBack }) {
           <div className="[&>button]:min-h-14 [&>button]:rounded-full [&>button]:bg-[#2f4a2f] [&>button]:text-base [&>button]:shadow-[0_10px_24px_-10px_rgba(47,74,47,0.8)]">
             <ReceiptPDF receipt={receipt} />
           </div>
-          <Link to="/" className="flex min-h-12 w-full items-center justify-center rounded-full text-sm font-bold text-[#3d5a3d] transition hover:bg-[#3d5a3d]/8">
-            Back to home
+          <Link to={P.home} className="flex min-h-12 w-full items-center justify-center rounded-full text-sm font-bold text-[#3d5a3d] transition hover:bg-[#3d5a3d]/8">
+            {ui.home}
           </Link>
         </div>
       </div>
@@ -510,8 +569,9 @@ function Line({ label, value, strong }) {
 }
 
 function LoadingSkeleton() {
+  const ui = useUI();
   return (
-    <main className="min-h-dvh bg-[#FBF9F4]" aria-busy="true" aria-label="Loading your confirmation">
+    <main className="min-h-dvh bg-[#FBF9F4]" aria-busy="true" aria-label={ui.loadingAria}>
       <div className="h-64 bg-[#2f4a2f]" />
       <div className="mx-auto -mt-16 max-w-lg space-y-5 px-4">
         <div className={card + " h-40 motion-safe:animate-pulse"} />

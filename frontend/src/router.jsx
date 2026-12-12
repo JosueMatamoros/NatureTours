@@ -8,7 +8,7 @@ import {
 import ScrollToTop from "./ScrollToTop";
 import AdminGuard from "./router/AdminGuard";
 import { useAppShell } from "./hooks/useAppShell";
-import { PATHS, PATHS_ES } from "./seo/seoData";
+import { PATHS, PATHS_ES, FLOW_ROUTES } from "./seo/seoData";
 
 import Home from "./pages/HomePage";
 import NotFound from "./pages/NotFound";
@@ -82,6 +82,16 @@ const router = createBrowserRouter([
       { path: PATHS_ES.about, element: <LazyPage><AboutUs /></LazyPage> },
       { path: PATHS_ES.services, element: <LazyPage><ServicesPage /></LazyPage> },
       { path: PATHS_ES.contact, element: <LazyPage><ContactPage /></LazyPage> },
+      // Reserva y pago en español.
+      { path: FLOW_ROUTES.checkout.es, element: <LazyPage><Checkout /></LazyPage> },
+      { path: "/es/reseller/:resellerId", element: <LazyPage><ResellerPage /></LazyPage> },
+      { path: FLOW_ROUTES.customPayment.es, element: <LazyPage><CustomPaymentPage /></LazyPage> },
+      { path: FLOW_ROUTES.tip.es, element: <LazyPage><CustomPaymentPage kind="tip" /></LazyPage> },
+      { path: FLOW_ROUTES.service.es, element: <LazyPage><CustomPaymentPage kind="service" /></LazyPage> },
+      { path: FLOW_ROUTES.balance.es, element: <LazyPage><CustomPaymentPage kind="balance" /></LazyPage> },
+      { path: "/es/link/:linkId", element: <LazyPage><SpecialLinkPage /></LazyPage> },
+      { path: "/es/pago/:bookingId", element: <LazyPage><PaymentPage /></LazyPage> },
+      { path: "/es/reserva-exitosa/:paymentId", element: <LazyPage><Success /></LazyPage> },
 
       {
         path: "/checkout",

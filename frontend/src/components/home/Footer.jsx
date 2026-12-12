@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { FaHorse, FaWhatsapp, FaInstagram } from "react-icons/fa";
 import { FiPhone, FiMapPin } from "react-icons/fi";
 import { useLang } from "../../i18n/lang";
-import { PATHS_BY_LANG } from "../../seo/seoData";
+import { PATHS_BY_LANG, flowPath } from "../../seo/seoData";
 
 const COPY = {
   en: { tagline: "A local family sharing our horses, trails and rivers with you since day one.", find: "Find us", book: "Book your ride", credit: "Designed & developed by" },
@@ -74,7 +74,7 @@ export default function Footer() {
               </li>
               <li className="pt-1">
                 <Link
-                  to={`${"/checkout"}?tourType=2`}
+                  to={`${flowPath("checkout", lang)}?tourType=2`}
                   className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-4 py-2 text-sm font-bold text-[#0f2e22] transition hover:-translate-y-0.5 hover:bg-amber-200"
                 >
                   <FaHorse className="h-4 w-4" />

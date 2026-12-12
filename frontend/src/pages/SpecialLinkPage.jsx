@@ -6,39 +6,42 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FiCalendar, FiClock, FiUsers, FiCheckCircle } from "react-icons/fi";
 import { FiLink2 } from "react-icons/fi";
-import { TOURS } from "../data/tours";
+import { TOURS, localizeTour } from "../data/tours";
+import LanguageToggle from "../components/home/LanguageToggle";
+import { useDocumentLang, useFlow, usePaths } from "../i18n/lang";
+import { formatDateLong, formatTime, guestsText } from "../i18n/format";
+
+const UI = {
+  en: {
+    expired: "This payment link has expired",
+    expiredText: "For your security, payment links are valid for 7 days. If you still want to book or review your reservation, please contact us and we'll gladly send you a new link.",
+    visit: "Visit our website", expiredWa: "Hello, my payment link expired. Could you send me a new one?",
+    createFailed: "Could not create the booking.",
+    title: "Your private booking link", reserved: "Reserved for you", price: "Tour price", fee: "PayPal processing fee",
+    paid: "This booking is already paid", creating: "Creating booking...", cont: "Continue to payment",
+    deposit: "You can pay in full or a 20% deposit on the next step", wa: "Hello, I have a question about my booking link.",
+  },
+  es: {
+    expired: "Este link de pago venció",
+    expiredText: "Por tu seguridad, los links de pago valen por 7 días. Si todavía quieres reservar o revisar tu reserva, escríbenos y con gusto te enviamos uno nuevo.",
+    visit: "Visitar nuestro sitio", expiredWa: "Hola, mi link de pago venció. ¿Me pueden enviar uno nuevo?",
+    createFailed: "No se pudo crear la reserva.",
+    title: "Tu link privado de reserva", reserved: "Reservado para ti", price: "Precio del tour", fee: "Comisión de PayPal",
+    paid: "Esta reserva ya está pagada", creating: "Creando la reserva...", cont: "Continuar al pago",
+    deposit: "En el siguiente paso puedes pagar todo o un adelanto del 20%", wa: "Hola, tengo una pregunta sobre mi link de reserva.",
+  },
+};
 import TourOverviewCard from "../components/checkout/TourOverviewCard";
 import WhatsAppButton from "../components/ui/WhatsAppButton";
 import { getSpecialLink, bookSpecialLink } from "../../services/special-links.api";
 
 const fmt = (n) => `$${Number(n ?? 0).toFixed(2)}`;
 
-function formatDate(ymd) {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return new Date(y, m - 1, d, 12).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatTime(hm) {
-  const [h, m] = hm.split(":").map(Number);
-  if (h === 12 && m === 0) return "12:00 MD";
-  const suffix = h >= 12 ? "PM" : "AM";
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${suffix}`;
-}
-
-function guestsText(l) {
-  const parts = [`${l.adults} adult${l.adults === 1 ? "" : "s"}`];
-  if (l.children > 0) parts.push(`${l.children} child${l.children === 1 ? "" : "ren"}`);
-  if (l.babies > 0) parts.push(`${l.babies} bab${l.babies === 1 ? "y" : "ies"}`);
-  return parts.join(" · ");
-}
-
 // Link vencido (pasó la semana), desactivado o inexistente: un solo mensaje.
 function LinkExpired() {
+  const lang = useDocumentLang();
+  const ui = UI[lang];
+  const P = usePaths();
   return (
     <main className="flex min-h-screen items-center justify-center bg-linear-to-b from-emerald-50 via-white to-white px-6 py-16">
       <div className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 text-center shadow-[0_20px_50px_rgba(15,23,42,0.06)]">
@@ -46,19 +49,15 @@ function LinkExpired() {
           <FiLink2 className="h-8 w-8" />
         </span>
         <p className="mt-5 text-xs font-semibold uppercase tracking-[0.25em] text-emerald-600">Nature Tours La Fortuna</p>
-        <h1 className="mt-2 text-2xl font-bold text-gray-900">This payment link has expired</h1>
+        <h1 className="mt-2 text-2xl font-bold text-gray-900">{ui.expired}</h1>
         <p className="mt-3 text-sm leading-relaxed text-gray-600">
-          For your security, payment links are valid for 7 days. If you still want to book
-          or review your reservation, please contact us and we'll gladly send you a new link.
+          {ui.expiredText}
         </p>
-        <p className="mt-4 border-t border-gray-100 pt-4 text-sm leading-relaxed text-gray-500">
-          Este link de pago ha vencido. Los links son válidos por 7 días; escríbenos y con gusto te enviamos uno nuevo.
-        </p>
-        <a href="/" className="mt-6 inline-block rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700">
-          Visit our website
+        <a href={P.home} className="mt-6 inline-block rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700">
+          {ui.visit}
         </a>
       </div>
-      <WhatsAppButton message="Hello, my payment link expired. Could you send me a new one?" />
+      <WhatsAppButton message={ui.expiredWa} />
     </main>
   );
 }
@@ -66,6 +65,9 @@ function LinkExpired() {
 export default function SpecialLinkPage() {
   const { linkId } = useParams();
   const navigate = useNavigate();
+  const lang = useDocumentLang();
+  const ui = UI[lang];
+  const flow = useFlow();
 
   const [link, setLink] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -97,10 +99,10 @@ export default function SpecialLinkPage() {
     try {
       setBooking(true);
       const data = await bookSpecialLink(linkId);
-      if (!data?.id) throw new Error("Could not create the booking.");
-      navigate(`/payment/${data.id}`, { state: { backTo: `/link/${linkId}` } });
+      if (!data?.id) throw new Error(ui.createFailed);
+      navigate(flow("payment", data.id), { state: { backTo: flow("link", linkId) } });
     } catch (e) {
-      setError(e?.message || "Could not create the booking.");
+      setError(lang === "es" ? ui.createFailed : e?.message || ui.createFailed);
     } finally {
       setBooking(false);
     }
@@ -116,18 +118,21 @@ export default function SpecialLinkPage() {
 
   if (notFound || !link) return <LinkExpired />;
 
-  const tour = TOURS[link.tourId];
+  const tour = localizeTour(TOURS[link.tourId], lang);
 
   return (
     <div>
       <header className="border-b border-gray-100 bg-white">
-        <div className="mx-auto max-w-6xl px-6 py-4">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
+          <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-600">
             Nature Tours La Fortuna
           </p>
           <h1 className="text-xl font-bold text-gray-900 md:text-2xl">
-            Your private booking link
+            {ui.title}
           </h1>
+          </div>
+          <LanguageToggle />
         </div>
       </header>
 
@@ -139,32 +144,32 @@ export default function SpecialLinkPage() {
             <h3 className="text-lg font-semibold text-gray-900">
               {tour?.name ?? link.tourName}
             </h3>
-            <p className="text-xs text-gray-500">Reserved for you</p>
+            <p className="text-xs text-gray-500">{ui.reserved}</p>
           </div>
 
           <div className="space-y-5 px-6 py-6">
             <ul className="space-y-3 text-sm text-gray-700">
               <li className="flex items-center gap-3">
                 <FiCalendar className="h-4 w-4 text-emerald-600" />
-                {formatDate(link.tourDate)}
+                {formatDateLong(link.tourDate, lang)}
               </li>
               <li className="flex items-center gap-3">
                 <FiClock className="h-4 w-4 text-emerald-600" />
-                {formatTime(link.startTime)}
+                {formatTime(link.startTime, lang)}
               </li>
               <li className="flex items-center gap-3">
                 <FiUsers className="h-4 w-4 text-emerald-600" />
-                {guestsText(link)}
+                {guestsText(link, lang)}
               </li>
             </ul>
 
             <section className="rounded-xl bg-gray-50 px-4 py-4 text-sm">
               <div className="flex justify-between text-gray-600">
-                <span>Tour price</span>
+                <span>{ui.price}</span>
                 <span className="font-medium text-gray-900">{fmt(link.subtotal)}</span>
               </div>
               <div className="mt-2 flex justify-between text-gray-600">
-                <span>PayPal processing fee</span>
+                <span>{ui.fee}</span>
                 <span className="font-medium text-gray-900">{fmt(link.fee)}</span>
               </div>
               <div className="mt-3 flex justify-between border-t border-gray-200 pt-3 text-base font-semibold">
@@ -176,7 +181,7 @@ export default function SpecialLinkPage() {
             {link.used ? (
               <p className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 py-3 text-sm font-semibold text-emerald-700">
                 <FiCheckCircle className="h-4 w-4" />
-                This booking is already paid
+                {ui.paid}
               </p>
             ) : (
               <button
@@ -185,7 +190,7 @@ export default function SpecialLinkPage() {
                 onClick={handleContinue}
                 className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {booking ? "Creating booking..." : "Continue to payment"}
+                {booking ? ui.creating : ui.cont}
               </button>
             )}
 
@@ -194,7 +199,7 @@ export default function SpecialLinkPage() {
             ) : (
               !link.used && (
                 <p className="text-center text-xs text-gray-400">
-                  You can pay in full or a 20% deposit on the next step
+                  {ui.deposit}
                 </p>
               )
             )}
@@ -202,7 +207,7 @@ export default function SpecialLinkPage() {
         </aside>
       </div>
 
-      <WhatsAppButton message="Hello, I have a question about my booking link." />
+      <WhatsAppButton message={ui.wa} />
     </div>
   );
 }

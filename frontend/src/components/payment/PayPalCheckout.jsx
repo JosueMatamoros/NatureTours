@@ -3,6 +3,7 @@ import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import { useState } from "react";
 import { upsertCustomer } from "../../../services/customers.api";
 import { validateBooking } from "../../../services/bookings.api";
+import { useLang } from "../../i18n/lang";
 
 const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID;
 
@@ -18,10 +19,11 @@ export default function PayPalCheckout({
   onTimeout,
 }) {
   const [status, setStatus] = useState("idle");
+  const es = useLang() === "es";
 
   if (!PAYPAL_CLIENT_ID) {
     console.error("PayPal Client ID not defined");
-    return <p>Payment configuration error</p>;
+    return <p>{es ? "Error en la configuración del pago" : "Payment configuration error"}</p>;
   }
 
   return (
@@ -31,6 +33,8 @@ export default function PayPalCheckout({
           clientId: PAYPAL_CLIENT_ID,
           currency: "USD",
           intent: "capture",
+          // Botones de PayPal en español en /es/... (es_XC = Latinoamérica).
+          ...(es && { locale: "es_XC" }),
         }}
       >
         <PayPalButtons

@@ -19,6 +19,45 @@ import { createPayment } from "../../services/payments.api";
 import CancelBookingModal from "../components/ui/CancelBookingModal";
 import { expireBooking } from "../../services/bookings.api";
 import TimeoutModal from "../components/ui/TimeoutModal";
+import { useDocumentLang, useFlow } from "../i18n/lang";
+import { PATHS_BY_LANG } from "../seo/seoData";
+
+const UI = {
+  en: {
+    loadFailed: "We couldn't load the booking", loading: "Loading booking...",
+    title: "Complete Your Booking", secure: "Secure and encrypted payment", exit: "Leave payment",
+    contact: "Contact details", contactSub: "Enter your information to receive the confirmation",
+    blockedFull: "Complete your details to enable payment", blockedDeposit: "Complete your details to enable the deposit",
+    avoidFee: "Prefer to avoid the PayPal fee?",
+    avoidFeeText: <>You can make a <span className="font-semibold">partial reservation</span> and pay the remaining balance in cash on the day of the tour. This way, no PayPal fee will be applied.</>,
+    depositTitle: "Tour deposit (20%)",
+    depositText: (amt) => <>Only the <span className="font-semibold">20%</span> <span className="font-semibold">({amt})</span> will be charged with no additional fees. The remaining balance is paid in cash on the day of the tour.</>,
+    depositDesc: "20% deposit",
+    summary: "Order summary", summarySub: "Breakdown of your booking",
+    agree: "By completing this transaction, you agree to our", terms: "Cancellation Terms",
+    savedTitle: "Your payment went through",
+    savedText: <>We received your payment but couldn&apos;t show the confirmation. <strong>Please don&apos;t pay again.</strong> Your booking is being confirmed and you&apos;ll get an email shortly.</>,
+    savedWa: (id) => `Hi! I paid my booking but didn't see the confirmation. PayPal ID: ${id}`,
+    whatsapp: "Message us on WhatsApp",
+  },
+  es: {
+    loadFailed: "No pudimos cargar la reserva", loading: "Cargando la reserva...",
+    title: "Completa tu reserva", secure: "Pago seguro y cifrado", exit: "Salir del pago",
+    contact: "Datos de contacto", contactSub: "Escribe tus datos para recibir la confirmación",
+    blockedFull: "Completa tus datos para habilitar el pago", blockedDeposit: "Completa tus datos para habilitar el adelanto",
+    avoidFee: "¿Prefieres no pagar la comisión de PayPal?",
+    avoidFeeText: <>Puedes hacer una <span className="font-semibold">reserva con adelanto</span> y pagar el resto en efectivo el día del tour. Así no se aplica la comisión de PayPal.</>,
+    depositTitle: "Adelanto del tour (20%)",
+    depositText: (amt) => <>Solo se cobra el <span className="font-semibold">20%</span> <span className="font-semibold">({amt})</span>, sin cargos adicionales. El resto se paga en efectivo el día del tour.</>,
+    depositDesc: "Adelanto 20%",
+    summary: "Resumen del pedido", summarySub: "Detalle de tu reserva",
+    agree: "Al completar esta transacción aceptas nuestra", terms: "Política de cancelación",
+    savedTitle: "Tu pago se realizó",
+    savedText: <>Recibimos tu pago, pero no pudimos mostrar la confirmación. <strong>Por favor no pagues otra vez.</strong> Tu reserva se está confirmando y en un momento te llega un correo.</>,
+    savedWa: (id) => `¡Hola! Pagué mi reserva pero no vi la confirmación. ID de PayPal: ${id}`,
+    whatsapp: "Escríbenos por WhatsApp",
+  },
+};
 
 const HOLD_WINDOW_MS = 20 * 60 * 1000;
 
@@ -26,9 +65,13 @@ export default function PaymentPage() {
   const { bookingId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const lang = useDocumentLang();
+  const ui = UI[lang];
+  const flow = useFlow();
+  const P = PATHS_BY_LANG[lang];
   // A dónde volver al salir: el carrito de donde vino (normal o de reseller).
   // Sin ese estado (ej. entrada directa al link), se cae al listado de tours.
-  const backTo = location.state?.backTo ?? "/horseback-riding-la-fortuna";
+  const backTo = location.state?.backTo ?? P.horseback;
 
   const [booking, setBooking] = useState(null);
   const [loadingBooking, setLoadingBooking] = useState(true);
@@ -85,7 +128,7 @@ export default function PaymentPage() {
 
   useEffect(() => {
     if (!bookingId) {
-      navigate("/", { replace: true });
+      navigate(P.home, { replace: true });
       return;
     }
 
@@ -109,9 +152,9 @@ export default function PaymentPage() {
       } catch (e) {
         console.error("Error loading booking:", e);
         const msg =
-          e?.response?.data?.message ||
-          e?.message ||
-          "No se pudo cargar la reserva";
+          lang === "es"
+            ? ui.loadFailed
+            : e?.response?.data?.message || e?.message || ui.loadFailed;
 
         if (!cancelled) setBookingError(msg);
       } finally {
@@ -122,7 +165,7 @@ export default function PaymentPage() {
     return () => {
       cancelled = true;
     };
-  }, [bookingId, navigate]);
+  }, [bookingId, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const currency = "USD";
 
@@ -242,7 +285,7 @@ export default function PaymentPage() {
   if (loadingBooking) {
     return (
       <main className="min-h-screen bg-white grid place-items-center px-6">
-        <p className="text-gray-600">Loading booking...</p>
+        <p className="text-gray-600">{ui.loading}</p>
       </main>
     );
   }
@@ -264,11 +307,11 @@ export default function PaymentPage() {
       <header className="px-6 pt-10 pb-10">
         <div className="mx-auto max-w-6xl text-center">
           <h1 className="text-3xl font-bold text-gray-900">
-            Complete Your Booking
+            {ui.title}
           </h1>
           <p className="mt-2 flex items-center justify-center gap-2 text-sm text-gray-500">
             <FiLock className="h-4 w-4" />
-            Secure and encrypted payment
+            {ui.secure}
           </p>
 
         </div>
@@ -277,11 +320,11 @@ export default function PaymentPage() {
         open={showTimeout}
         onClose={() => {
           setShowTimeout(false);
-          navigate("/horseback-riding-la-fortuna", { replace: true });
+          navigate(P.horseback, { replace: true });
         }}
         onHelp={() => {
           setShowTimeout(false);
-          navigate("/contact");
+          navigate(P.contact);
         }}
       />
 
@@ -323,6 +366,8 @@ export default function PaymentPage() {
               <button
                 type="button"
                 onClick={() => openExitModal(null)}
+                aria-label={ui.exit}
+                title={ui.exit}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-red-200 text-red-600 hover:text-red-700 hover:border-red-300 shadow-sm transition focus:outline-none focus:ring-2 focus:ring-red-500/30"
               >
                 <TbLogout2 className="h-5 w-5" />
@@ -337,14 +382,14 @@ export default function PaymentPage() {
 
             <div className="px-8 pt-7 pb-5  ">
               <h2 className="text-xl font-semibold text-gray-900 ">
-                Contact details
+                {ui.contact}
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Enter your information to receive the confirmation
+                {ui.contactSub}
               </p>
             </div>
 
-            {saveError && <PaymentSaveError paypalId={saveError} />}
+            {saveError && <PaymentSaveError paypalId={saveError} ui={ui} />}
 
             <ContactForm
               fullName={fullName}
@@ -370,7 +415,7 @@ export default function PaymentPage() {
                 amount={total}
                 description={descriptionText}
                 bookingId={bookingId}
-                blockedText="Complete your details to enable payment"
+                blockedText={ui.blockedFull}
                 customerPayload={{
                   name: fullName,
                   email,
@@ -398,7 +443,7 @@ export default function PaymentPage() {
                     if (!res?.ok || !res?.id)
                       throw new Error("Payment not saved");
 
-                    navigate(`/success/${res.id}`, { replace: true });
+                    navigate(flow("success", res.id), { replace: true });
                   } catch (e) {
                     // PayPal YA cobró: no se reactiva el botón (evita cobro doble).
                     // El webhook lo registra de respaldo; el cliente ve su ID.
@@ -416,13 +461,10 @@ export default function PaymentPage() {
 
                   <div className="flex-1">
                     <h3 className="text-base font-semibold text-emerald-900">
-                      Prefer to avoid the PayPal fee?
+                      {ui.avoidFee}
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-emerald-800">
-                      You can make a{" "}
-                      <span className="font-semibold">partial reservation</span>{" "}
-                      and pay the remaining balance in cash on the day of the
-                      tour. This way, no PayPal fee will be applied.
+                      {ui.avoidFeeText}
                     </p>
                   </div>
                 </div>
@@ -435,15 +477,10 @@ export default function PaymentPage() {
                 <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
                   <div className="px-6 pt-6 pb-2">
                     <h3 className="text-lg font-semibold text-gray-900">
-                      Tour deposit (20%)
+                      {ui.depositTitle}
                     </h3>
                     <p className="mt-1 text-sm text-gray-600">
-                      Only the <span className="font-semibold">20%</span>{" "}
-                      <span className="font-semibold">
-                        ({fmt(depositAmount)})
-                      </span>{" "}
-                      will be charged with no additional fees. The remaining
-                      balance is paid in cash on the day of the tour.
+                      {ui.depositText(fmt(depositAmount))}
                     </p>
                   </div>
 
@@ -452,7 +489,7 @@ export default function PaymentPage() {
                       mode="deposit"
                       mustBlockPay={!isFormValid}
                       amount={depositAmount}
-                      description={`20% deposit – ${descriptionText}`}
+                      description={`${ui.depositDesc} – ${descriptionText}`}
                       bookingId={bookingId}
                       customerPayload={{
                         name: fullName,
@@ -481,7 +518,7 @@ export default function PaymentPage() {
                           if (!res?.ok || !res?.id)
                             throw new Error("Payment not saved");
 
-                          navigate(`/success/${res.id}`, { replace: true });
+                          navigate(flow("success", res.id), { replace: true });
                         } catch (e) {
                           // PayPal YA cobró: no se reactiva el botón (evita cobro doble).
                           // El webhook lo registra de respaldo; el cliente ve su ID.
@@ -489,7 +526,7 @@ export default function PaymentPage() {
                           setSaveError(summary.paypalCaptureId || summary.paypalOrderId || "—");
                         }
                       }}
-                      blockedText="Complete your details to enable the deposit"
+                      blockedText={ui.blockedDeposit}
                     />
                   </div>
                 </div>
@@ -501,10 +538,10 @@ export default function PaymentPage() {
           <aside className="rounded-2xl border border-gray-200 bg-white shadow-sm">
             <div className="px-8 pt-7 pb-5">
               <h2 className="text-xl font-semibold text-gray-900 ">
-                Order summary
+                {ui.summary}
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Breakdown of your booking
+                {ui.summarySub}
               </p>
             </div>
 
@@ -537,13 +574,13 @@ export default function PaymentPage() {
               />
 
               <p className="mt-6 text-center text-xs text-gray-400">
-                By completing this transaction, you agree to our{" "}
+                {ui.agree}{" "}
                 <button
                   type="button"
                   onClick={() => setShowCancellationTerms(true)}
                   className="font-medium text-gray-500 underline underline-offset-2 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 rounded"
                 >
-                  Cancellation Terms
+                  {ui.terms}
                 </button>
               </p>
 
@@ -576,24 +613,23 @@ async function savePaymentWithRetry(payload, tries = 3) {
 
 // PayPal cobró pero no se pudo confirmar aquí: el cliente NO debe pagar otra
 // vez. El webhook de PayPal registra la reserva de respaldo.
-function PaymentSaveError({ paypalId }) {
+function PaymentSaveError({ paypalId, ui }) {
   return (
     <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-5" role="alertdialog" aria-modal="true" aria-labelledby="pay-save-title">
       <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
-        <h2 id="pay-save-title" className="text-lg font-bold text-gray-900">Your payment went through</h2>
+        <h2 id="pay-save-title" className="text-lg font-bold text-gray-900">{ui.savedTitle}</h2>
         <p className="mt-2 text-sm leading-relaxed text-gray-600">
-          We received your payment but couldn&apos;t show the confirmation. <strong>Please don&apos;t pay again.</strong> Your booking is being
-          confirmed and you&apos;ll get an email shortly.
+          {ui.savedText}
         </p>
         <p className="mt-4 text-xs text-gray-500">PayPal ID</p>
         <p className="mt-1 break-all rounded-xl bg-gray-50 px-3 py-2 font-mono text-sm text-gray-900">{paypalId}</p>
         <a
-          href={`https://wa.me/50661824352?text=${encodeURIComponent(`Hi! I paid my booking but didn't see the confirmation. PayPal ID: ${paypalId}`)}`}
+          href={`https://wa.me/50661824352?text=${encodeURIComponent(ui.savedWa(paypalId))}`}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-5 flex min-h-12 items-center justify-center rounded-full bg-[#25D366] px-5 text-sm font-bold text-white"
         >
-          Message us on WhatsApp
+          {ui.whatsapp}
         </a>
       </div>
     </div>

@@ -3,23 +3,69 @@ import { FiUsers, FiCalendar, FiClock } from "react-icons/fi";
 import GuestCounterRow from "../ui/GuestCounterRow";
 import BookingCalendar from "./BookingCalendar";
 import { useNavigate } from "react-router-dom";
+import { useLang, useFlow } from "../../i18n/lang";
+
+// Textos de la tarjeta de reserva en los dos idiomas.
+const UI = {
+  en: {
+    until: (t) => `until ${t}`,
+    closed: "Closed", soldOut: "Sold out", notEnough: "Not enough spots", closingSoon: "Closing soon", almostFull: "Almost full", available: "Available",
+    sunsetSameDay: "The 6 PM ride can be booked the same day only until 3 PM.",
+    leadTime: "Bookings must be made at least 2 hours in advance.",
+    justFilled: "Sorry, that time just filled up. Please pick another time or date.",
+    createFailed: "We couldn't create the booking. Please try again.",
+    title: "Book Tour", perAdult: "/ adult",
+    kidsLine: (p) => `Kids (4–12) $${p} · Babies free`, sunsetOnly: "6 PM ride · adults only",
+    pickDate: "Select a date", pickTime: "Select a time",
+    sunsetSlot: (x) => `+$${x} · Adults only`,
+    sunsetNote: (p) => `6 PM ride: $${p} per adult. Adults only (ages 12+). Same-day bookings close at 3 PM.`,
+    guests: "Guests", adults: "Adults", adultAges: (sunset) => (sunset ? "Ages 12+" : "Ages 13+"),
+    children: "Children", childAges: (p) => `Ages 4–12 · $${p}`, notAt6: "Not available at 6 PM",
+    babies: "Babies", babyAges: "Under 4 · Free, rides with an adult",
+    kidsWelcome: "Traveling with kids? They are welcome on the 8 AM, 12 PM and 3 PM rides.",
+    adultN: (n) => (n === 1 ? "adult" : "adults"), childN: (n) => (n === 1 ? "child" : "children"), babyN: (n) => (n === 1 ? "baby" : "babies"),
+    free: "Free", checking: "Checking availability...", confirm: "Confirm Booking", noCharge: "You won't be charged yet",
+  },
+  es: {
+    until: (t) => `hasta las ${t}`,
+    closed: "Cerrado", soldOut: "Agotado", notEnough: "No hay espacio suficiente", closingSoon: "Cierra pronto", almostFull: "Casi lleno", available: "Disponible",
+    sunsetSameDay: "La cabalgata de las 6 p. m. se puede reservar el mismo día solo hasta las 3 p. m.",
+    leadTime: "Las reservas se hacen con al menos 2 horas de anticipación.",
+    justFilled: "Lo sentimos, ese horario se acaba de llenar. Elige otra hora u otra fecha.",
+    createFailed: "No pudimos crear la reserva. Inténtalo de nuevo.",
+    title: "Reservar tour", perAdult: "/ adulto",
+    kidsLine: (p) => `Niños (4–12) $${p} · Bebés gratis`, sunsetOnly: "Cabalgata de las 6 p. m. · solo adultos",
+    pickDate: "Elige una fecha", pickTime: "Elige una hora",
+    sunsetSlot: (x) => `+$${x} · Solo adultos`,
+    sunsetNote: (p) => `Cabalgata de las 6 p. m.: $${p} por adulto. Solo adultos (12 años o más). El mismo día se reserva hasta las 3 p. m.`,
+    guests: "Personas", adults: "Adultos", adultAges: (sunset) => (sunset ? "12 años o más" : "13 años o más"),
+    children: "Niños", childAges: (p) => `De 4 a 12 años · $${p}`, notAt6: "No disponible a las 6 p. m.",
+    babies: "Bebés", babyAges: "Menores de 4 · Gratis, van con un adulto",
+    kidsWelcome: "¿Viajas con niños? Son bienvenidos en las cabalgatas de las 8 a. m., 12 m. y 3 p. m.",
+    adultN: (n) => (n === 1 ? "adulto" : "adultos"), childN: (n) => (n === 1 ? "niño" : "niños"), babyN: (n) => (n === 1 ? "bebé" : "bebés"),
+    free: "Gratis", checking: "Revisando disponibilidad...", confirm: "Confirmar reserva", noCharge: "Todavía no se te cobra nada",
+  },
+};
+
+// Hora de cada horario en español ("8:00 AM" → "8:00 a. m.").
+const TIME_ES = { "8:00 AM": "8:00 a. m.", "10:00 AM": "10:00 a. m.", "12:00 PM": "12:00 m.", "2:00 PM": "2:00 p. m.", "3:00 PM": "3:00 p. m.", "5:00 PM": "5:00 p. m.", "6:00 PM": "6:00 p. m.", "8:00 PM": "8:00 p. m.", "10:00 PM": "10:00 p. m." };
 import { createBooking } from "../../../services/bookings.api";
 import { getAvailabilityBlocked } from "../../../services/availability.api";
 
 // Tour 1 (Night Walk): slots fijos PM
 const fixedSlotsTour1 = [
-  { id: 1, startTime: "18:00", time: "6:00 PM", until: "until 8:00 PM" },
-  { id: 2, startTime: "20:00", time: "8:00 PM", until: "until 10:00 PM" },
+  { id: 1, startTime: "18:00", time: "6:00 PM", until: "8:00 PM" },
+  { id: 2, startTime: "20:00", time: "8:00 PM", until: "10:00 PM" },
 ];
 
 // Tour 2 (cabalgata). El de las 6 PM cuesta $20 más por adulto, es solo
 // para adultos y el mismo día se vende solo hasta las 3 PM.
 const SUNSET_EXTRA = 20;
 const fixedSlotsTour2 = [
-  { id: 1, startTime: "08:00", time: "8:00 AM", until: "until 10:00 AM" },
-  { id: 2, startTime: "12:00", time: "12:00 PM", until: "until 2:00 PM" },
-  { id: 3, startTime: "15:00", time: "3:00 PM", until: "until 5:00 PM" },
-  { id: 4, startTime: "18:00", time: "6:00 PM", until: "until 8:00 PM", sunset: true, cutoff: "15:00", capacity: 8 },
+  { id: 1, startTime: "08:00", time: "8:00 AM", until: "10:00 AM" },
+  { id: 2, startTime: "12:00", time: "12:00 PM", until: "2:00 PM" },
+  { id: 3, startTime: "15:00", time: "3:00 PM", until: "5:00 PM" },
+  { id: 4, startTime: "18:00", time: "6:00 PM", until: "8:00 PM", sunset: true, cutoff: "15:00", capacity: 8 },
 ];
 
 const MIN_BOOKING_LEAD_TIME_MS = 2 * 60 * 60 * 1000;
@@ -90,6 +136,10 @@ export default function ReserveTourCard({ tour, reseller = null }) {
   }, []);
 
   const navigate = useNavigate();
+  const lang = useLang();
+  const ui = UI[lang];
+  const flow = useFlow();
+  const hora = (t) => (lang === "es" ? TIME_ES[t] ?? t : t);
   const tourId = Number(tour?.id);
 
   // Descuento del reseller: (30 - commission)%. Sin reseller no hay descuento.
@@ -216,14 +266,14 @@ export default function ReserveTourCard({ tour, reseller = null }) {
 
   function slotState(t) {
     if (!selectedDate) return { disabled: true, label: "" };
-    if (isSlotClosed(selectedDate, t)) return { disabled: true, label: "Closed", tone: "off" };
-    if (blockedSlotsForSelectedDay.has(t.startTime)) return { disabled: true, label: "Sold out", tone: "off" };
+    if (isSlotClosed(selectedDate, t)) return { disabled: true, label: ui.closed, tone: "off" };
+    if (blockedSlotsForSelectedDay.has(t.startTime)) return { disabled: true, label: ui.soldOut, tone: "off" };
     const left = remainingFor(selectedDate, t.startTime);
-    if (left === 0) return { disabled: true, label: "Sold out", tone: "off" };
-    if (left != null && left < seats) return { disabled: true, label: "Not enough spots", tone: "off" };
-    if (isClosingSoon(selectedDate, t)) return { disabled: false, label: "Closing soon", tone: "soon" };
-    if (left != null && left <= ALMOST_FULL_AT) return { disabled: false, label: "Almost full", tone: "low" };
-    return { disabled: false, label: "Available", tone: "ok" };
+    if (left === 0) return { disabled: true, label: ui.soldOut, tone: "off" };
+    if (left != null && left < seats) return { disabled: true, label: ui.notEnough, tone: "off" };
+    if (isClosingSoon(selectedDate, t)) return { disabled: false, label: ui.closingSoon, tone: "soon" };
+    if (left != null && left <= ALMOST_FULL_AT) return { disabled: false, label: ui.almostFull, tone: "low" };
+    return { disabled: false, label: ui.available, tone: "ok" };
   }
 
   const selectedState = selectedSlot ? slotState(selectedSlot) : null;
@@ -266,8 +316,8 @@ export default function ReserveTourCard({ tour, reseller = null }) {
     if (isSlotClosed(selectedDate, selectedSlot)) {
       setError(
         selectedSlot.sunset
-          ? "The 6 PM ride can be booked the same day only until 3 PM."
-          : "Bookings must be made at least 2 hours in advance."
+          ? ui.sunsetSameDay
+          : ui.leadTime
       );
       return;
     }
@@ -283,7 +333,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
         const left = day?.slotRemaining?.[selectedSlot.startTime];
         const blocked = (day?.blocked ?? []).includes(selectedSlot.startTime);
         if (blocked || (left != null && Number(left) < seats)) {
-          setError("Sorry, that time just filled up. Please pick another time or date.");
+          setError(ui.justFilled);
           loadMonthAvailability(new Date(`${selectedDate}T12:00:00`), { fresh: true });
           return;
         }
@@ -307,12 +357,12 @@ export default function ReserveTourCard({ tour, reseller = null }) {
       }
 
       // El botón de salir en PaymentPage regresa aquí (carrito), no al home.
-      const backTo = reseller?.id ? `/reseller/${reseller.id}` : `/checkout?tourType=${tourId}`;
-      navigate(`/payment/${newBookingId}`, { state: { backTo } });
+      const backTo = reseller?.id ? flow("reseller", reseller.id) : `${flow("checkout")}?tourType=${tourId}`;
+      navigate(flow("payment", newBookingId), { state: { backTo } });
     } catch (e) {
       console.error("Booking error:", e?.response?.status, e?.response?.data);
       const backendMsg = e?.response?.data?.message || e?.response?.data?.error?.message || null;
-      setError(backendMsg || e?.message || "No se pudo crear la reserva.");
+      setError(lang === "es" ? ui.createFailed : backendMsg || e?.message || ui.createFailed);
     } finally {
       setLoading(false);
     }
@@ -324,22 +374,22 @@ export default function ReserveTourCard({ tour, reseller = null }) {
   return (
     <aside className="w-full h-fit mt-4 overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-[0_10px_35px_rgba(6,78,59,0.10)] md:mt-0 md:max-w-sm">
       <div className="flex items-end justify-between bg-gradient-to-br from-emerald-50 to-white px-5 pb-3 pt-4">
-        <h3 className="text-lg font-bold text-gray-900">Book Tour</h3>
+        <h3 className="text-lg font-bold text-gray-900">{ui.title}</h3>
         <div className="text-right">
           <div className="flex items-baseline justify-end gap-1">
             {discountPct > 0 && (
               <span className="text-sm text-gray-500 line-through decoration-red-500 decoration-2">${tour.price}</span>
             )}
             <span key={adultPriceNow} className="nt-pop inline-block text-2xl font-bold text-emerald-600">${fmtPrice(adultPriceNow)}</span>
-            <span className="text-sm text-gray-500">/ adult</span>
+            <span className="text-sm text-gray-500">{ui.perAdult}</span>
           </div>
           {childPrice !== adultPrice && (
             <Plegable abierto={!isSunsetSelected}>
-              <p className="text-[11px] text-gray-500">Kids (4–12) ${fmtPrice(childPrice)} · Babies free</p>
+              <p className="text-[11px] text-gray-500">{ui.kidsLine(fmtPrice(childPrice))}</p>
             </Plegable>
           )}
           <Plegable abierto={isSunsetSelected}>
-            <p className="text-[11px] font-medium text-amber-700">6 PM ride · adults only</p>
+            <p className="text-[11px] font-medium text-amber-700">{ui.sunsetOnly}</p>
           </Plegable>
         </div>
       </div>
@@ -348,7 +398,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
         <section className="space-y-2">
           <label className="flex items-center gap-2 text-sm font-semibold text-gray-800">
             <FiCalendar className="h-4 w-4 text-emerald-600" />
-            Select a date
+            {ui.pickDate}
           </label>
           <BookingCalendar
             selected={selectedDate}
@@ -367,7 +417,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
           <section key={selectedDate} className="nt-fade-in space-y-2">
             <label className="flex items-center gap-2 text-sm font-semibold text-gray-800">
               <FiClock className="h-4 w-4 text-emerald-600" />
-              Select a time
+              {ui.pickTime}
             </label>
 
             <div className="grid grid-cols-2 gap-2">
@@ -394,10 +444,10 @@ export default function ReserveTourCard({ tour, reseller = null }) {
                     ].join(" ")}
                   >
                     <span className={["text-[15px] font-bold leading-tight", st.disabled ? "text-gray-400" : "text-gray-900"].join(" ")}>
-                      {t.time}
+                      {hora(t.time)}
                     </span>
                     <span className="text-[11px] text-gray-500">
-                      {t.sunset ? `+$${SUNSET_EXTRA} · Adults only` : t.until}
+                      {t.sunset ? ui.sunsetSlot(SUNSET_EXTRA) : ui.until(hora(t.until))}
                     </span>
                     {st.label && (
                       <span className={["mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold", toneText[st.tone]].join(" ")}>
@@ -412,7 +462,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
 
             {isSunsetSelected && (
               <p className="nt-fade-in rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-800">
-                6 PM ride: ${fmtPrice(sunsetPrice)} per adult. Adults only (ages 12+). Same-day bookings close at 3 PM.
+                {ui.sunsetNote(fmtPrice(sunsetPrice))}
               </p>
             )}
 
@@ -422,13 +472,13 @@ export default function ReserveTourCard({ tour, reseller = null }) {
         <section className="space-y-2">
           <label className="flex items-center gap-2 text-sm font-semibold text-gray-800">
             <FiUsers className="h-4 w-4 text-emerald-600" />
-            Guests
+            {ui.guests}
           </label>
 
           <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
             <GuestCounterRow
-              label="Adults"
-              sublabel={`${isSunsetSelected ? "Ages 12+" : "Ages 13+"} · $${fmtPrice(adultPriceNow)}`}
+              label={ui.adults}
+              sublabel={`${ui.adultAges(isSunsetSelected)} · $${fmtPrice(adultPriceNow)}`}
               value={adults}
               onDecrease={() => setAdults((a) => Math.max(1, a - 1))}
               onIncrease={() => setAdults((a) => a + 1)}
@@ -439,8 +489,8 @@ export default function ReserveTourCard({ tour, reseller = null }) {
             <Plegable abierto={!isSunsetSelected}>
               <div className="border-t border-gray-100">
             <GuestCounterRow
-              label="Children"
-              sublabel={isSunsetSelected ? "Not available at 6 PM" : `Ages 4–12 · $${fmtPrice(childPrice)}`}
+              label={ui.children}
+              sublabel={isSunsetSelected ? ui.notAt6 : ui.childAges(fmtPrice(childPrice))}
               value={children}
               onDecrease={() => setChildren((c) => Math.max(0, c - 1))}
               onIncrease={() => setChildren((c) => c + 1)}
@@ -451,8 +501,8 @@ export default function ReserveTourCard({ tour, reseller = null }) {
             />
             <div className="border-t border-gray-100" />
             <GuestCounterRow
-              label="Babies"
-              sublabel={isSunsetSelected ? "Not available at 6 PM" : "Under 4 · Free, rides with an adult"}
+              label={ui.babies}
+              sublabel={isSunsetSelected ? ui.notAt6 : ui.babyAges}
               value={babies}
               onDecrease={() => setBabies((b) => Math.max(0, b - 1))}
               onIncrease={() => setBabies((b) => Math.min(adults, b + 1))}
@@ -463,7 +513,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
             </Plegable>
             <Plegable abierto={isSunsetSelected}>
               <p className="border-t border-gray-100 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-800">
-                Traveling with kids? They are welcome on the 8 AM, 12 PM and 3 PM rides.
+                {ui.kidsWelcome}
               </p>
             </Plegable>
           </div>
@@ -473,14 +523,14 @@ export default function ReserveTourCard({ tour, reseller = null }) {
           <div className="space-y-1.5">
             <div className="flex justify-between text-gray-600">
               <span>
-                ${fmtPrice(adultPriceNow)} x {adults} {adults === 1 ? "adult" : "adults"}
+                ${fmtPrice(adultPriceNow)} x {adults} {ui.adultN(adults)}
               </span>
               <span key={adults * adultPriceNow} className="nt-pop inline-block font-medium text-gray-900">${round2(adults * adultPriceNow)}</span>
             </div>
             {children > 0 && (
               <div className="nt-fade-in flex justify-between text-gray-600">
                 <span>
-                  ${fmtPrice(childPrice)} x {children} {children === 1 ? "child" : "children"}
+                  ${fmtPrice(childPrice)} x {children} {ui.childN(children)}
                 </span>
                 <span className="font-medium text-gray-900">${round2(children * childPrice)}</span>
               </div>
@@ -488,9 +538,9 @@ export default function ReserveTourCard({ tour, reseller = null }) {
             {babies > 0 && (
               <div className="nt-fade-in flex justify-between text-gray-600">
                 <span>
-                  {babies} {babies === 1 ? "baby" : "babies"}
+                  {babies} {ui.babyN(babies)}
                 </span>
-                <span className="font-medium text-emerald-600">Free</span>
+                <span className="font-medium text-emerald-600">{ui.free}</span>
               </div>
             )}
           </div>
@@ -513,18 +563,18 @@ export default function ReserveTourCard({ tour, reseller = null }) {
           ].join(" ")}
         >
           {loading
-            ? "Checking availability..."
+            ? ui.checking
             : isComplete
-            ? "Confirm Booking"
+            ? ui.confirm
             : !selectedDate
-            ? "Select a date"
-            : "Select a time"}
+            ? ui.pickDate
+            : ui.pickTime}
         </button>
 
         {error ? (
           <p className="nt-fade-in text-center text-xs text-red-600">{error}</p>
         ) : (
-          <p className="text-center text-xs text-gray-400">You won&apos;t be charged yet</p>
+          <p className="text-center text-xs text-gray-400">{ui.noCharge}</p>
         )}
       </div>
     </aside>
