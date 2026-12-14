@@ -20,6 +20,12 @@ export const offerSchema = slotSchema.extend({
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
+// Un día que ya pasó no se acepta, rechaza ni toma (ver jobs/close-past-slots.js).
+async function assertNotPastDay(tourDate) {
+  const q = await pool.query(`SELECT $1::date < (now() AT TIME ZONE 'America/Costa_Rica')::date AS past`, [tourDate]);
+  if (q.rows[0].past) throw fail(409, "Ese tour ya pasó");
+}
+
 /** Asigna o quita un guía. byGuideId = quien lo hace (si es él mismo, queda confirmado). */
 export async function setSlotGuide({ tourId, tourDate, startTime, guideId, assigned, byGuideId = null }) {
   if (!assigned) {
@@ -123,13 +129,18 @@ export async function takeOffer(id, guideId) {
     const q = await client.query(
       `UPDATE slot_offers SET taken_by = $2, taken_at = now()
        WHERE id = $1 AND $2 = ANY(guide_ids) AND taken_by IS NULL AND cancelled_at IS NULL
+         AND (tour_date + start_time) > (now() AT TIME ZONE 'America/Costa_Rica')
        RETURNING tour_id, to_char(tour_date,'YYYY-MM-DD') AS tour_date, to_char(start_time,'HH24:MI') AS start_time`,
       [id, guideId],
     );
     const o = q.rows[0];
     if (!o) {
       await client.query("ROLLBACK");
-      throw fail(409, "Este tour ya lo apartó otro guía");
+      const gone = await pool.query(
+        `SELECT (tour_date + start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS past FROM slot_offers WHERE id = $1`,
+        [id],
+      );
+      throw fail(409, gone.rows[0]?.past ? "Ese tour ya pasó" : "Este tour ya lo apartó otro guía");
     }
     await client.query(
       `INSERT INTO slot_guides (tour_id, tour_date, start_time, guide_id, status, confirmed_at)
@@ -152,6 +163,7 @@ export async function takeOffer(id, guideId) {
 
 /** El guía responde a una asignación directa: "Lo hago" o "No puedo". */
 export async function replyAssignment({ tourId, tourDate, startTime, guideId, accept }) {
+  await assertNotPastDay(tourDate);
   const q = accept
     ? await pool.query(
         `UPDATE slot_guides SET status = 'confirmed', confirmed_at = now(), updated_at = now()

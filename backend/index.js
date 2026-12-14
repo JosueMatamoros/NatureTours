@@ -29,6 +29,7 @@ import { migrarGastos } from "./gastos/esquema.js";
 import { iniciarAvisosProgramados } from "./gastos/programados.js";
 import { pool } from "./db.js";
 import { startAbandonedCheckouts } from "./jobs/abandoned-checkouts.js";
+import { startClosePastSlots } from "./jobs/close-past-slots.js";
 
 dotenv.config();
 
@@ -236,6 +237,7 @@ const startupMigrations = [
     }
     app.listen(port, () => console.log(`API running on http://localhost:${port}`));
     startAbandonedCheckouts();
+    startClosePastSlots();
   } catch (err) {
     console.error("Migration failed:", err);
     process.exit(1);
