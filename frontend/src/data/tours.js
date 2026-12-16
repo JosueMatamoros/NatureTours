@@ -124,7 +124,8 @@ export const TOURS = {
     images: [
       { src: "/booking/horse/image7.webp" },
       { src: "/photos/img-9819.webp" },
-      { src: "/tours/bento/buffalo-hug.webp" },
+      // Horizontal: en el teléfono (carrusel vertical) se corta la cara o el búfalo.
+      { src: "/tours/bento/buffalo-hug.webp", desktopOnly: true },
       { src: "/booking/horse/image12.webp" },
       { src: "/photos/sloth-dsc9426.webp" },
       { src: "/booking/horse/image8.webp" },
