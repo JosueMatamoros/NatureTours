@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import NotificationsBell from "../components/ui/NotificationsBell";
 import { HorsesBar, SlotHorsesSheet } from "../components/horses/SlotHorses";
 import { AttendanceButton, PayChip } from "../components/attendance/NoShowButton";
+import { PAY_BAR, payState } from "../components/attendance/payState";
 import { useHorseAssign } from "../components/horses/useHorseAssign";
 import { horsesDay } from "../../services/horses.api";
 import { useDateParam } from "../hooks/useDateParam";
@@ -234,11 +235,13 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, busy, r
   return (
     <div
       id={`res-${r.id}`}
-      className={`-mx-4 flex scroll-mt-24 items-center gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0 ${r.arrived && !flash ? "opacity-70" : ""} ${flash ? "nt-flash" : ""}`}
+      className={`relative -mx-4 flex scroll-mt-24 items-center gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0 ${r.arrived && !r.owes && !flash ? "opacity-70" : ""} ${flash ? "nt-flash" : ""}`}
     >
+      {/* Estado de pago: verde pagada · naranja debe · gris la paga la OTA / no llegó */}
+      <span aria-hidden className={`absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full ${PAY_BAR[payState(r)]}`} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <p className={`truncate font-semibold ${r.noShow ? "text-red-500 line-through decoration-2" : r.arrived ? "text-slate-500 line-through" : "text-slate-900"}`}>
+          <p className={`truncate font-semibold ${r.noShow ? "text-red-500 line-through decoration-2" : r.arrived && !r.owes ? "text-slate-500 line-through" : "text-slate-900"}`}>
             {r.customer?.name || "Sin nombre"}
           </p>
           <SourceChip source={r.source} />

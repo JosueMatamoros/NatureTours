@@ -18,6 +18,7 @@ import {
 import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
 import { AttendanceButton } from "../components/attendance/NoShowButton";
+import { PAY_BAR, payState } from "../components/attendance/payState";
 import {
   getAttendance,
   setArrived as apiSetArrived,
@@ -158,7 +159,7 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, onUncollect, 
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-2xl border-2 p-4 transition sm:flex-row sm:items-center sm:justify-between ${
+      className={`relative flex flex-col gap-3 overflow-hidden rounded-2xl border-2 p-4 pl-5 transition sm:flex-row sm:items-center sm:justify-between ${
         r.noShow
           ? "border-red-200 bg-red-50/40"
           : owes
@@ -168,6 +169,8 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, onUncollect, 
           : "border-gray-200 bg-white"
       }`}
     >
+      {/* Estado de pago: verde pagada · naranja debe · gris la paga la OTA / no llegó */}
+      <span aria-hidden className={`absolute bottom-3 left-0 top-3 w-[3px] rounded-r-full ${PAY_BAR[payState(r)]}`} />
       {/* Info del cliente */}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">

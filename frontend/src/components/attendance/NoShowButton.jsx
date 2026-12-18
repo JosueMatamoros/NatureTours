@@ -1,13 +1,14 @@
 // Pasar lista con UN botón (el ✓ de cada reserva):
 //  - Reserva pagada: un toque = llegó (verde) / quitar llegó.
-//  - Reserva que debe: 1er toque = llegó (✓ naranja), 2º toque = pagó (✓ verde);
-//    tocar la verde deshace el cobro (vuelve a naranja).
+//  - Reserva que debe: 1er toque = llegó (botón $ con borde naranja); 2º toque =
+//    ventana "¿Ya se le cobró?" → cobrado (✓ verde) o "no ha llegado" (error).
+//    Tocar la verde de un cobro lo deshace (vuelve al $ naranja).
 //  - Mantener presionado (o clic derecho en la compu): "No llegó".
 // El color del botón dice el estado: gris sin marcar, naranja llegó y debe,
 // verde listo, rojo no llegó.
 // Nada se marca solo: llegó, no llegó y cobrado son siempre a mano.
 import { useRef, useState } from "react";
-import { FiCheck, FiRotateCcw, FiUserX, FiX } from "react-icons/fi";
+import { FiCheck, FiDollarSign, FiRotateCcw, FiUserX, FiX } from "react-icons/fi";
 import { payState } from "./payState";
 
 const LONG_MS = 450;
@@ -80,12 +81,63 @@ function ActionSheet({ r, onClose, onNoShow, onArrived }) {
   );
 }
 
+// 2º toque en una que debe y ya llegó.
+function CollectSheet({ r, onClose, onCollect, onUnarrive }) {
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState("");
+  async function run(key, fn) {
+    setBusy(key);
+    setError("");
+    try {
+      await fn();
+      onClose();
+    } catch (e) {
+      setError(e?.message || "No se pudo guardar");
+      setBusy(null);
+    }
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={() => !busy && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="collect-title" className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-orange-50 text-orange-500">
+          <FiDollarSign className="h-6 w-6" />
+        </span>
+        <h2 id="collect-title" className="mt-3 text-center text-lg font-black text-slate-900">
+          ¿Ya se le cobró {fmt(r.balanceDue)}?
+        </h2>
+        <p className="mt-1 text-center text-sm text-slate-500">{r.customer?.name || "Sin nombre"} · efectivo o SINPE</p>
+        {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-center text-sm font-semibold text-red-600">{error}</p>}
+        <button
+          type="button"
+          disabled={!!busy}
+          onClick={() => run("collect", () => onCollect(r))}
+          className="mt-5 w-full rounded-2xl bg-emerald-600 py-3.5 text-sm font-black text-white shadow-sm shadow-emerald-600/30 transition hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+        >
+          {busy === "collect" ? "Guardando…" : `Sí, ya cobré ${fmt(r.balanceDue)}`}
+        </button>
+        <button
+          type="button"
+          disabled={!!busy}
+          onClick={() => run("unarrive", () => onUnarrive(r))}
+          className="mt-2 w-full rounded-2xl border border-slate-200 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+        >
+          {busy === "unarrive" ? "Guardando…" : "No ha llegado (fue un error)"}
+        </button>
+        <button type="button" disabled={!!busy} onClick={onClose} className="mt-1 w-full rounded-2xl py-3 text-sm font-bold text-slate-400 transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Botón ✓ de pasar lista. variant "round" (portal de guías) o "pill" (panel).
  * onToggle(r) = un toque; onNoShow / onCollect / onArrived = desde el menú.
  */
 export function AttendanceButton({ r, busy, onToggle, onNoShow, onCollect, onUncollect, onArrived, variant = "round" }) {
   const [menu, setMenu] = useState(false);
+  const [collectOpen, setCollectOpen] = useState(false);
   const timer = useRef(null);
   const longPressed = useRef(false);
   const st = payState(r);
@@ -109,19 +161,17 @@ export function AttendanceButton({ r, busy, onToggle, onNoShow, onCollect, onUnc
       setMenu(true); // con "no llegó", se corrige desde el menú
       return;
     }
-    if (st === "owes" && r.arrived && onCollect) return onCollect(r); // 2º toque: pagó
+    if (st === "owes" && r.arrived && onCollect) return setCollectOpen(true); // 2º toque: ¿ya se cobró?
     if (r.collected && onUncollect) return onUncollect(r); // deshacer el cobro
     onToggle(r);
   };
 
-  // Colores: verde llegó · rojo no llegó · amarillo debe · gris sin marcar.
+  // Colores: gris sin marcar · $ naranja llegó y debe · verde listo · rojo no llegó.
   const owes = st === "owes";
   const tone = r.noShow
     ? "border-red-500 bg-red-500 text-white"
-    : owes
-    ? r.arrived
-      ? "border-orange-500 bg-orange-500 text-white"
-      : "border-orange-300 bg-white text-orange-300 hover:border-orange-500 hover:text-orange-500"
+    : owes && r.arrived
+    ? "border-orange-400 bg-orange-50 text-orange-500"
     : r.arrived
     ? "border-emerald-600 bg-emerald-600 text-white"
     : "border-slate-300 bg-white text-slate-300 hover:border-emerald-400 hover:text-emerald-500";
@@ -156,9 +206,12 @@ export function AttendanceButton({ r, busy, onToggle, onNoShow, onCollect, onUnc
             : `grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 transition disabled:opacity-50 cursor-pointer ${tone}`
         }
       >
-        {r.noShow ? <FiX className="h-5 w-5" /> : <FiCheck className="h-5 w-5" />}
+        {r.noShow ? <FiX className="h-5 w-5" /> : owes && r.arrived ? <FiDollarSign className="h-5 w-5" /> : <FiCheck className="h-5 w-5" />}
         {variant === "pill" && <span>{label}</span>}
       </button>
+      {collectOpen && (
+        <CollectSheet r={r} onClose={() => setCollectOpen(false)} onCollect={onCollect} onUnarrive={onToggle} />
+      )}
       {menu && (
         <ActionSheet r={r} onClose={() => setMenu(false)} onNoShow={onNoShow} onArrived={onArrived || onToggle} />
       )}
