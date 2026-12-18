@@ -224,7 +224,7 @@ function GuideLogin({ onLoggedIn }) {
 }
 
 // ─── Reserva ────────────────────────────────────────────────────────────────
-function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, busy, readOnly = false, flash = false }) {
+function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, busy, readOnly = false, flash = false, showPay = false }) {
   const parts = [];
   if (r.adults) parts.push(`${r.adults} adulto${r.adults === 1 ? "" : "s"}`);
   if (r.children) parts.push(`${r.children} niño${r.children === 1 ? "" : "s"}`);
@@ -237,8 +237,8 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, busy, r
       id={`res-${r.id}`}
       className={`relative -mx-4 flex scroll-mt-24 items-center gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0  ${flash ? "nt-flash" : ""}`}
     >
-      {/* Estado de pago: verde pagada · naranja debe · gris la paga la OTA / no llegó */}
-      <span aria-hidden className={`absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full ${PAY_BAR[payState(r)]}`} />
+      {/* Estado de pago (solo dueños/admins): verde pagada · naranja debe · gris la paga la OTA */}
+      {showPay && <span aria-hidden className={`absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full ${PAY_BAR[payState(r)]}`} />}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <p className={`truncate font-semibold ${r.noShow ? "text-red-500 line-through decoration-2" : "text-slate-900"}`}>
@@ -1045,7 +1045,7 @@ function GuideDay({ guide }) {
                 onReply={(accept) => handleReply(slot, accept)}
                 footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
                 renderRow={(r) => (
-                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
+                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
                 )}
               />
             ))}
