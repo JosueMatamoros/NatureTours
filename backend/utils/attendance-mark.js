@@ -1,7 +1,7 @@
 // Pasar lista: "Llegó" / "No llegó", compartido entre el panel (Asistencia) y
 // el portal de guías.
 //  - arrived: true/false → llegó (verde) o lo desmarca. Marcar "llegó" quita el "no llegó".
-//  - noShow: true → no llegó (solo cuando el tour ya empezó; queda quién lo marcó).
+//  - noShow: true → no llegó (desde el día del tour; queda quién lo marcó).
 //    noShow: false → lo deshace.
 // Nada se marca solo: llegó, no llegó y cobrado son siempre a mano.
 import { z } from "zod";
@@ -13,12 +13,12 @@ export const markSchema = z
   .refine((v) => [v.arrived, v.noShow, v.collected].filter((x) => x !== undefined).length === 1, "Mandá arrived, noShow o collected");
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
-const STARTED = `(b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica')`;
+const IS_DAY = `b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date`;
 
 /** guideId = null → sin restricción (admin o supervisor). */
 export async function markAttendance({ bookingId, arrived, noShow, by, guideId = null }) {
   const pre = await pool.query(
-    `SELECT ${STARTED} AS started,
+    `SELECT ${IS_DAY} AS started,
             ($2::uuid IS NULL OR EXISTS (
               SELECT 1 FROM slot_guides sg WHERE sg.guide_id = $2 AND sg.tour_id = b.tour_id
                 AND sg.tour_date = b.tour_date AND sg.start_time = b.start_time)) AS allowed
@@ -28,7 +28,7 @@ export async function markAttendance({ bookingId, arrived, noShow, by, guideId =
   const p = pre.rows[0];
   if (!p) throw fail(404, "Reserva no encontrada");
   if (!p.allowed) throw fail(403, "Reserva no asignada a este guía");
-  if (noShow === true && !p.started) throw fail(409, "Todavía no empieza el tour");
+  if (noShow === true && !p.started) throw fail(409, "Se marca el día del tour");
 
   const a = arrived ?? null;
   const n = noShow ?? null;

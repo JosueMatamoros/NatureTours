@@ -33,6 +33,8 @@ function mapRow(row) {
     startTime: row.start_time,
     started: Boolean(row.started),
     isDay: Boolean(row.is_day),
+    // OTA: no está pagada hasta que llega el recibo (Viator; GYG paga por mes).
+    otaPaid: Number(row.ota_paid_amount || 0) > 0,
     source: row.source,
     paymentType: isManual ? "manual" : row.pay_mode || "full",
     adults: Number(row.adults),
@@ -83,6 +85,7 @@ export async function getAttendance(req, res) {
         to_char(b.start_time,'HH24:MI')   AS start_time,
         (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started,
         b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day,
+        (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount,
         b.adults, b.children, b.babies, b.guests,
         b.subtotal, b.deposit_amount,
         b.status                        AS booking_status,

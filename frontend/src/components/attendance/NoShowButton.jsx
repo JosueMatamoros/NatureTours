@@ -4,7 +4,8 @@
 //  - "Cobrar $X": cuando la reserva debe saldo (efectivo / SINPE), desde el día del tour.
 // Nada se marca solo: llegó, no llegó y cobrado son siempre a mano.
 import { useState } from "react";
-import { FiDollarSign, FiUserX } from "react-icons/fi";
+import { FiCheck, FiDollarSign, FiUserX } from "react-icons/fi";
+import { OTA_NAME, payState } from "./payState";
 
 function ConfirmSheet({ icon, tone, title, text, confirmLabel, onConfirm, onClose }) {
   const [busy, setBusy] = useState(false);
@@ -97,7 +98,7 @@ export function CollectButton({ name, amount, onConfirm, className = "" }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex min-h-9 items-center gap-1 rounded-lg border-2 border-amber-400 bg-amber-50 px-2.5 text-xs font-black text-amber-800 transition hover:bg-amber-100 cursor-pointer ${className}`}
+        className={`inline-flex min-h-9 items-center gap-1 rounded-full bg-amber-50 px-3 text-xs font-bold text-amber-800 ring-1 ring-amber-200 transition hover:bg-amber-100 hover:ring-amber-300 cursor-pointer ${className}`}
       >
         <FiDollarSign className="h-3.5 w-3.5" /> Cobrar {money}
       </button>
@@ -113,5 +114,26 @@ export function CollectButton({ name, amount, onConfirm, className = "" }) {
         />
       )}
     </>
+  );
+}
+
+export function PayChip({ r }) {
+  const st = payState(r);
+  const base = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums";
+  if (st === "owes") return <span className={`${base} bg-rose-50 text-rose-600`}>Debe ${Number(r.balanceDue).toFixed(2).replace(/\.00$/, "")}</span>;
+  if (st === "noshow") return null;
+  if (st === "ota") return <span className={`${base} bg-slate-100 text-slate-500`}>Lo paga {OTA_NAME[r.source]}</span>;
+  if (r.collected) {
+    return (
+      <span className={`${base} bg-emerald-50 text-emerald-700`}>
+        <FiCheck className="h-3 w-3" /> Cobrado ${Number(r.collected.amount).toFixed(2).replace(/\.00$/, "")}
+        {r.collected.by ? <span className="font-normal text-emerald-600/80">· {r.collected.by}</span> : null}
+      </span>
+    );
+  }
+  return (
+    <span className={`${base} bg-emerald-50 text-emerald-700`}>
+      <FiCheck className="h-3 w-3" /> {OTA_NAME[r.source] ? `Pagado por ${OTA_NAME[r.source]}` : "Pagado"}
+    </span>
   );
 }

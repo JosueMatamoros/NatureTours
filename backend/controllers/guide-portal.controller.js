@@ -91,6 +91,8 @@ function mapReservation(row) {
     noShow: Boolean(row.no_show),
     started: Boolean(row.started),
     isDay: Boolean(row.is_day),
+    // OTA: no está pagada hasta que llega el recibo (Viator; GYG paga por mes).
+    otaPaid: Number(row.ota_paid_amount || 0) > 0,
     collected: row.cash_collected_at
       ? { by: row.cash_collected_by, amount: Number(row.cash_collected_amount || 0) }
       : null,
@@ -235,7 +237,7 @@ export async function guideMyDay(req, res) {
            to_char(b.start_time,'HH24:MI') AS start_time,
            b.adults, b.children, b.babies, b.guests,
            b.subtotal, b.deposit_amount, b.source, b.ota_net,
-           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
+           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
            pay.mode AS pay_mode, pay.amount AS pay_amount,
            c.name AS customer_name, c.phone AS customer_phone
          FROM bookings b
@@ -295,7 +297,7 @@ export async function guideMyDay(req, res) {
          to_char(b.start_time,'HH24:MI') AS start_time,
          b.adults, b.children, b.babies, b.guests,
          b.subtotal, b.deposit_amount, b.source,
-         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
+         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
          pay.mode AS pay_mode, pay.amount AS pay_amount,
          c.name AS customer_name, c.phone AS customer_phone
        FROM bookings b

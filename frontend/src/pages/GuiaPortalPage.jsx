@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom";
 import NotificationsBell from "../components/ui/NotificationsBell";
 import { HorsesBar, SlotHorsesSheet } from "../components/horses/SlotHorses";
-import { CollectButton, NoShowButton } from "../components/attendance/NoShowButton";
+import { CollectButton, NoShowButton, PayChip } from "../components/attendance/NoShowButton";
+import { PAY_BAR, payState } from "../components/attendance/payState";
 import { useHorseAssign } from "../components/horses/useHorseAssign";
 import { horsesDay } from "../../services/horses.api";
 import { useDateParam } from "../hooks/useDateParam";
@@ -234,10 +235,10 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, busy, readOnly = fal
   return (
     <div
       id={`res-${r.id}`}
-      className={`-mx-4 flex scroll-mt-24 items-center gap-3 border-t border-l-4 border-t-slate-100 px-4 py-3 first:border-t-0 ${
-        r.noShow ? "border-l-slate-300" : r.owes ? "border-l-red-500" : "border-l-emerald-500"
-      } ${r.arrived && !flash ? "opacity-70" : ""} ${flash ? "nt-flash" : ""}`}
+      className={`relative -mx-4 flex scroll-mt-24 items-center gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0 ${r.arrived && !flash ? "opacity-70" : ""} ${flash ? "nt-flash" : ""}`}
     >
+      {/* Barrita de estado de pago: verde pagada, rosa debe, gris OTA sin recibo / no llegó */}
+      <span aria-hidden className={`absolute inset-y-3 left-1 w-1 rounded-full ${PAY_BAR[payState(r)]}`} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <p className={`truncate font-semibold ${r.arrived ? "text-slate-500 line-through" : "text-slate-900"}`}>
@@ -257,17 +258,7 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, busy, readOnly = fal
         {/* Debajo de la cantidad de personas: booking id y, solo si debe, el saldo */}
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500">{bookingId}</span>
-          {r.owes ? (
-            <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200 tabular-nums">
-              Debe ${r.balanceDue}
-            </span>
-          ) : r.collected ? (
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200 tabular-nums">
-              Cobrado ${r.collected.amount}{r.collected.by ? ` · ${r.collected.by}` : ""}
-            </span>
-          ) : !r.noShow ? (
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">Pagado</span>
-          ) : null}
+          <PayChip r={r} />
         </div>
         {r.owes && !r.noShow && !readOnly && r.isDay && onCollect && (
           <div className="mt-1.5">
@@ -306,7 +297,7 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, busy, readOnly = fal
         >
           {r.noShow ? <FiX className="h-5 w-5" /> : <FiCheck className="h-5 w-5" />}
         </button>
-        {!r.arrived && !r.noShow && r.started && onNoShow && (
+        {!r.arrived && !r.noShow && r.isDay && onNoShow && (
           <NoShowButton name={r.customer?.name} onConfirm={() => onNoShow(r)} className="mt-0.5" />
         )}
       </div>

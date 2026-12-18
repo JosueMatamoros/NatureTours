@@ -17,7 +17,8 @@ import {
 } from "react-icons/fi";
 import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
-import { CollectButton, NoShowButton } from "../components/attendance/NoShowButton";
+import { CollectButton, NoShowButton, PayChip } from "../components/attendance/NoShowButton";
+import { PAY_BAR, payState } from "../components/attendance/payState";
 import {
   getAttendance,
   setArrived as apiSetArrived,
@@ -169,9 +170,7 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-2xl border border-l-[6px] p-4 transition sm:flex-row sm:items-center sm:justify-between ${
-        r.noShow ? "border-l-slate-300" : owes ? "border-l-red-500" : "border-l-emerald-500"
-      } ${
+      className={`relative flex flex-col gap-3 overflow-hidden rounded-2xl border p-4 pl-5 transition sm:flex-row sm:items-center sm:justify-between ${
         r.noShow
           ? "border-red-200 bg-red-50/40"
           : r.arrived
@@ -181,6 +180,8 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
           : "border-gray-200 bg-white"
       }`}
     >
+      {/* Barrita de estado de pago: verde pagada, rosa debe, gris OTA sin recibo / no llegó */}
+      <span aria-hidden className={`absolute inset-y-3 left-1.5 w-1 rounded-full ${PAY_BAR[payState(r)]}`} />
       {/* Info del cliente */}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -234,14 +235,8 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
               <CollectButton name={r.customer?.name} amount={r.balanceDue} onConfirm={() => onCollect(r)} />
             )}
           </>
-        ) : r.collected ? (
-          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
-            Cobrado ${r.collected.amount.toFixed(2)}{r.collected.by ? ` · ${r.collected.by}` : ""}
-          </span>
         ) : (
-          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
-            Pagado
-          </span>
+          <PayChip r={r} />
         )}
         <span className="text-[11px] text-gray-400">Pagó ${r.paid.toFixed(2)}</span>
       </div>
@@ -267,7 +262,7 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
             ? r.arrivedAuto ? "Llegó (automático)" : `Llegó${r.arrivedAt ? " " + arrivedTimeLabel(r.arrivedAt) : ""}`
             : "Marcar"}
         </button>
-        {!r.arrived && !r.noShow && r.started && (
+        {!r.arrived && !r.noShow && r.isDay && (
           <NoShowButton name={r.customer?.name} onConfirm={() => onNoShow(r)} className="self-center sm:self-end" />
         )}
       </div>
