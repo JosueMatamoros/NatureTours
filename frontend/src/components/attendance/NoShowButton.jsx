@@ -121,7 +121,12 @@ function CollectSheet({ r, onClose, onCollect, onUnarrive }) {
           onClick={() => run("unarrive", () => onUnarrive(r))}
           className="mt-2 w-full rounded-2xl border border-slate-200 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
         >
-          {busy === "unarrive" ? "Guardando…" : "No ha llegado (fue un error)"}
+          {busy === "unarrive" ? "Guardando…" : (
+            <>
+              No ha llegado (fue un error)
+              <span className="block text-xs font-semibold text-slate-400">Vuelve a gris, sin marcar</span>
+            </>
+          )}
         </button>
         <button type="button" disabled={!!busy} onClick={onClose} className="mt-1 w-full rounded-2xl py-3 text-sm font-bold text-slate-400 transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer">
           Cancelar
