@@ -13,6 +13,12 @@ export function setArrived(bookingId, arrived) {
   return api.patch(`/api/attendance/${bookingId}`, { arrived });
 }
 
+// "No llegó" (noShow=true) o deshacerlo (false).
+export function setNoShow(bookingId, noShow) {
+  if (!bookingId) throw new Error("bookingId requerido");
+  return api.patch(`/api/attendance/${bookingId}`, { noShow });
+}
+
 // Alta manual de una reserva (walk-in / teléfono).
 export function createManualBooking(payload) {
   return api.post("/api/attendance/manual", payload);

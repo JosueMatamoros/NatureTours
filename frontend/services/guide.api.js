@@ -92,6 +92,14 @@ export function getGuideMyDays() {
   return guideRequest("/api/guide/my-days");
 }
 
+export function guideSetNoShow(bookingId, noShow) {
+  if (!bookingId) throw new Error("bookingId requerido");
+  return guideRequest(`/api/guide/attendance/${bookingId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ noShow }),
+  });
+}
+
 export function guideSetArrived(bookingId, arrived) {
   if (!bookingId) throw new Error("bookingId requerido");
   return guideRequest(`/api/guide/attendance/${bookingId}`, {

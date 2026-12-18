@@ -9,10 +9,10 @@
 //   - source<>'web' (manual / channel): siempre entran.
 // Los holds web abandonados (sin pago) NO aparecen.
 import { pool } from "../db.js";
+import { markAttendance, markSchema } from "../utils/attendance-mark.js";
 import { computeBalanceDue, computePaid } from "../utils/balance.js";
 import {
   attendanceDateSchema,
-  setArrivedSchema,
   manualBookingSchema,
 } from "../schemas/attendance.schema.js";
 
@@ -31,6 +31,7 @@ function mapRow(row) {
     tourName: row.tour_name,
     tourDate: row.tour_date,
     startTime: row.start_time,
+    started: Boolean(row.started),
     source: row.source,
     paymentType: isManual ? "manual" : row.pay_mode || "full",
     adults: Number(row.adults),
@@ -43,6 +44,9 @@ function mapRow(row) {
     owes: balanceDue > 0,
     arrived: Boolean(row.arrived),
     arrivedAt: row.arrived_at,
+    arrivedAuto: Boolean(row.arrived_auto),
+    noShow: Boolean(row.no_show),
+    noShowBy: row.no_show_by || null,
     // Idioma del tour (null = inglés) y observaciones del turista
     tourLanguage: row.tour_language || null,
     guestNotes: row.guest_notes || null,
@@ -73,11 +77,12 @@ export async function getAttendance(req, res) {
         t.name                          AS tour_name,
         to_char(b.tour_date,'YYYY-MM-DD') AS tour_date,
         to_char(b.start_time,'HH24:MI')   AS start_time,
+        (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started,
         b.adults, b.children, b.babies, b.guests,
         b.subtotal, b.deposit_amount,
         b.status                        AS booking_status,
         b.source,
-        b.arrived, b.arrived_at,
+        b.arrived, b.arrived_at, b.arrived_auto, b.no_show, b.no_show_by,
         b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
         b.reseller_id,
         r.name                          AS reseller_name,
@@ -115,37 +120,27 @@ export async function getAttendance(req, res) {
   }
 }
 
-// PATCH /api/attendance/:bookingId  { arrived: boolean }
+// PATCH /api/attendance/:bookingId  { arrived } | { noShow }
 export async function setArrived(req, res) {
-  const { bookingId } = req.params;
-  const parsed = setArrivedSchema.safeParse(req.body);
+  const parsed = markSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ ok: false, error: parsed.error.flatten() });
   }
-
   try {
-    const q = await pool.query(
-      `
-      UPDATE bookings
-      SET arrived = $2,
-          arrived_at = CASE WHEN $2 THEN now() ELSE NULL END,
-          updated_at = now()
-      WHERE id = $1
-      RETURNING id, arrived, arrived_at
-      `,
-      [bookingId, parsed.data.arrived],
-    );
-
-    if (q.rowCount === 0) {
-      return res.status(404).json({ ok: false, message: "Reserva no encontrada" });
-    }
-
-    const r = q.rows[0];
-    return res.json({ ok: true, id: r.id, arrived: r.arrived, arrivedAt: r.arrived_at });
+    const by = req.user?.username || (req.user?.guideId ? await guideName(req.user.guideId) : "Admin");
+    const r = await markAttendance({ bookingId: req.params.bookingId, ...parsed.data, by });
+    return res.json({ ok: true, ...r });
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ ok: false, message: err.message });
+    if (err.code === "22P02") return res.status(400).json({ ok: false, message: "Id inválido" });
     console.error("setArrived error:", err);
     return res.status(500).json({ ok: false, message: "Error marcando asistencia" });
   }
+}
+
+async function guideName(id) {
+  const q = await pool.query(`SELECT name FROM guides WHERE id = $1`, [id]).catch(() => null);
+  return q?.rows[0]?.name || "Admin";
 }
 
 // POST /api/attendance/manual — alta manual de una reserva.

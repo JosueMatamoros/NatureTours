@@ -3,6 +3,7 @@
 // de horarios que no son suyos.
 import jwt from "jsonwebtoken";
 import { pool } from "../db.js";
+import { markAttendance, markSchema } from "../utils/attendance-mark.js";
 import { computeBalanceDue } from "../utils/balance.js";
 import { setSlotGuide, publishOffer, cancelOffer, openOffersForDate, openOffersForGuide, takeOffer, replyAssignment, declinesForGuide, slotSchema, offerSchema } from "../utils/slot-assign.js";
 import { computeRevenue } from "../utils/revenue.js";
@@ -20,7 +21,6 @@ const daySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date debe ser YYYY-MM-DD"),
 });
 
-const arrivedSchema = z.object({ arrived: z.boolean() });
 
 const assignSchema = z.object({
   tourId: z.number().int().positive(),
@@ -87,6 +87,9 @@ function mapReservation(row) {
     guests: Number(row.guests),
     source: row.source,
     arrived: Boolean(row.arrived),
+    arrivedAuto: Boolean(row.arrived_auto),
+    noShow: Boolean(row.no_show),
+    started: Boolean(row.started),
     balanceDue,
     owes: balanceDue > 0,
     // Idioma del tour (null = inglés) y observaciones del turista
@@ -228,7 +231,7 @@ export async function guideMyDay(req, res) {
            to_char(b.start_time,'HH24:MI') AS start_time,
            b.adults, b.children, b.babies, b.guests,
            b.subtotal, b.deposit_amount, b.source, b.ota_net,
-           b.arrived, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
+           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
            pay.mode AS pay_mode, pay.amount AS pay_amount,
            c.name AS customer_name, c.phone AS customer_phone
          FROM bookings b
@@ -288,7 +291,7 @@ export async function guideMyDay(req, res) {
          to_char(b.start_time,'HH24:MI') AS start_time,
          b.adults, b.children, b.babies, b.guests,
          b.subtotal, b.deposit_amount, b.source,
-         b.arrived, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
+         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
          pay.mode AS pay_mode, pay.amount AS pay_amount,
          c.name AS customer_name, c.phone AS customer_phone
        FROM bookings b
@@ -350,46 +353,24 @@ export async function guideMyDay(req, res) {
 // El guía "pasa lista". Solo puede marcar reservas de un horario que tiene
 // asignado; escribe el mismo bookings.arrived que ve el admin en Asistencia.
 export async function guideSetArrived(req, res) {
-  const parsed = arrivedSchema.safeParse(req.body);
+  const parsed = markSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ ok: false, error: parsed.error.flatten() });
   }
   if (req.guide.isViewer) {
     return res.status(403).json({ ok: false, message: "Perfil de solo lectura" });
   }
-  const { bookingId } = req.params;
-  const guideId = req.guide.guideId;
-  const isSupervisor = Boolean(req.guide.isSupervisor);
-
   try {
-    // El supervisor puede marcar cualquier reserva; el guía solo las de sus
-    // horarios asignados.
-    const q = await pool.query(
-      `UPDATE bookings b
-       SET arrived = $2,
-           arrived_at = CASE WHEN $2 THEN now() ELSE NULL END,
-           updated_at = now()
-       WHERE b.id = $1
-         AND (
-           $4 = true
-           OR EXISTS (
-             SELECT 1 FROM slot_guides sg
-             WHERE sg.guide_id = $3
-               AND sg.tour_id = b.tour_id
-               AND sg.tour_date = b.tour_date
-               AND sg.start_time = b.start_time
-           )
-         )
-       RETURNING b.id, b.arrived`,
-      [bookingId, parsed.data.arrived, guideId, isSupervisor],
-    );
-    if (q.rowCount === 0) {
-      return res.status(403).json({ ok: false, message: "Reserva no asignada a este guía" });
-    }
-    return res.json({ ok: true, id: q.rows[0].id, arrived: q.rows[0].arrived });
+    // El supervisor puede marcar cualquier reserva; el guía solo las de sus horarios.
+    const r = await markAttendance({
+      bookingId: req.params.bookingId,
+      ...parsed.data,
+      by: req.guide.name,
+      guideId: req.guide.isSupervisor ? null : req.guide.guideId,
+    });
+    return res.json({ ok: true, ...r });
   } catch (err) {
-    console.error("guideSetArrived error:", err);
-    return res.status(500).json({ ok: false, message: "Error marcando asistencia" });
+    return sendError(res, err, "guideSetArrived", "Error marcando asistencia");
   }
 }
 

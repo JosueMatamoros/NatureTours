@@ -50,7 +50,7 @@ export async function reviewAdvice(payDate) {
   const bk = new Map(
     (
       await pool.query(
-        `SELECT external_ref, status, arrived, manual_name, ota_net::float AS ota_net,
+        `SELECT external_ref, status, arrived, no_show, manual_name, ota_net::float AS ota_net,
                 to_char(tour_date,'YYYY-MM-DD') AS tour_date, to_char(start_time,'HH24:MI') AS start_time
            FROM bookings WHERE external_ref = ANY($1)`,
         [refs],
@@ -89,7 +89,9 @@ export async function reviewAdvice(payDate) {
       if (b && b.status !== "cancelled") {
         problems.push({
           ref, who, amount: 0,
-          why: b.arrived
+          why: b.no_show
+            ? "Lo pagaron y lo descontaron en el mismo pago: el cliente está marcado como NO LLEGÓ."
+            : b.arrived
             ? "Lo pagaron y lo descontaron en el mismo pago: Viator no lo pagó, y el tour está marcado como hecho."
             : "Lo pagaron y lo descontaron en el mismo pago: Viator no lo pagó (¿no-show o reembolso?).",
         });
@@ -108,7 +110,7 @@ export async function reviewAdvice(payDate) {
   const overdue = (
     await pool.query(
       `SELECT b.external_ref AS ref, b.manual_name, b.arrived, to_char(b.tour_date,'YYYY-MM-DD') AS tour_date,
-              to_char(b.start_time,'HH24:MI') AS start_time, b.ota_net::float AS ota_net
+              to_char(b.start_time,'HH24:MI') AS start_time, b.ota_net::float AS ota_net, b.no_show
          FROM bookings b
         WHERE b.source = 'viator' AND b.status <> 'cancelled'
           AND b.tour_date >= $2::date AND b.tour_date <= $1::date - 9
@@ -138,7 +140,7 @@ export function adviceReviewHtml(r) {
     ${r.problems.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Para revisar</h3>${table(r.problems.map((p) =>
       row([`<b>${esc(p.ref)}</b><br><span style="color:#6b7280">${esc(p.who)}</span><br>${esc(p.why)}`, `<b>${money(p.amount)}</b>`], p.amount < 0 ? "#b91c1c" : "#111827")))}` : ""}
     ${r.overdue.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Tours hechos que Viator todavía no paga</h3>${table(r.overdue.map((o) =>
-      row([`<b>${esc(o.ref)}</b> · ${esc(o.manual_name || "—")}<br><span style="color:#6b7280">tour ${dia(o.tour_date)} ${o.start_time}${o.arrived ? " · marcado como llegó" : ""}</span>`, o.ota_net != null ? money(o.ota_net) : "—"])))}` : ""}
+      row([`<b>${esc(o.ref)}</b> · ${esc(o.manual_name || "—")}<br><span style="color:#6b7280">tour ${dia(o.tour_date)} ${o.start_time}${o.no_show ? " · marcado NO LLEGÓ" : o.arrived ? " · marcado como llegó" : ""}</span>`, o.ota_net != null ? money(o.ota_net) : "—"])))}` : ""}
     <h3 style="margin:18px 0 6px;font-size:15px">Pagadas bien (${r.ok.length})</h3>
     ${table(r.ok.map((o) => row([`${esc(o.ref)} · <span style="color:#6b7280">${esc(o.who)}${o.note ? ` · ${esc(o.note)}` : ""}</span>`, money(o.amount)])))}
     <p style="color:#9ca3af;font-size:12px;margin-top:18px">Revisión automática del Excel que manda finance@viator.com.</p>

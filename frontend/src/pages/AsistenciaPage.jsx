@@ -17,9 +17,11 @@ import {
 } from "react-icons/fi";
 import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
+import { NoShowButton } from "../components/attendance/NoShowButton";
 import {
   getAttendance,
   setArrived as apiSetArrived,
+  setNoShow as apiSetNoShow,
 } from "../../services/attendance.api";
 import {
   getGuides,
@@ -161,13 +163,15 @@ function arrivedTimeLabel(iso) {
 }
 
 // ─── Fila de una reserva ─────────────────────────────────────────────────────
-function ReservationRow({ r, onToggleArrived, busy }) {
+function ReservationRow({ r, onToggleArrived, onNoShow, busy }) {
   const owes = r.owes;
 
   return (
     <div
       className={`flex flex-col gap-3 rounded-2xl border p-4 transition sm:flex-row sm:items-center sm:justify-between ${
-        r.arrived
+        r.noShow
+          ? "border-red-200 bg-red-50/40"
+          : r.arrived
           ? "border-emerald-200 bg-emerald-50/60"
           : owes
           ? "border-red-300 bg-red-50"
@@ -182,6 +186,11 @@ function ReservationRow({ r, onToggleArrived, busy }) {
           </p>
           <SourceChip source={r.source} />
           {r.tourLanguage === "es" && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-700">Español</span>}
+          {r.noShow && (
+            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-black text-red-700">
+              No llegó{r.noShowBy ? ` · marcó ${r.noShowBy}` : ""}
+            </span>
+          )}
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
               r.paymentType === "full"
@@ -225,20 +234,31 @@ function ReservationRow({ r, onToggleArrived, busy }) {
         <span className="text-[11px] text-gray-400">Pagó ${r.paid.toFixed(2)}</span>
       </div>
 
-      {/* Check-in */}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => onToggleArrived(r)}
-        className={`flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition disabled:opacity-50 ${
-          r.arrived
-            ? "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
-            : "border-2 border-gray-300 bg-white text-gray-700 hover:border-emerald-400 hover:text-emerald-700"
-        }`}
-      >
-        <FiUserCheck className="h-4 w-4" />
-        {r.arrived ? `Llegó${r.arrivedAt ? " " + arrivedTimeLabel(r.arrivedAt) : ""}` : "Marcar"}
-      </button>
+      {/* Check-in ("No llegó" pide confirmación y solo sale cuando el tour ya empezó) */}
+      <div className="flex shrink-0 flex-col items-stretch gap-1 sm:items-end">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onToggleArrived(r)}
+          className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition disabled:opacity-50 cursor-pointer ${
+            r.noShow
+              ? "border-2 border-red-300 bg-white text-red-700 hover:border-emerald-400 hover:text-emerald-700"
+              : r.arrived
+              ? "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
+              : "border-2 border-gray-300 bg-white text-gray-700 hover:border-emerald-400 hover:text-emerald-700"
+          }`}
+        >
+          {r.noShow ? <FiX className="h-4 w-4" /> : <FiUserCheck className="h-4 w-4" />}
+          {r.noShow
+            ? "No llegó · corregir"
+            : r.arrived
+            ? r.arrivedAuto ? "Llegó (automático)" : `Llegó${r.arrivedAt ? " " + arrivedTimeLabel(r.arrivedAt) : ""}`
+            : "Marcar"}
+        </button>
+        {!r.arrived && !r.noShow && r.started && (
+          <NoShowButton name={r.customer?.name} onConfirm={() => onNoShow(r)} className="self-center sm:self-end" />
+        )}
+      </div>
     </div>
   );
 }
@@ -388,17 +408,23 @@ export default function AsistenciaPage() {
 
   async function toggleArrived(r) {
     setBusyId(r.id);
-    const next = !r.arrived;
-    // Optimista
-    setReservations((list) => list.map((x) => (x.id === r.id ? { ...x, arrived: next } : x)));
+    // Con "no llegó", el botón corrige a "sí llegó".
+    const next = r.noShow ? true : !r.arrived;
+    const patch = (p) => setReservations((list) => list.map((x) => (x.id === r.id ? { ...x, ...p } : x)));
+    patch({ arrived: next, noShow: false, arrivedAuto: false, arrivedAt: next ? new Date().toISOString() : null }); // optimista
     try {
       await apiSetArrived(r.id, next);
     } catch {
-      // Revertir si falla
-      setReservations((list) => list.map((x) => (x.id === r.id ? { ...x, arrived: !next } : x)));
+      patch({ arrived: r.arrived, noShow: r.noShow, arrivedAuto: r.arrivedAuto, arrivedAt: r.arrivedAt }); // revertir
     } finally {
       setBusyId(null);
     }
+  }
+
+  // "No llegó" (ya confirmado en la hoja). Si falla, el error sale en la hoja.
+  async function markNoShow(r) {
+    await apiSetNoShow(r.id, true);
+    setReservations((list) => list.map((x) => (x.id === r.id ? { ...x, arrived: false, noShow: true } : x)));
   }
 
   const stats = useMemo(() => {
@@ -598,7 +624,7 @@ export default function AsistenciaPage() {
               </div>
               <div className="space-y-2">
                 {slot.rows.map((r) => (
-                  <ReservationRow key={r.id} r={r} onToggleArrived={toggleArrived} busy={busyId === r.id} />
+                  <ReservationRow key={r.id} r={r} onToggleArrived={toggleArrived} onNoShow={markNoShow} busy={busyId === r.id} />
                 ))}
               </div>
             </div>

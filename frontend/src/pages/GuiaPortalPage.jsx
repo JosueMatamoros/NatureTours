@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom";
 import NotificationsBell from "../components/ui/NotificationsBell";
 import { HorsesBar, SlotHorsesSheet } from "../components/horses/SlotHorses";
+import { NoShowButton } from "../components/attendance/NoShowButton";
 import { useHorseAssign } from "../components/horses/useHorseAssign";
 import { horsesDay } from "../../services/horses.api";
 import { useDateParam } from "../hooks/useDateParam";
@@ -36,6 +37,7 @@ import {
   getGuideMyDay,
   getGuideMyDays,
   guideSetArrived,
+  guideSetNoShow,
   getGuideAllGuides,
   assignGuideSlot,
   getGuideOffers,
@@ -220,7 +222,7 @@ function GuideLogin({ onLoggedIn }) {
 }
 
 // ─── Reserva ────────────────────────────────────────────────────────────────
-function ReservationRow({ r, onToggle, busy, readOnly = false, flash = false }) {
+function ReservationRow({ r, onToggle, onNoShow, busy, readOnly = false, flash = false }) {
   const parts = [];
   if (r.adults) parts.push(`${r.adults} adulto${r.adults === 1 ? "" : "s"}`);
   if (r.children) parts.push(`${r.children} niño${r.children === 1 ? "" : "s"}`);
@@ -240,6 +242,7 @@ function ReservationRow({ r, onToggle, busy, readOnly = false, flash = false }) 
           </p>
           <SourceChip source={r.source} />
           {r.tourLanguage === "es" && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-700">Español</span>}
+          {r.noShow && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-black text-red-700">No llegó</span>}
           {flash && (
             <span className="nt-pop rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
               Nueva
@@ -272,20 +275,27 @@ function ReservationRow({ r, onToggle, busy, readOnly = false, flash = false }) 
           </span>
         ) : null
       ) : (
-      <button
-        type="button"
-        onClick={() => onToggle(r)}
-        disabled={busy}
-        aria-pressed={r.arrived}
-        aria-label={r.arrived ? "Marcar como no llegó" : "Marcar llegada"}
-        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 transition disabled:opacity-50 cursor-pointer ${
-          r.arrived
-            ? "border-emerald-600 bg-emerald-600 text-white"
-            : "border-slate-300 bg-white text-slate-300 hover:border-emerald-400 hover:text-emerald-500"
-        }`}
-      >
-        <FiCheck className="h-5 w-5" />
-      </button>
+      <div className="flex shrink-0 flex-col items-center">
+        <button
+          type="button"
+          onClick={() => onToggle(r)}
+          disabled={busy}
+          aria-pressed={r.arrived}
+          aria-label={r.noShow ? "Sí llegó (quitar «no llegó»)" : r.arrived ? "Quitar llegada" : "Marcar llegada"}
+          className={`grid h-11 w-11 place-items-center rounded-full border-2 transition disabled:opacity-50 cursor-pointer ${
+            r.noShow
+              ? "border-red-500 bg-red-500 text-white"
+              : r.arrived
+              ? "border-emerald-600 bg-emerald-600 text-white"
+              : "border-slate-300 bg-white text-slate-300 hover:border-emerald-400 hover:text-emerald-500"
+          }`}
+        >
+          {r.noShow ? <FiX className="h-5 w-5" /> : <FiCheck className="h-5 w-5" />}
+        </button>
+        {!r.arrived && !r.noShow && r.started && onNoShow && (
+          <NoShowButton name={r.customer?.name} onConfirm={() => onNoShow(r)} className="mt-0.5" />
+        )}
+      </div>
       )}
     </div>
   );
@@ -812,7 +822,7 @@ function GuideDay({ guide }) {
   const dayOffers = offers.filter((o) => o.tourDate === date);
 
   // Pasar lista: cambia solo esa reserva en memoria (sin recargar el día).
-  function patchReservation(bookingId, arrived) {
+  function patchReservation(bookingId, patch) {
     setDayData((prev) => {
       if (!prev) return prev;
       return {
@@ -820,7 +830,7 @@ function GuideDay({ guide }) {
         slots: prev.slots.map((sl) => ({
           ...sl,
           reservations: sl.reservations.map((r) =>
-            r.id === bookingId ? { ...r, arrived } : r
+            r.id === bookingId ? { ...r, ...patch } : r
           ),
         })),
       };
@@ -847,16 +857,23 @@ function GuideDay({ guide }) {
   }
 
   async function handleToggleArrived(r) {
-    const next = !r.arrived;
+    // Con "no llegó", tocar el botón corrige a "sí llegó".
+    const next = r.noShow ? true : !r.arrived;
     setBusyId(r.id);
-    patchReservation(r.id, next); // optimista
+    patchReservation(r.id, { arrived: next, noShow: false }); // optimista
     try {
       await guideSetArrived(r.id, next);
     } catch {
-      patchReservation(r.id, r.arrived); // revertir
+      patchReservation(r.id, { arrived: r.arrived, noShow: r.noShow }); // revertir
     } finally {
       setBusyId(null);
     }
+  }
+
+  // "No llegó" (ya confirmado en la hoja). Si falla, el error sale en la hoja.
+  async function handleNoShow(r) {
+    await guideSetNoShow(r.id, true);
+    patchReservation(r.id, { arrived: false, noShow: true });
   }
 
   return (
@@ -1025,7 +1042,7 @@ function GuideDay({ guide }) {
                 onReply={(accept) => handleReply(slot, accept)}
                 footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
                 renderRow={(r) => (
-                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
+                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
                 )}
               />
             ))}
