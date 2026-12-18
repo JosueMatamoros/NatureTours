@@ -153,7 +153,7 @@ function CopyPhone({ text }) {
 
 
 // ─── Fila de una reserva ─────────────────────────────────────────────────────
-function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
+function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, onUncollect, busy }) {
   const owes = r.owes;
 
   return (
@@ -162,7 +162,7 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
         r.noShow
           ? "border-red-200 bg-red-50/40"
           : owes
-          ? "border-amber-300 bg-amber-50/50"
+          ? "border-orange-300 bg-orange-50/40"
           : r.arrived
           ? "border-emerald-200 bg-emerald-50/60"
           : "border-gray-200 bg-white"
@@ -212,7 +212,7 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
       {/* Deuda: solo sale cuando debe */}
       {owes && (
         <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
-          <div className="flex items-center gap-1.5 rounded-xl bg-amber-100 px-3 py-2 text-amber-800 ring-1 ring-amber-300">
+          <div className="flex items-center gap-1.5 rounded-xl bg-orange-100 px-3 py-2 text-orange-800 ring-1 ring-orange-300">
             <FiAlertTriangle className="h-4 w-4" />
             <span className="text-sm font-black leading-none">Debe ${r.balanceDue.toFixed(2)}</span>
           </div>
@@ -222,7 +222,7 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
 
       {/* Pasar lista: toque = llegó · mantener presionado / doble clic = cobrar o no llegó */}
       <div className="flex shrink-0 flex-col items-stretch sm:items-end">
-        <AttendanceButton r={r} busy={busy} onToggle={onToggleArrived} onNoShow={onNoShow} onCollect={onCollect} variant="pill" />
+        <AttendanceButton r={r} busy={busy} onToggle={onToggleArrived} onNoShow={onNoShow} onCollect={onCollect} onUncollect={onUncollect} variant="pill" />
       </div>
     </div>
   );
@@ -388,10 +388,29 @@ export default function AsistenciaPage() {
 
   // Saldo cobrado (ya confirmado en la hoja): queda pagada y como que llegó.
   async function markCollected(r) {
-    const res = await apiSetCollected(r.id, true);
-    setReservations((list) => list.map((x) => (x.id === r.id
-      ? { ...x, arrived: true, noShow: false, owes: false, balanceDue: 0, paid: x.paid + x.balanceDue, collected: { ...res.collected, amount: Number(res.collected?.amount || 0) } }
-      : x)));
+    setBusyId(r.id);
+    try {
+      const res = await apiSetCollected(r.id, true);
+      setReservations((list) => list.map((x) => (x.id === r.id
+        ? { ...x, arrived: true, noShow: false, owes: false, balanceDue: 0, paid: x.paid + x.balanceDue, collected: { ...res.collected, amount: Number(res.collected?.amount || 0) } }
+        : x)));
+    } catch (e) {
+      console.error("cobrar:", e.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+  // Tocar la verde de un cobro: lo deshace (vuelve a deber).
+  async function markUncollected(r) {
+    setBusyId(r.id);
+    try {
+      await apiSetCollected(r.id, false);
+      await load();
+    } catch (e) {
+      console.error("deshacer cobro:", e.message);
+    } finally {
+      setBusyId(null);
+    }
   }
 
   // "No llegó" (ya confirmado en la hoja). Si falla, el error sale en la hoja.
@@ -597,7 +616,7 @@ export default function AsistenciaPage() {
               </div>
               <div className="space-y-2">
                 {slot.rows.map((r) => (
-                  <ReservationRow key={r.id} r={r} onToggleArrived={toggleArrived} onNoShow={markNoShow} onCollect={markCollected} busy={busyId === r.id} />
+                  <ReservationRow key={r.id} r={r} onToggleArrived={toggleArrived} onNoShow={markNoShow} onCollect={markCollected} onUncollect={markUncollected} busy={busyId === r.id} />
                 ))}
               </div>
             </div>

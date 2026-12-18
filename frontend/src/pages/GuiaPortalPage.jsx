@@ -223,7 +223,7 @@ function GuideLogin({ onLoggedIn }) {
 }
 
 // ─── Reserva ────────────────────────────────────────────────────────────────
-function ReservationRow({ r, onToggle, onNoShow, onCollect, busy, readOnly = false, flash = false }) {
+function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, busy, readOnly = false, flash = false }) {
   const parts = [];
   if (r.adults) parts.push(`${r.adults} adulto${r.adults === 1 ? "" : "s"}`);
   if (r.children) parts.push(`${r.children} niño${r.children === 1 ? "" : "s"}`);
@@ -271,7 +271,7 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, busy, readOnly = fal
           </span>
         ) : null
       ) : (
-      <AttendanceButton r={r} busy={busy} onToggle={onToggle} onNoShow={onNoShow} onCollect={onCollect} />
+      <AttendanceButton r={r} busy={busy} onToggle={onToggle} onNoShow={onNoShow} onCollect={onCollect} onUncollect={onUncollect} />
       )}
     </div>
   );
@@ -846,10 +846,28 @@ function GuideDay({ guide }) {
     }
   }
 
-  // Saldo cobrado (ya confirmado en la hoja): queda pagada y como que llegó.
+  // 2º toque en una que debe: pagó (verde). Tocar la verde deshace el cobro.
   async function handleCollect(r) {
-    const res = await guideSetCollected(r.id, true);
-    patchReservation(r.id, { arrived: true, noShow: false, owes: false, balanceDue: 0, collected: res.collected });
+    setBusyId(r.id);
+    try {
+      const res = await guideSetCollected(r.id, true);
+      patchReservation(r.id, { arrived: true, noShow: false, owes: false, balanceDue: 0, collected: res.collected });
+    } catch (e) {
+      console.error("cobrar:", e.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+  async function handleUncollect(r) {
+    setBusyId(r.id);
+    try {
+      await guideSetCollected(r.id, false);
+      await loadDay(date, true); // vuelve el saldo que debía
+    } catch (e) {
+      console.error("deshacer cobro:", e.message);
+    } finally {
+      setBusyId(null);
+    }
   }
 
   // "No llegó" (ya confirmado en la hoja). Si falla, el error sale en la hoja.
@@ -1024,7 +1042,7 @@ function GuideDay({ guide }) {
                 onReply={(accept) => handleReply(slot, accept)}
                 footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
                 renderRow={(r) => (
-                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
+                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
                 )}
               />
             ))}
