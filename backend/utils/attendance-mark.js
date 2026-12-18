@@ -1,13 +1,14 @@
 // Pasar lista: "Llegó" / "No llegó", compartido entre el panel (Asistencia) y
 // el portal de guías.
 //  - arrived: true/false → llegó (verde) o lo desmarca. Marcar "llegó" quita el "no llegó".
-//  - noShow: true → no llegó (desde el día del tour; queda quién lo marcó) y se
-//    liberan sus caballos (sale de Caballos del día).
+//  - noShow: true → no llegó (desde el día del tour; queda quién lo marcó). En
+//    Caballos el grupo deja de contar; sus caballos pasan a espacios vacíos.
 //    noShow: false → lo deshace.
 // Nada se marca solo: llegó, no llegó y cobrado son siempre a mano.
 import { z } from "zod";
 import { pool } from "../db.js";
 import { computeBalanceDue } from "./balance.js";
+import { rehomeNoShowHorses } from "./horse-noshow.js";
 
 export const markSchema = z
   .object({ arrived: z.boolean().optional(), noShow: z.boolean().optional(), collected: z.boolean().optional() })
@@ -49,10 +50,9 @@ export async function markAttendance({ bookingId, arrived, noShow, by, guideId =
      RETURNING id, arrived, arrived_at, no_show`,
     [bookingId, a, n, by || null],
   );
-  // "No llegó": ese grupo no hace el tour → se liberan sus caballos.
-  if (noShow === true) {
-    await pool.query(`DELETE FROM tour_horses WHERE booking_id = $1`, [bookingId]);
-  }
+  // "No llegó": ese grupo deja de contar en Caballos. Sus caballos asignados NO
+  // se borran: pasan a los espacios vacíos de los otros grupos (o a "Extra").
+  if (noShow === true) await rehomeNoShowHorses(bookingId);
   const r = q.rows[0];
   return { id: r.id, arrived: r.arrived, arrivedAt: r.arrived_at, noShow: r.no_show };
 }
