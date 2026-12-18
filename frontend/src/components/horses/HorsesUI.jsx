@@ -222,7 +222,7 @@ export function TourCard({ slot, horsesById, onPick, bare = false }) {
   const { wr, gd } = slotSeats(slot);
   const { done, need } = slotProgress(slot);
   const horseAt = (s) => horsesById[slot.assigned[s]] || null;
-  const totalPeople = slot.groups.reduce((n, g) => n + g.riders, 0);
+  const totalPeople = slot.groups.reduce((n, g) => n + (g.noShow ? 0 : g.riders), 0);
 
   return (
     <div className={bare ? "" : "overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"}>
@@ -255,7 +255,25 @@ export function TourCard({ slot, horsesById, onPick, bare = false }) {
           ))}
         </div>
 
-        {slot.groups.map((g, i) => (
+        {slot.groups.map((g, i) => g.noShow ? (
+          // No llegó: en rojo, sin asientos (esos caballos no salen).
+          <div key={g.bookingId} className="rounded-2xl bg-red-50 p-3 ring-1 ring-red-200">
+            <SectionTitle
+              icon={FiUsers}
+              color="text-red-700"
+              right={
+                <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-black text-white">
+                  −{g.riders} caballo{g.riders === 1 ? "" : "s"}
+                </span>
+              }
+            >
+              <span className="line-through decoration-2">Grupo {i + 1}</span> · No llegó
+            </SectionTitle>
+            <p className="px-1 text-sm text-red-700/80">
+              {g.name} · {g.adults > 0 ? `${g.adults} adulto${g.adults === 1 ? "" : "s"}` : ""}{g.kids > 0 ? `${g.adults > 0 ? " · " : ""}${g.kids} niño${g.kids === 1 ? "" : "s"}` : ""}
+            </p>
+          </div>
+        ) : (
           <div key={g.bookingId} className={`rounded-2xl p-2 ${g.kids ? "bg-pink-50/70 ring-1 ring-pink-200" : "bg-slate-50 ring-1 ring-slate-100"}`}>
             <SectionTitle
               icon={FiUsers}

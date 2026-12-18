@@ -270,7 +270,7 @@ export async function horsesDay(req, res) {
     const [bq, gq, aq, hq, wq] = await Promise.all([
       pool.query(
         `SELECT b.id, b.tour_id, t.name AS tour_name, to_char(b.start_time,'HH24:MI') AS start_time,
-                b.adults, b.children, b.babies, b.guests, b.source, b.arrived,
+                b.adults, b.children, b.babies, b.guests, b.source, b.arrived, b.no_show,
                 b.manual_name, c.name AS customer_name
          FROM bookings b
          JOIN tours t ON t.id = b.tour_id
@@ -282,7 +282,6 @@ export async function horsesDay(req, res) {
          LEFT JOIN customers c ON c.id = pay.customer_id
          WHERE b.tour_date = $1::date
            AND b.status <> 'cancelled'
-           AND NOT b.no_show -- "no llegó": no van a caballo
            AND (b.source <> 'web' OR pay.mode IS NOT NULL)
            AND t.uses_horses
          ORDER BY b.start_time, b.created_at`,
@@ -319,10 +318,12 @@ export async function horsesDay(req, res) {
         name: (b.source === "web" ? b.customer_name : b.manual_name) || "Sin nombre",
         source: b.source,
         arrived: Boolean(b.arrived),
+        // "No llegó": se muestra en rojo y sus caballos no cuentan (sin asientos).
+        noShow: Boolean(b.no_show),
         riders,
         adults: Math.min(Number(b.adults || 0), riders),
         kids: Math.max(riders - Math.min(Number(b.adults || 0), riders), 0),
-        seats: Array.from({ length: riders }, (_, i) => `b:${b.id}:${i + 1}`),
+        seats: b.no_show ? [] : Array.from({ length: riders }, (_, i) => `b:${b.id}:${i + 1}`),
       });
     }
     for (const g of gq.rows) {
