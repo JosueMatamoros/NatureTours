@@ -5,9 +5,12 @@
 // (Pasar lista NO se marca solo: "llegó", "no llegó" y "cobrar" son siempre a mano.)
 // Además, en utils/slot-assign.js un guía ya no puede aceptar, rechazar ni
 // tomar un tour pasado.
+import { DateTime } from "luxon";
 import { pool } from "../db.js";
 
-const EVERY_MS = 60 * 60 * 1000; // cada hora (deja dormir a Neon)
+// Una vez al día, a las 12:05 am de Costa Rica (solo cierra días anteriores, así
+// que correrlo más seguido no hace nada nuevo y no deja dormir a Neon).
+const ZONE = "America/Costa_Rica";
 const TODAY = `(now() AT TIME ZONE 'America/Costa_Rica')::date`;
 
 export async function closePastSlots() {
@@ -27,6 +30,15 @@ export async function closePastSlots() {
 
 export function startClosePastSlots() {
   const tick = () => closePastSlots().catch((e) => console.error("[tours pasados]", e.message));
-  setTimeout(tick, 30 * 1000);
-  setInterval(tick, EVERY_MS);
+  setTimeout(tick, 30 * 1000); // al arrancar (por si el servidor estuvo apagado a medianoche)
+  const scheduleNext = () => {
+    const now = DateTime.now().setZone(ZONE);
+    let next = now.startOf("day").plus({ minutes: 5 });
+    if (next <= now) next = next.plus({ days: 1 });
+    setTimeout(() => {
+      tick();
+      scheduleNext();
+    }, next.diff(now).as("milliseconds"));
+  };
+  scheduleNext();
 }
