@@ -282,6 +282,7 @@ export async function horsesDay(req, res) {
          LEFT JOIN customers c ON c.id = pay.customer_id
          WHERE b.tour_date = $1::date
            AND b.status <> 'cancelled'
+           AND NOT b.no_show -- "no llegó": no van a caballo
            AND (b.source <> 'web' OR pay.mode IS NOT NULL)
            AND t.uses_horses
          ORDER BY b.start_time, b.created_at`,

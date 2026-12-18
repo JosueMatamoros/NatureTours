@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom";
 import NotificationsBell from "../components/ui/NotificationsBell";
 import { HorsesBar, SlotHorsesSheet } from "../components/horses/SlotHorses";
-import { CollectButton, NoShowButton, PayChip } from "../components/attendance/NoShowButton";
-import { PAY_BAR, payState } from "../components/attendance/payState";
+import { AttendanceButton, PayChip } from "../components/attendance/NoShowButton";
 import { useHorseAssign } from "../components/horses/useHorseAssign";
 import { horsesDay } from "../../services/horses.api";
 import { useDateParam } from "../hooks/useDateParam";
@@ -235,18 +234,15 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, busy, readOnly = fal
   return (
     <div
       id={`res-${r.id}`}
-      className={`relative -mx-4 flex scroll-mt-24 items-center gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0 ${r.arrived && !flash ? "opacity-70" : ""} ${flash ? "nt-flash" : ""}`}
+      className={`-mx-4 flex scroll-mt-24 items-center gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0 ${r.arrived && !flash ? "opacity-70" : ""} ${flash ? "nt-flash" : ""}`}
     >
-      {/* Barrita de estado de pago: verde pagada, rosa debe, gris OTA sin recibo / no llegó */}
-      <span aria-hidden className={`absolute inset-y-3 left-1 w-1 rounded-full ${PAY_BAR[payState(r)]}`} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <p className={`truncate font-semibold ${r.arrived ? "text-slate-500 line-through" : "text-slate-900"}`}>
+          <p className={`truncate font-semibold ${r.noShow ? "text-red-500 line-through decoration-2" : r.arrived ? "text-slate-500 line-through" : "text-slate-900"}`}>
             {r.customer?.name || "Sin nombre"}
           </p>
           <SourceChip source={r.source} />
           {r.tourLanguage === "es" && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-700">Español</span>}
-          {r.noShow && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-black text-red-700">No llegó</span>}
           {flash && (
             <span className="nt-pop rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
               Nueva
@@ -260,11 +256,6 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, busy, readOnly = fal
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500">{bookingId}</span>
           <PayChip r={r} />
         </div>
-        {r.owes && !r.noShow && !readOnly && r.isDay && onCollect && (
-          <div className="mt-1.5">
-            <CollectButton name={r.customer?.name} amount={r.balanceDue} onConfirm={() => onCollect(r)} />
-          </div>
-        )}
         {r.customer?.phone && (
           <a href={`tel:${r.customer.phone}`} className="mt-0.5 block text-sm font-medium text-blue-600">
             {r.customer.phone}
@@ -280,27 +271,7 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, busy, readOnly = fal
           </span>
         ) : null
       ) : (
-      <div className="flex shrink-0 flex-col items-center">
-        <button
-          type="button"
-          onClick={() => onToggle(r)}
-          disabled={busy}
-          aria-pressed={r.arrived}
-          aria-label={r.noShow ? "Sí llegó (quitar «no llegó»)" : r.arrived ? "Quitar llegada" : "Marcar llegada"}
-          className={`grid h-11 w-11 place-items-center rounded-full border-2 transition disabled:opacity-50 cursor-pointer ${
-            r.noShow
-              ? "border-red-500 bg-red-500 text-white"
-              : r.arrived
-              ? "border-emerald-600 bg-emerald-600 text-white"
-              : "border-slate-300 bg-white text-slate-300 hover:border-emerald-400 hover:text-emerald-500"
-          }`}
-        >
-          {r.noShow ? <FiX className="h-5 w-5" /> : <FiCheck className="h-5 w-5" />}
-        </button>
-        {!r.arrived && !r.noShow && r.isDay && onNoShow && (
-          <NoShowButton name={r.customer?.name} onConfirm={() => onNoShow(r)} className="mt-0.5" />
-        )}
-      </div>
+      <AttendanceButton r={r} busy={busy} onToggle={onToggle} onNoShow={onNoShow} onCollect={onCollect} />
       )}
     </div>
   );

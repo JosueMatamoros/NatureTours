@@ -17,8 +17,7 @@ import {
 } from "react-icons/fi";
 import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
-import { CollectButton, NoShowButton, PayChip } from "../components/attendance/NoShowButton";
-import { PAY_BAR, payState } from "../components/attendance/payState";
+import { AttendanceButton } from "../components/attendance/NoShowButton";
 import {
   getAttendance,
   setArrived as apiSetArrived,
@@ -152,17 +151,6 @@ function CopyPhone({ text }) {
   );
 }
 
-// Hora en que se marcó la llegada (zona del negocio), formato HH:MM.
-function arrivedTimeLabel(iso) {
-  if (!iso) return "";
-  try {
-    return new Date(iso).toLocaleTimeString("es-CR", {
-      hour: "2-digit", minute: "2-digit", hour12: false, timeZone: BUSINESS_TIME_ZONE,
-    });
-  } catch {
-    return "";
-  }
-}
 
 // ─── Fila de una reserva ─────────────────────────────────────────────────────
 function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
@@ -170,22 +158,20 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
 
   return (
     <div
-      className={`relative flex flex-col gap-3 overflow-hidden rounded-2xl border p-4 pl-5 transition sm:flex-row sm:items-center sm:justify-between ${
+      className={`flex flex-col gap-3 rounded-2xl border-2 p-4 transition sm:flex-row sm:items-center sm:justify-between ${
         r.noShow
           ? "border-red-200 bg-red-50/40"
+          : owes
+          ? "border-amber-300 bg-amber-50/50"
           : r.arrived
           ? "border-emerald-200 bg-emerald-50/60"
-          : owes
-          ? "border-red-300 bg-red-50"
           : "border-gray-200 bg-white"
       }`}
     >
-      {/* Barrita de estado de pago: verde pagada, rosa debe, gris OTA sin recibo / no llegó */}
-      <span aria-hidden className={`absolute inset-y-3 left-1.5 w-1 rounded-full ${PAY_BAR[payState(r)]}`} />
       {/* Info del cliente */}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className={`font-bold ${r.arrived ? "text-emerald-800" : "text-gray-900"}`}>
+          <p className={`font-bold ${r.noShow ? "text-red-500 line-through decoration-2" : r.arrived ? "text-emerald-800" : "text-gray-900"}`}>
             {r.customer?.name || <span className="text-gray-400">Sin nombre</span>}
           </p>
           <SourceChip source={r.source} />
@@ -223,48 +209,20 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
         </div>
       </div>
 
-      {/* Deuda — resaltada MUY llamativo */}
-      <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
-        {owes ? (
-          <>
-            <div className={`flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-white shadow-md shadow-red-200 ring-2 ring-red-300 ${r.noShow ? "" : "animate-pulse"}`}>
-              <FiAlertTriangle className="h-4 w-4" />
-              <span className="text-sm font-black leading-none">DEBE ${r.balanceDue.toFixed(2)}</span>
-            </div>
-            {!r.noShow && r.isDay && (
-              <CollectButton name={r.customer?.name} amount={r.balanceDue} onConfirm={() => onCollect(r)} />
-            )}
-          </>
-        ) : (
-          <PayChip r={r} />
-        )}
-        <span className="text-[11px] text-gray-400">Pagó ${r.paid.toFixed(2)}</span>
-      </div>
+      {/* Deuda: solo sale cuando debe */}
+      {owes && (
+        <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
+          <div className="flex items-center gap-1.5 rounded-xl bg-amber-100 px-3 py-2 text-amber-800 ring-1 ring-amber-300">
+            <FiAlertTriangle className="h-4 w-4" />
+            <span className="text-sm font-black leading-none">Debe ${r.balanceDue.toFixed(2)}</span>
+          </div>
+          <span className="text-[11px] text-gray-400">Pagó ${r.paid.toFixed(2)}</span>
+        </div>
+      )}
 
-      {/* Check-in ("No llegó" pide confirmación y solo sale cuando el tour ya empezó) */}
-      <div className="flex shrink-0 flex-col items-stretch gap-1 sm:items-end">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onToggleArrived(r)}
-          className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition disabled:opacity-50 cursor-pointer ${
-            r.noShow
-              ? "border-2 border-red-300 bg-white text-red-700 hover:border-emerald-400 hover:text-emerald-700"
-              : r.arrived
-              ? "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
-              : "border-2 border-gray-300 bg-white text-gray-700 hover:border-emerald-400 hover:text-emerald-700"
-          }`}
-        >
-          {r.noShow ? <FiX className="h-4 w-4" /> : <FiUserCheck className="h-4 w-4" />}
-          {r.noShow
-            ? "No llegó · corregir"
-            : r.arrived
-            ? r.arrivedAuto ? "Llegó (automático)" : `Llegó${r.arrivedAt ? " " + arrivedTimeLabel(r.arrivedAt) : ""}`
-            : "Marcar"}
-        </button>
-        {!r.arrived && !r.noShow && r.isDay && (
-          <NoShowButton name={r.customer?.name} onConfirm={() => onNoShow(r)} className="self-center sm:self-end" />
-        )}
+      {/* Pasar lista: toque = llegó · mantener presionado / doble clic = cobrar o no llegó */}
+      <div className="flex shrink-0 flex-col items-stretch sm:items-end">
+        <AttendanceButton r={r} busy={busy} onToggle={onToggleArrived} onNoShow={onNoShow} onCollect={onCollect} variant="pill" />
       </div>
     </div>
   );
