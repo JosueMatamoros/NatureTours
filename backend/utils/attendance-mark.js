@@ -3,7 +3,7 @@
 //  - arrived: true/false → llegó (verde) o lo desmarca. Marcar "llegó" quita el "no llegó".
 //  - noShow: true → no llegó (solo cuando el tour ya empezó; queda quién lo marcó).
 //    noShow: false → lo deshace.
-// Lo que nadie marca queda en verde solo después del tour (jobs/close-past-slots.js).
+// Nada se marca solo: llegó, no llegó y cobrado son siempre a mano.
 import { z } from "zod";
 import { pool } from "../db.js";
 import { computeBalanceDue } from "./balance.js";

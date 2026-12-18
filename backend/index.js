@@ -257,8 +257,11 @@ const startupMigrations = [
       console.error("Mis Gastos: migración falló (el resto del backend sigue normal):", err.message);
     }
     app.listen(port, () => console.log(`API running on http://localhost:${port}`));
-    startAbandonedCheckouts();
-    startClosePastSlots();
+    // DISABLE_JOBS=1: en local, sin procesos automáticos (correos, cierres).
+    if (process.env.DISABLE_JOBS !== "1") {
+      startAbandonedCheckouts();
+      startClosePastSlots();
+    }
   } catch (err) {
     console.error("Migration failed:", err);
     process.exit(1);

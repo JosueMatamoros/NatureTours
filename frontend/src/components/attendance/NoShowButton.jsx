@@ -2,7 +2,7 @@
 // confirmación con el nombre del cliente.
 //  - "No llegó": link discreto, solo cuando el tour ya empezó.
 //  - "Cobrar $X": cuando la reserva debe saldo (efectivo / SINPE), desde el día del tour.
-// Lo que nadie marca queda en verde solo después del tour, salvo las que deben.
+// Nada se marca solo: llegó, no llegó y cobrado son siempre a mano.
 import { useState } from "react";
 import { FiDollarSign, FiUserX } from "react-icons/fi";
 
