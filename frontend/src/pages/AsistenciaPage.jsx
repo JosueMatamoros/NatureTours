@@ -17,11 +17,12 @@ import {
 } from "react-icons/fi";
 import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
-import { NoShowButton } from "../components/attendance/NoShowButton";
+import { CollectButton, NoShowButton } from "../components/attendance/NoShowButton";
 import {
   getAttendance,
   setArrived as apiSetArrived,
   setNoShow as apiSetNoShow,
+  setCollected as apiSetCollected,
 } from "../../services/attendance.api";
 import {
   getGuides,
@@ -163,12 +164,14 @@ function arrivedTimeLabel(iso) {
 }
 
 // ─── Fila de una reserva ─────────────────────────────────────────────────────
-function ReservationRow({ r, onToggleArrived, onNoShow, busy }) {
+function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, busy }) {
   const owes = r.owes;
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-2xl border p-4 transition sm:flex-row sm:items-center sm:justify-between ${
+      className={`flex flex-col gap-3 rounded-2xl border border-l-[6px] p-4 transition sm:flex-row sm:items-center sm:justify-between ${
+        r.noShow ? "border-l-slate-300" : owes ? "border-l-red-500" : "border-l-emerald-500"
+      } ${
         r.noShow
           ? "border-red-200 bg-red-50/40"
           : r.arrived
@@ -222,13 +225,22 @@ function ReservationRow({ r, onToggleArrived, onNoShow, busy }) {
       {/* Deuda — resaltada MUY llamativo */}
       <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
         {owes ? (
-          <div className="flex animate-pulse items-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-white shadow-md shadow-red-200 ring-2 ring-red-300">
-            <FiAlertTriangle className="h-4 w-4" />
-            <span className="text-sm font-black leading-none">DEBE ${r.balanceDue.toFixed(2)}</span>
-          </div>
+          <>
+            <div className={`flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-white shadow-md shadow-red-200 ring-2 ring-red-300 ${r.noShow ? "" : "animate-pulse"}`}>
+              <FiAlertTriangle className="h-4 w-4" />
+              <span className="text-sm font-black leading-none">DEBE ${r.balanceDue.toFixed(2)}</span>
+            </div>
+            {!r.noShow && r.isDay && (
+              <CollectButton name={r.customer?.name} amount={r.balanceDue} onConfirm={() => onCollect(r)} />
+            )}
+          </>
+        ) : r.collected ? (
+          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+            Cobrado ${r.collected.amount.toFixed(2)}{r.collected.by ? ` · ${r.collected.by}` : ""}
+          </span>
         ) : (
-          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-            Sin saldo
+          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+            Pagado
           </span>
         )}
         <span className="text-[11px] text-gray-400">Pagó ${r.paid.toFixed(2)}</span>
@@ -419,6 +431,14 @@ export default function AsistenciaPage() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  // Saldo cobrado (ya confirmado en la hoja): queda pagada y como que llegó.
+  async function markCollected(r) {
+    const res = await apiSetCollected(r.id, true);
+    setReservations((list) => list.map((x) => (x.id === r.id
+      ? { ...x, arrived: true, noShow: false, owes: false, balanceDue: 0, paid: x.paid + x.balanceDue, collected: { ...res.collected, amount: Number(res.collected?.amount || 0) } }
+      : x)));
   }
 
   // "No llegó" (ya confirmado en la hoja). Si falla, el error sale en la hoja.
@@ -624,7 +644,7 @@ export default function AsistenciaPage() {
               </div>
               <div className="space-y-2">
                 {slot.rows.map((r) => (
-                  <ReservationRow key={r.id} r={r} onToggleArrived={toggleArrived} onNoShow={markNoShow} busy={busyId === r.id} />
+                  <ReservationRow key={r.id} r={r} onToggleArrived={toggleArrived} onNoShow={markNoShow} onCollect={markCollected} busy={busyId === r.id} />
                 ))}
               </div>
             </div>

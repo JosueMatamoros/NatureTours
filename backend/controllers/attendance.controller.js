@@ -9,7 +9,7 @@
 //   - source<>'web' (manual / channel): siempre entran.
 // Los holds web abandonados (sin pago) NO aparecen.
 import { pool } from "../db.js";
-import { markAttendance, markSchema } from "../utils/attendance-mark.js";
+import { markAttendance, markCollected, markSchema } from "../utils/attendance-mark.js";
 import { computeBalanceDue, computePaid } from "../utils/balance.js";
 import {
   attendanceDateSchema,
@@ -32,6 +32,7 @@ function mapRow(row) {
     tourDate: row.tour_date,
     startTime: row.start_time,
     started: Boolean(row.started),
+    isDay: Boolean(row.is_day),
     source: row.source,
     paymentType: isManual ? "manual" : row.pay_mode || "full",
     adults: Number(row.adults),
@@ -47,6 +48,9 @@ function mapRow(row) {
     arrivedAuto: Boolean(row.arrived_auto),
     noShow: Boolean(row.no_show),
     noShowBy: row.no_show_by || null,
+    collected: row.cash_collected_at
+      ? { at: row.cash_collected_at, by: row.cash_collected_by, amount: Number(row.cash_collected_amount || 0) }
+      : null,
     // Idioma del tour (null = inglés) y observaciones del turista
     tourLanguage: row.tour_language || null,
     guestNotes: row.guest_notes || null,
@@ -78,12 +82,13 @@ export async function getAttendance(req, res) {
         to_char(b.tour_date,'YYYY-MM-DD') AS tour_date,
         to_char(b.start_time,'HH24:MI')   AS start_time,
         (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started,
+        b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day,
         b.adults, b.children, b.babies, b.guests,
         b.subtotal, b.deposit_amount,
         b.status                        AS booking_status,
         b.source,
         b.arrived, b.arrived_at, b.arrived_auto, b.no_show, b.no_show_by,
-        b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
+        b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
         b.reseller_id,
         r.name                          AS reseller_name,
         pay.mode                        AS pay_mode,
@@ -128,7 +133,8 @@ export async function setArrived(req, res) {
   }
   try {
     const by = req.user?.username || (req.user?.guideId ? await guideName(req.user.guideId) : "Admin");
-    const r = await markAttendance({ bookingId: req.params.bookingId, ...parsed.data, by });
+    const args = { bookingId: req.params.bookingId, ...parsed.data, by };
+    const r = parsed.data.collected !== undefined ? await markCollected(args) : await markAttendance(args);
     return res.json({ ok: true, ...r });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ ok: false, message: err.message });

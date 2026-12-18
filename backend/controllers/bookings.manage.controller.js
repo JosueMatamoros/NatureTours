@@ -54,7 +54,7 @@ const SELECT_COLS = `
   to_char(b.moved_from_date,'YYYY-MM-DD') AS moved_from_date,
   to_char(b.moved_from_time,'HH24:MI')    AS moved_from_time,
   b.moved_at,
-  b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
+  b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at,
   pay.mode AS pay_mode, pay.amount AS pay_amount,
   c.name AS customer_name, c.phone AS customer_phone`;
 

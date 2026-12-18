@@ -6,10 +6,11 @@
 // Lo que nadie marca queda en verde solo después del tour (jobs/close-past-slots.js).
 import { z } from "zod";
 import { pool } from "../db.js";
+import { computeBalanceDue } from "./balance.js";
 
 export const markSchema = z
-  .object({ arrived: z.boolean().optional(), noShow: z.boolean().optional() })
-  .refine((v) => (v.arrived === undefined) !== (v.noShow === undefined), "Mandá arrived o noShow");
+  .object({ arrived: z.boolean().optional(), noShow: z.boolean().optional(), collected: z.boolean().optional() })
+  .refine((v) => [v.arrived, v.noShow, v.collected].filter((x) => x !== undefined).length === 1, "Mandá arrived, noShow o collected");
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const STARTED = `(b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica')`;
@@ -49,4 +50,52 @@ export async function markAttendance({ bookingId, arrived, noShow, by, guideId =
   );
   const r = q.rows[0];
   return { id: r.id, arrived: r.arrived, arrivedAt: r.arrived_at, noShow: r.no_show };
+}
+
+/**
+ * Saldo cobrado el día del tour (efectivo / SINPE). collected=true guarda cuánto
+ * se cobró (el saldo de ese momento), quién y cuándo, y marca "llegó".
+ * Solo desde el día del tour. collected=false lo deshace.
+ */
+export async function markCollected({ bookingId, collected, by, guideId = null }) {
+  const pre = await pool.query(
+    `SELECT b.subtotal, b.source, b.manual_paid, b.paid_override, b.deposit_amount, b.cash_collected_at,
+            pay.mode AS pay_mode, pay.amount AS pay_amount,
+            b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day,
+            ($2::uuid IS NULL OR EXISTS (
+              SELECT 1 FROM slot_guides sg WHERE sg.guide_id = $2 AND sg.tour_id = b.tour_id
+                AND sg.tour_date = b.tour_date AND sg.start_time = b.start_time)) AS allowed
+       FROM bookings b
+       LEFT JOIN LATERAL (
+         SELECT p.mode, p.amount FROM payments p
+          WHERE p.booking_id = b.id AND p.status = 'completed' ORDER BY p.created_at DESC LIMIT 1
+       ) pay ON true
+      WHERE b.id = $1`,
+    [bookingId, guideId],
+  );
+  const p = pre.rows[0];
+  if (!p) throw fail(404, "Reserva no encontrada");
+  if (!p.allowed) throw fail(403, "Reserva no asignada a este guía");
+
+  if (!collected) {
+    await pool.query(
+      `UPDATE bookings SET cash_collected_at = NULL, cash_collected_by = NULL, cash_collected_amount = NULL, updated_at = now()
+        WHERE id = $1`,
+      [bookingId],
+    );
+    return { id: bookingId, collected: null };
+  }
+  if (p.cash_collected_at) throw fail(409, "Ya estaba marcado como cobrado");
+  if (!p.is_day) throw fail(409, "Se cobra el día del tour");
+  const due = computeBalanceDue(p);
+  if (!(due > 0)) throw fail(409, "Esta reserva no debe nada");
+
+  await pool.query(
+    `UPDATE bookings SET cash_collected_at = now(), cash_collected_by = $2, cash_collected_amount = $3,
+            arrived = true, arrived_at = COALESCE(arrived_at, now()), arrived_auto = false,
+            no_show = false, no_show_at = NULL, no_show_by = NULL, updated_at = now()
+      WHERE id = $1`,
+    [bookingId, by || null, due],
+  );
+  return { id: bookingId, arrived: true, noShow: false, collected: { by: by || null, amount: due } };
 }

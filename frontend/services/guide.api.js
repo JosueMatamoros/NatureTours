@@ -100,6 +100,14 @@ export function guideSetNoShow(bookingId, noShow) {
   });
 }
 
+export function guideSetCollected(bookingId, collected) {
+  if (!bookingId) throw new Error("bookingId requerido");
+  return guideRequest(`/api/guide/attendance/${bookingId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ collected }),
+  });
+}
+
 export function guideSetArrived(bookingId, arrived) {
   if (!bookingId) throw new Error("bookingId requerido");
   return guideRequest(`/api/guide/attendance/${bookingId}`, {

@@ -223,6 +223,10 @@ const startupMigrations = [
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS no_show_at timestamptz`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS no_show_by text`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS arrived_auto boolean NOT NULL DEFAULT false`,
+  // Saldo cobrado el día del tour (efectivo / SINPE): quién, cuándo y cuánto.
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cash_collected_at timestamptz`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cash_collected_by text`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cash_collected_amount numeric(10,2)`,
   // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
   `CREATE TABLE IF NOT EXISTS viator_payout_lines (
      pay_date date NOT NULL,

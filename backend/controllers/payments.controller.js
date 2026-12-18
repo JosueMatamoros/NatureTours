@@ -338,6 +338,7 @@ export async function getAllPayments(req, res) {
       b.arrived            AS arrived,
       b.source             AS source,
       b.paid_override      AS paid_override,
+      b.cash_collected_at  AS cash_collected_at,
       b.manual_paid        AS manual_paid,
       b.deposit_amount     AS deposit_amount,
 

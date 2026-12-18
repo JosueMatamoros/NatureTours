@@ -19,6 +19,12 @@ export function setNoShow(bookingId, noShow) {
   return api.patch(`/api/attendance/${bookingId}`, { noShow });
 }
 
+// Saldo cobrado el día del tour (true) o deshacerlo (false).
+export function setCollected(bookingId, collected) {
+  if (!bookingId) throw new Error("bookingId requerido");
+  return api.patch(`/api/attendance/${bookingId}`, { collected });
+}
+
 // Alta manual de una reserva (walk-in / teléfono).
 export function createManualBooking(payload) {
   return api.post("/api/attendance/manual", payload);

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom";
 import NotificationsBell from "../components/ui/NotificationsBell";
 import { HorsesBar, SlotHorsesSheet } from "../components/horses/SlotHorses";
-import { NoShowButton } from "../components/attendance/NoShowButton";
+import { CollectButton, NoShowButton } from "../components/attendance/NoShowButton";
 import { useHorseAssign } from "../components/horses/useHorseAssign";
 import { horsesDay } from "../../services/horses.api";
 import { useDateParam } from "../hooks/useDateParam";
@@ -38,6 +38,7 @@ import {
   getGuideMyDays,
   guideSetArrived,
   guideSetNoShow,
+  guideSetCollected,
   getGuideAllGuides,
   assignGuideSlot,
   getGuideOffers,
@@ -222,7 +223,7 @@ function GuideLogin({ onLoggedIn }) {
 }
 
 // ─── Reserva ────────────────────────────────────────────────────────────────
-function ReservationRow({ r, onToggle, onNoShow, busy, readOnly = false, flash = false }) {
+function ReservationRow({ r, onToggle, onNoShow, onCollect, busy, readOnly = false, flash = false }) {
   const parts = [];
   if (r.adults) parts.push(`${r.adults} adulto${r.adults === 1 ? "" : "s"}`);
   if (r.children) parts.push(`${r.children} niño${r.children === 1 ? "" : "s"}`);
@@ -233,7 +234,9 @@ function ReservationRow({ r, onToggle, onNoShow, busy, readOnly = false, flash =
   return (
     <div
       id={`res-${r.id}`}
-      className={`-mx-4 flex scroll-mt-24 items-center gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0 ${r.arrived && !flash ? "opacity-70" : ""} ${flash ? "nt-flash" : ""}`}
+      className={`-mx-4 flex scroll-mt-24 items-center gap-3 border-t border-l-4 border-t-slate-100 px-4 py-3 first:border-t-0 ${
+        r.noShow ? "border-l-slate-300" : r.owes ? "border-l-red-500" : "border-l-emerald-500"
+      } ${r.arrived && !flash ? "opacity-70" : ""} ${flash ? "nt-flash" : ""}`}
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -254,12 +257,23 @@ function ReservationRow({ r, onToggle, onNoShow, busy, readOnly = false, flash =
         {/* Debajo de la cantidad de personas: booking id y, solo si debe, el saldo */}
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500">{bookingId}</span>
-          {r.owes && (
+          {r.owes ? (
             <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200 tabular-nums">
               Debe ${r.balanceDue}
             </span>
-          )}
+          ) : r.collected ? (
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200 tabular-nums">
+              Cobrado ${r.collected.amount}{r.collected.by ? ` · ${r.collected.by}` : ""}
+            </span>
+          ) : !r.noShow ? (
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">Pagado</span>
+          ) : null}
         </div>
+        {r.owes && !r.noShow && !readOnly && r.isDay && onCollect && (
+          <div className="mt-1.5">
+            <CollectButton name={r.customer?.name} amount={r.balanceDue} onConfirm={() => onCollect(r)} />
+          </div>
+        )}
         {r.customer?.phone && (
           <a href={`tel:${r.customer.phone}`} className="mt-0.5 block text-sm font-medium text-blue-600">
             {r.customer.phone}
@@ -870,6 +884,12 @@ function GuideDay({ guide }) {
     }
   }
 
+  // Saldo cobrado (ya confirmado en la hoja): queda pagada y como que llegó.
+  async function handleCollect(r) {
+    const res = await guideSetCollected(r.id, true);
+    patchReservation(r.id, { arrived: true, noShow: false, owes: false, balanceDue: 0, collected: res.collected });
+  }
+
   // "No llegó" (ya confirmado en la hoja). Si falla, el error sale en la hoja.
   async function handleNoShow(r) {
     await guideSetNoShow(r.id, true);
@@ -1042,7 +1062,7 @@ function GuideDay({ guide }) {
                 onReply={(accept) => handleReply(slot, accept)}
                 footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
                 renderRow={(r) => (
-                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
+                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
                 )}
               />
             ))}

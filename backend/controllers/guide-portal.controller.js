@@ -3,7 +3,7 @@
 // de horarios que no son suyos.
 import jwt from "jsonwebtoken";
 import { pool } from "../db.js";
-import { markAttendance, markSchema } from "../utils/attendance-mark.js";
+import { markAttendance, markCollected, markSchema } from "../utils/attendance-mark.js";
 import { computeBalanceDue } from "../utils/balance.js";
 import { setSlotGuide, publishOffer, cancelOffer, openOffersForDate, openOffersForGuide, takeOffer, replyAssignment, declinesForGuide, slotSchema, offerSchema } from "../utils/slot-assign.js";
 import { computeRevenue } from "../utils/revenue.js";
@@ -90,6 +90,10 @@ function mapReservation(row) {
     arrivedAuto: Boolean(row.arrived_auto),
     noShow: Boolean(row.no_show),
     started: Boolean(row.started),
+    isDay: Boolean(row.is_day),
+    collected: row.cash_collected_at
+      ? { by: row.cash_collected_by, amount: Number(row.cash_collected_amount || 0) }
+      : null,
     balanceDue,
     owes: balanceDue > 0,
     // Idioma del tour (null = inglés) y observaciones del turista
@@ -231,7 +235,7 @@ export async function guideMyDay(req, res) {
            to_char(b.start_time,'HH24:MI') AS start_time,
            b.adults, b.children, b.babies, b.guests,
            b.subtotal, b.deposit_amount, b.source, b.ota_net,
-           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
+           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
            pay.mode AS pay_mode, pay.amount AS pay_amount,
            c.name AS customer_name, c.phone AS customer_phone
          FROM bookings b
@@ -291,7 +295,7 @@ export async function guideMyDay(req, res) {
          to_char(b.start_time,'HH24:MI') AS start_time,
          b.adults, b.children, b.babies, b.guests,
          b.subtotal, b.deposit_amount, b.source,
-         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override,
+         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
          pay.mode AS pay_mode, pay.amount AS pay_amount,
          c.name AS customer_name, c.phone AS customer_phone
        FROM bookings b
@@ -362,12 +366,13 @@ export async function guideSetArrived(req, res) {
   }
   try {
     // El supervisor puede marcar cualquier reserva; el guía solo las de sus horarios.
-    const r = await markAttendance({
+    const args = {
       bookingId: req.params.bookingId,
       ...parsed.data,
       by: req.guide.name,
       guideId: req.guide.isSupervisor ? null : req.guide.guideId,
-    });
+    };
+    const r = parsed.data.collected !== undefined ? await markCollected(args) : await markAttendance(args);
     return res.json({ ok: true, ...r });
   } catch (err) {
     return sendError(res, err, "guideSetArrived", "Error marcando asistencia");

@@ -8,9 +8,11 @@
 //                     (pay_amount; no deposit_amount, que el trigger recalcula
 //                     al cambiar personas)
 //   - full / OTA:     0
+//   - cobrado el día del tour (cash_collected_at): 0
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
 
 export function computeBalanceDue(row) {
+  if (row.cash_collected_at) return 0;
   const subtotal = Number(row.subtotal || 0);
   if (row.source === "manual") {
     return Math.max(round2(subtotal - Number(row.manual_paid || 0)), 0);
