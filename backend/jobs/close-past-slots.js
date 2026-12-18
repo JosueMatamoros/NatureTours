@@ -7,7 +7,7 @@
 // tomar un tour pasado.
 import { pool } from "../db.js";
 
-const EVERY_MS = 10 * 60 * 1000;
+const EVERY_MS = 60 * 60 * 1000; // cada hora (deja dormir a Neon)
 const TODAY = `(now() AT TIME ZONE 'America/Costa_Rica')::date`;
 
 export async function closePastSlots() {

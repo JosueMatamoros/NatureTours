@@ -1,7 +1,7 @@
 // Pagos abandonados: alguien llenó sus datos y tocó PayPal (queda
 // bookings.contact_customer_id) pero la reserva venció sin pago.
 //
-// Cada 5 minutos, para cada persona + fecha de tour:
+// Cada 30 minutos, para cada persona + fecha de tour:
 //   1. Espera WAIT_MIN después del vencimiento (y a que no tenga otro intento abierto).
 //   2. Si terminó pagando en otro intento → no hace nada.
 //   3. Si no: avisa al admin (push + correo con su contacto y un botón a WhatsApp)
@@ -15,7 +15,9 @@ import { transporter } from "../controllers/email.controller.js";
 import { pushToAdmins } from "../utils/push.js";
 
 const WAIT_MIN = 30; // minutos después de vencida la reserva
-const EVERY_MS = 5 * 60 * 1000;
+// Cada 30 min (no 5): con 5 la base de datos de Neon nunca se dormía y
+// gastaba las horas de cómputo del plan gratis.
+const EVERY_MS = 30 * 60 * 1000;
 const SITE = "https://naturetourslafortuna.com";
 const WHATSAPP = "50661824352";
 const ADMIN_EMAIL = "naturetourslafortuna@gmail.com";
