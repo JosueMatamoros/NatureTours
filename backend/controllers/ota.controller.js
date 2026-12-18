@@ -7,6 +7,7 @@ import { notifyBooking } from "../utils/whatsapp.js";
 import { pushBookingToAdmins } from "../utils/push.js";
 import { parseViatorAdvice, recordViatorAdvice } from "../utils/viator-advice.js";
 import { saveAdviceLines, reviewAdvice, sendAdviceReview } from "../utils/viator-review.js";
+import { parseGygPayment, recordGygPayment, reviewGygPayment, sendGygReview } from "../utils/gyg-payment.js";
 
 // POST /api/ota/inbound   header: x-ota-token
 // body: { from, subject, body }
@@ -36,6 +37,19 @@ export async function otaInbound(req, res) {
     } catch (err) {
       console.error("viator advice error:", err);
       return res.status(500).json({ ok: false, message: "Error anotando el pago" });
+    }
+  }
+
+  // Pago mensual de GetYourGuide → Finanzas + revisión contra el sistema.
+  const gyg = parseGygPayment({ from, subject, body });
+  if (gyg) {
+    try {
+      const isNew = await recordGygPayment(gyg);
+      if (isNew) await sendGygReview(await reviewGygPayment(gyg));
+      return res.json({ ok: true, action: isNew ? "gyg-payment-recorded" : "gyg-payment-already", ...gyg });
+    } catch (err) {
+      console.error("gyg payment error:", err);
+      return res.status(500).json({ ok: false, message: "Error anotando el pago de GYG" });
     }
   }
 

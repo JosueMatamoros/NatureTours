@@ -1,7 +1,9 @@
 /**
  * NatureTours — Ingesta de reservas OTA (GetYourGuide / Viator) a la BD,
- * y de los pagos semanales de Viator ("Payment Advice", con Excel adjunto),
- * que se anotan solos en Finanzas → Pagos de las OTAs.
+ * y de los pagos de las OTAs, que se anotan solos en Finanzas → Pagos de las
+ * OTAs y se revisan contra el sistema (correo + notificación):
+ *   - Viator: pago semanal ("Payment Advice", Excel adjunto), reserva por reserva.
+ *   - GetYourGuide: pago mensual ("Your payment is confirmed"), total del mes.
  *
  * Cómo usarlo:
  *  1. Entrá a https://script.google.com  (con la cuenta naturetourslafortuna@gmail.com).
@@ -21,7 +23,8 @@ var LABEL = "OTA-Procesado";
 function procesarOTA() {
   var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
 
-  // Reservas/cancelaciones de GYG/Viator y pagos de Viator, sin procesar, últimos 7 días.
+  // Reservas/cancelaciones de GYG/Viator y pagos de Viator y GYG, sin procesar,
+  // últimos 7 días. (Los pagos de GYG vienen de notification.getyourguide.com.)
   var query =
     "(from:notification.getyourguide.com OR from:t1.viator.com OR from:chargebacks@viator.com " +
     "OR from:finance@viator.com) " +
