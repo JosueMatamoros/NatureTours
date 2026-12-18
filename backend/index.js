@@ -218,6 +218,18 @@ const startupMigrations = [
   // Pagos abandonados: contacto del cliente antes de pagar + cuándo se avisó.
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS contact_customer_id uuid REFERENCES customers(id) ON DELETE SET NULL`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS abandon_notified_at timestamptz`,
+  // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
+  `CREATE TABLE IF NOT EXISTS viator_payout_lines (
+     pay_date date NOT NULL,
+     line_no integer NOT NULL,
+     ref text NOT NULL,
+     tour_date date,
+     amount numeric(10,2) NOT NULL,
+     currency text NOT NULL DEFAULT 'USD',
+     created_at timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (pay_date, line_no)
+   )`,
+  `CREATE INDEX IF NOT EXISTS viator_payout_lines_ref_idx ON viator_payout_lines (ref)`,
   // Guía que asigna caballos solo en los tours donde está confirmado.
   `ALTER TABLE guides ADD COLUMN IF NOT EXISTS can_assign_horses boolean NOT NULL DEFAULT false`,
   `CREATE INDEX IF NOT EXISTS bookings_abandoned_idx ON bookings (expires_at) WHERE contact_customer_id IS NOT NULL AND abandon_notified_at IS NULL`,

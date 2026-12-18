@@ -6,6 +6,7 @@ import { parseOtaEmail } from "../ota/ota-parser.js";
 import { notifyBooking } from "../utils/whatsapp.js";
 import { pushBookingToAdmins } from "../utils/push.js";
 import { parseViatorAdvice, recordViatorAdvice } from "../utils/viator-advice.js";
+import { saveAdviceLines, reviewAdvice, sendAdviceReview } from "../utils/viator-review.js";
 
 // POST /api/ota/inbound   header: x-ota-token
 // body: { from, subject, body }
@@ -25,6 +26,12 @@ export async function otaInbound(req, res) {
       const advice = await parseViatorAdvice(Buffer.from(xlsx.data, "base64"));
       if (!advice) return res.status(422).json({ ok: false, message: "No se pudo leer el Excel" });
       const r = await recordViatorAdvice(advice);
+      // Revisión línea por línea (correo + push), solo la primera vez que entra.
+      try {
+        if (await saveAdviceLines(advice)) await sendAdviceReview(await reviewAdvice(advice.payDate));
+      } catch (e) {
+        console.error("viator review error:", e);
+      }
       return res.json({ ok: true, action: `payment-${r.action}`, ...r });
     } catch (err) {
       console.error("viator advice error:", err);
