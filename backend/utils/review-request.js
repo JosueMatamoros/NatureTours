@@ -241,7 +241,7 @@ export function reminderEmail({ name, tourId, lang, date, time, adults = 0, chil
     ${card("nt-card2", `background:#FFFFFF;border:1.5px solid ${A.emLine}`, "pin", A.em, `
       ${label(t.where, A.em)}
       <p style="margin:0;font-size:17px;font-weight:700;color:${A.ink}">Nature Tours La Fortuna</p>
-      <a href="${MAPS_URL}" target="_blank" style="display:inline-block;margin-top:10px;padding:11px 18px;border-radius:999px;background:${A.emSoft};border:1px solid ${A.emLine};color:${A.emDark};font-size:14px;font-weight:700;text-decoration:none">${esc(t.map)} &#8599;</a>`)}
+      <a href="${MAPS_URL}" target="_blank" style="display:inline-block;margin-top:10px;padding:11px 18px;border-radius:999px;background:${A.emSoft};border:1px solid ${A.emLine};color:${A.emDark};font-size:14px;font-weight:700;text-decoration:none"><span style="vertical-align:middle">${esc(t.map)}</span><img src="${ICON("navigate")}" width="18" height="18" alt="" style="display:inline-block;vertical-align:middle;border:0;margin-left:8px"></a>`)}
     ${balance > 0 ? card("nt-card3", `background:${A.orSoft};border:1.5px solid ${A.orLine}`, "cash", A.or, `
       ${label(t.balanceLabel, "#C2410C")}
       <p style="margin:0;font-family:${SERIF};font-size:32px;line-height:1.1;color:${A.ink}">${esc(money(balance))}</p>
