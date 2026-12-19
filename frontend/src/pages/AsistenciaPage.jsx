@@ -24,6 +24,7 @@ import {
   setArrived as apiSetArrived,
   setNoShow as apiSetNoShow,
   setCollected as apiSetCollected,
+  setReviewSkip as apiSetReviewSkip,
 } from "../../services/attendance.api";
 import {
   getGuides,
@@ -154,7 +155,45 @@ function CopyPhone({ text }) {
 
 
 // ─── Fila de una reserva ─────────────────────────────────────────────────────
-function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, onUncollect, busy }) {
+// Reseña en Google (solo reservas web: son las que tienen correo). Toque = pedir / no pedir.
+function ReviewToggle({ r, onReviewSkip }) {
+  if (r.source !== "web") return null;
+  if (r.reviewSentAt) {
+    return <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">⭐ Reseña pedida</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onReviewSkip([r.id], !r.reviewSkip)}
+      title={r.reviewSkip ? "No se le va a pedir reseña. Toca para volver a pedirla." : "Se le pide reseña 24 h después del tour. Toca para NO pedirla."}
+      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 transition cursor-pointer ${
+        r.reviewSkip ? "bg-gray-100 text-gray-500 ring-gray-200 line-through" : "bg-white text-amber-700 ring-amber-200 hover:bg-amber-50"
+      }`}
+    >
+      {r.reviewSkip ? "⭐ Sin reseña" : "⭐ Pedir reseña"}
+    </button>
+  );
+}
+
+// Todo el tour: "No pedir reseñas" / reactivar (solo las web sin reseña enviada).
+function SlotReviewToggle({ rows, onReviewSkip }) {
+  const web = rows.filter((r) => r.source === "web" && !r.reviewSentAt);
+  if (!web.length) return null;
+  const allSkip = web.every((r) => r.reviewSkip);
+  return (
+    <button
+      type="button"
+      onClick={() => onReviewSkip(web.map((r) => r.id), !allSkip)}
+      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 transition cursor-pointer ${
+        allSkip ? "bg-gray-100 text-gray-500 ring-gray-200" : "bg-white text-amber-700 ring-amber-200 hover:bg-amber-50"
+      }`}
+    >
+      {allSkip ? "⭐ Sin reseñas en este tour · reactivar" : "⭐ No pedir reseñas a este tour"}
+    </button>
+  );
+}
+
+function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, onUncollect, onReviewSkip, busy }) {
   const owes = r.owes;
 
   return (
@@ -203,12 +242,13 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, onUncollect, 
         </div>
         <p className="mt-1 text-xs text-gray-500">{paxLabel(r)}</p>
         {r.guestNotes && <p className="mt-1 whitespace-pre-line rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">📝 {r.guestNotes}</p>}
-        <div className="mt-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           {r.customer?.phone ? (
             <CopyPhone text={r.customer.phone} />
           ) : (
             <span className="text-xs text-gray-400">Sin teléfono</span>
           )}
+          <ReviewToggle r={r} onReviewSkip={onReviewSkip} />
         </div>
       </div>
 
@@ -401,6 +441,16 @@ export default function AsistenciaPage() {
       console.error("cobrar:", e.message);
     } finally {
       setBusyId(null);
+    }
+  }
+  // "No pedir reseña" (una reserva o todo el tour). Optimista; si falla, recarga.
+  async function setReviewSkip(ids, skip) {
+    setReservations((list) => list.map((x) => (ids.includes(x.id) ? { ...x, reviewSkip: skip } : x)));
+    try {
+      await apiSetReviewSkip(ids, skip);
+    } catch (e) {
+      console.error("reseña:", e.message);
+      load();
     }
   }
   // Tocar la verde de un cobro: lo deshace (vuelve a deber).
@@ -605,6 +655,7 @@ export default function AsistenciaPage() {
                 <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                   {slot.rows.length} grupo{slot.rows.length === 1 ? "" : "s"}
                 </span>
+                <SlotReviewToggle rows={slot.rows} onReviewSkip={setReviewSkip} />
                 {slot.tourId && (
                   <div className="ml-auto">
                     <GuideChip
@@ -619,7 +670,7 @@ export default function AsistenciaPage() {
               </div>
               <div className="space-y-2">
                 {slot.rows.map((r) => (
-                  <ReservationRow key={r.id} r={r} onToggleArrived={toggleArrived} onNoShow={markNoShow} onCollect={markCollected} onUncollect={markUncollected} busy={busyId === r.id} />
+                  <ReservationRow key={r.id} r={r} onToggleArrived={toggleArrived} onNoShow={markNoShow} onCollect={markCollected} onUncollect={markUncollected} onReviewSkip={setReviewSkip} busy={busyId === r.id} />
                 ))}
               </div>
             </div>

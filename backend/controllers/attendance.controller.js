@@ -53,6 +53,10 @@ function mapRow(row) {
     collected: row.cash_collected_at
       ? { at: row.cash_collected_at, by: row.cash_collected_by, amount: Number(row.cash_collected_amount || 0) }
       : null,
+    // Correos al cliente (solo web): recordatorio 24 h antes, reseña 24 h después.
+    reviewSkip: Boolean(row.review_skip),
+    reviewSentAt: row.review_requested_at || null,
+    reminderSentAt: row.reminder_sent_at || null,
     // Idioma del tour (null = inglés) y observaciones del turista
     tourLanguage: row.tour_language || null,
     guestNotes: row.guest_notes || null,
@@ -92,6 +96,7 @@ export async function getAttendance(req, res) {
         b.source,
         b.arrived, b.arrived_at, b.arrived_auto, b.no_show, b.no_show_by,
         b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
+        b.review_skip, b.review_requested_at, b.reminder_sent_at,
         b.reseller_id,
         r.name                          AS reseller_name,
         pay.mode                        AS pay_mode,
@@ -191,5 +196,22 @@ export async function createManualBooking(req, res) {
   } catch (err) {
     console.error("createManualBooking error:", err);
     return res.status(500).json({ ok: false, message: "Error creando reserva manual" });
+  }
+}
+
+// PATCH /api/attendance/review-skip  { ids: [bookingId…], skip: boolean }
+// "No pedir reseña" a una reserva o a todo un tour (por si el cliente no se fue contento).
+export async function setReviewSkip(req, res) {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x) => typeof x === "string").slice(0, 200) : [];
+  const skip = req.body?.skip;
+  if (!ids.length || typeof skip !== "boolean") {
+    return res.status(400).json({ ok: false, message: "Mandá ids y skip" });
+  }
+  try {
+    const r = await pool.query(`UPDATE bookings SET review_skip = $2, updated_at = now() WHERE id = ANY($1::uuid[])`, [ids, skip]);
+    return res.json({ ok: true, updated: r.rowCount, skip });
+  } catch (err) {
+    console.error("setReviewSkip error:", err);
+    return res.status(500).json({ ok: false, message: "No se pudo guardar" });
   }
 }

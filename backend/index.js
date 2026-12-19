@@ -227,6 +227,10 @@ const startupMigrations = [
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cash_collected_at timestamptz`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cash_collected_by text`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cash_collected_amount numeric(10,2)`,
+  // Correos al cliente: recordatorio 24 h antes, reseña 24 h después (y "no pedir reseña").
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS reminder_sent_at timestamptz`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS review_requested_at timestamptz`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS review_skip boolean NOT NULL DEFAULT false`,
   // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
   `CREATE TABLE IF NOT EXISTS viator_payout_lines (
      pay_date date NOT NULL,

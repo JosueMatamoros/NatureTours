@@ -13,6 +13,7 @@
 import { pool } from "../db.js";
 import { transporter } from "../controllers/email.controller.js";
 import { pushToAdmins } from "../utils/push.js";
+import { runCustomerEmails } from "../utils/review-request.js";
 
 const WAIT_MIN = 30; // minutos después de vencida la reserva
 // Cada 30 min (no 5): con 5 la base de datos de Neon nunca se dormía y
@@ -208,7 +209,12 @@ export async function runAbandonedCheckouts(opts = {}) {
 }
 
 export function startAbandonedCheckouts() {
-  const tick = () => runAbandonedCheckouts().catch((e) => console.error("[abandonados]", e.message));
+  // En el mismo tick (no despierta a Neon de más): recordatorio 24 h antes y reseña 24 h después.
+  const tick = () =>
+    runAbandonedCheckouts()
+      .catch((e) => console.error("[abandonados]", e.message))
+      .then(() => runCustomerEmails())
+      .catch((e) => console.error("[clientes]", e.message));
   setTimeout(tick, 60 * 1000);
   setInterval(tick, EVERY_MS);
 }
