@@ -246,10 +246,21 @@ export function reminderEmail({ name, tourId, lang, date, time, adults = 0, chil
       ${label(t.when, "#A7F3D0")}
       <p style="margin:0;font-family:${SERIF};font-size:38px;line-height:1.05;color:#FFFFFF">${esc(timeTxt)}</p>
       <p style="margin:4px 0 0;font-size:15px;color:#D1FAE5">${esc(cap(dayTxt))}</p>`)}
-    ${card("nt-card2", `background:#FFFFFF;border:1.5px solid ${A.emLine}`, "pin", A.em, `
-      ${label(t.where, A.em)}
-      <p style="margin:0;font-size:17px;font-weight:700;color:${A.ink}">Nature Tours La Fortuna</p>
-      <a href="${MAPS_URL}" target="_blank" style="display:inline-block;margin-top:10px;padding:11px 18px;border-radius:999px;background:${A.emSoft};border:1px solid ${A.emLine};color:${A.emDark};font-size:14px;font-weight:700;text-decoration:none"><span style="vertical-align:middle">${esc(t.map)}</span><img src="${ICON("navigate")}" width="18" height="18" alt="" style="display:inline-block;vertical-align:middle;border:0;margin-left:8px"></a>`)}
+    <a href="${MAPS_URL}" target="_blank" style="display:block;text-decoration:none;color:inherit">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="nt-card2" style="margin:0 0 12px;border-radius:22px;background:#FFFFFF;border:1.5px solid ${A.emLine}">
+      <tr><td style="padding:16px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+        ${bubble("pin", A.em)}
+        <td valign="middle">
+          ${label(t.where, A.em)}
+          <p style="margin:0;font-size:17px;font-weight:700;color:${A.ink}">Nature Tours La Fortuna</p>
+          <p style="margin:2px 0 0;font-size:13px;font-weight:600;color:${A.emDark}">${esc(t.map)}</p>
+        </td>
+        <td width="48" valign="middle" align="right" style="width:48px">
+          <div style="width:44px;height:44px;border-radius:999px;background:${A.em};text-align:center;line-height:44px;box-shadow:0 6px 14px rgba(5,150,105,.3)"><img src="${ICON("navigate-white")}" width="20" height="20" alt="${esc(t.map)}" style="display:inline-block;vertical-align:middle;border:0"></div>
+        </td>
+      </tr></table></td></tr>
+    </table>
+    </a>
     ${balance > 0 ? card("nt-card3", `background:${A.orSoft};border:1.5px solid ${A.orLine}`, "cash", A.or, `
       ${label(t.balanceLabel, "#C2410C")}
       <p style="margin:0;font-family:${SERIF};font-size:32px;line-height:1.1;color:${A.ink}">${esc(money(balance))}</p>
