@@ -42,7 +42,10 @@ function normTime(h, m) {
 
 function tourIdFromName(name = "") {
   const n = name.toLowerCase();
-  if (n.includes("night") || n.includes("walk") || n.includes("nocturn")) return 1;
+  // Primero caballo: en GYG la cabalgata de las 6 pm se llama "cabalgata nocturna"
+  // (y antes caía como Night Walk por el "nocturn").
+  if (/cabalgat|caball|horse|riding|\bride\b/.test(n)) return 2;
+  if (n.includes("night") || n.includes("walk") || n.includes("nocturn") || n.includes("caminata")) return 1;
   return 2; // Horseback / caballo (por defecto)
 }
 
