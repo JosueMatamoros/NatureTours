@@ -39,20 +39,30 @@ const SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif";
 function layout({ preheader, image, imageAlt, kicker, inner }) {
   return `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
+<style>
+  @keyframes ntPop { 0% { transform: scale(.92); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+  @keyframes ntPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(37,211,102,.45) } 50% { box-shadow: 0 0 0 10px rgba(37,211,102,0) } }
+  .nt-card { animation: ntPop .5s ease-out both }
+  .nt-card2 { animation: ntPop .5s .12s ease-out both }
+  .nt-card3 { animation: ntPop .5s .24s ease-out both }
+  .nt-card4 { animation: ntPop .5s .36s ease-out both }
+  .nt-wa { animation: ntPulse 2.4s ease-in-out infinite }
+  @media (prefers-reduced-motion: reduce) { .nt-card,.nt-card2,.nt-card3,.nt-card4,.nt-wa { animation: none } }
+</style></head>
 <body style="margin:0;padding:0;background:${C.page}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page}">
-<tr><td align="center" style="padding:28px 12px 40px">
+<tr><td align="center" style="padding:20px 10px 28px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-    <tr><td style="padding:0 4px 16px;text-align:center;font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:3px;color:${C.forest};text-transform:uppercase">
+    <tr><td style="padding:0 4px 12px;text-align:center;font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:3px;color:${C.forest};text-transform:uppercase">
       Nature Tours <span style="color:${C.gold}">&#183;</span> La Fortuna
     </td></tr>
-    <tr><td style="background:${C.card};border-radius:6px;overflow:hidden">
-      <img src="${image}" alt="${esc(imageAlt)}" width="560" style="display:block;width:100%;height:auto;border:0">
+    <tr><td style="background:${C.card};border-radius:24px;overflow:hidden">
+      <img src="${image}" alt="${esc(imageAlt)}" width="560" style="display:block;width:100%;height:auto;border:0;border-radius:24px 24px 0 0">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-        <tr><td style="padding:36px 40px 8px;font-family:${SANS}">
-          <p style="margin:0 0 14px;font-size:11px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:${C.clay}">${esc(kicker)}</p>
+        <tr><td style="padding:26px 26px 4px;font-family:${SANS}">
+          ${kicker ? `<p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:${C.clay}">${esc(kicker)}</p>` : ""}
           ${inner}
         </td></tr>
       </table>
@@ -68,19 +78,19 @@ function layout({ preheader, image, imageAlt, kicker, inner }) {
 }
 
 const h1 = (text, accent) =>
-  `<h1 style="margin:0 0 18px;font-family:${SERIF};font-weight:400;font-size:32px;line-height:1.18;color:${C.ink}">${esc(text)}${
+  `<h1 style="margin:0 0 12px;font-family:${SERIF};font-weight:400;font-size:30px;line-height:1.15;color:${C.ink}">${esc(text)}${
     accent ? ` <em style="color:${C.clay};font-style:italic">${esc(accent)}</em>` : ""
   }</h1>`;
 const p = (html, extra = "") =>
-  `<p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:${C.body};${extra}">${html}</p>`;
-const button = (href, label) => `
-  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 10px"><tr>
-    <td style="background:${C.forest};border-radius:8px">
-      <a href="${href}" target="_blank" style="display:inline-block;padding:16px 30px;font-family:${SANS};font-size:16px;font-weight:700;color:#FFFFFF;text-decoration:none;letter-spacing:.2px">${esc(label)} &nbsp;&#8594;</a>
+  `<p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:${C.body};${extra}">${html}</p>`;
+const button = (href, label, bg = C.forest) => `
+  <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:8px auto 10px"><tr>
+    <td style="background:${bg};border-radius:999px">
+      <a href="${href}" target="_blank" style="display:inline-block;padding:15px 28px;font-family:${SANS};font-size:16px;font-weight:700;color:#FFFFFF;text-decoration:none;letter-spacing:.2px">${esc(label)} &nbsp;&#8594;</a>
     </td></tr></table>`;
 const signature = (sign, team) => `
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:30px 0 34px;border-top:1px solid ${C.rule}">
-    <tr><td style="padding-top:22px;font-family:${SANS}">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 24px;border-top:1px solid ${C.rule}">
+    <tr><td style="padding-top:16px;font-family:${SANS}">
       <p style="margin:0 0 4px;font-size:15px;color:${C.body}">${esc(sign)}</p>
       <p style="margin:0;font-family:${SERIF};font-style:italic;font-size:22px;color:${C.forest}">${esc(team)}</p>
     </td></tr></table>`;
@@ -129,15 +139,15 @@ export function reviewEmail({ name, tourId, lang }) {
     ${p(esc(t.hello(first)), `color:${C.muted};margin-bottom:10px`)}
     ${h1(t.title, t.accent)}
     ${p(esc(t.body(tour)))}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 6px;background:${C.soft};border-left:3px solid ${C.gold};border-radius:0 6px 6px 0">
-      <tr><td style="padding:22px 24px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:10px 0 4px;background:${C.soft};border:1px solid ${C.rule};border-radius:20px">
+      <tr><td style="padding:20px 20px 18px;text-align:center">
         ${stars}
         ${p(esc(t.ask), `color:${C.ink};margin-bottom:14px`)}
         ${button(REVIEW_URL, t.cta)}
         <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:${C.muted}">${esc(t.tip)}</p>
       </td></tr>
     </table>
-    ${p(esc(t.help), `font-size:15px;color:${C.muted};margin-top:22px`)}
+    ${p(esc(t.help), `font-size:15px;color:${C.muted};margin-top:16px`)}
     ${signature(t.sign, t.team)}`;
   const html = layout({
     preheader: t.pre,
@@ -156,14 +166,14 @@ const R = {
     kicker: "Tomorrow",
     hello: (n) => (n ? `Hi ${n},` : "Hello,"),
     title: "We'll see you", accent: "tomorrow.",
-    intro: "The horses are rested and the trails are ready. Here are the details for your ride:",
+    intro: "We're so excited to ride with you through the rivers and rainforest of La Fortuna. Here's everything you need:",
     introNight: "The forest comes alive after dark. Here are the details for tomorrow night:",
     when: "When", tour: "Tour", people: "Group", where: "Meeting point", map: "Open in Google Maps",
-    arrive: "Please arrive 15 minutes early so we can get everyone settled and leave on time.",
+    arrive: "Please arrive 15 minutes early so we can leave on time.",
     bring: "What to bring",
     bringHorse: ["Closed shoes or sneakers", "Long pants — much more comfortable in the saddle", "Sunscreen and insect repellent", "Water and a light rain jacket", "A camera for the volcano views"],
     bringNight: ["Closed shoes", "Long pants and long sleeves", "Insect repellent", "A light rain jacket", "Your phone or camera for the frogs"],
-    balanceLabel: "To pay on the day", balanceNote: "Cash or SINPE",
+    balanceLabel: "To pay on the day of the tour", balanceNote: "Cash or SINPE at check-in",
     help: "Running late, need directions or have a question?",
     cta: "Message us on WhatsApp",
     sign: "See you soon,", team: "The Nature Tours family",
@@ -175,14 +185,14 @@ const R = {
     kicker: "Mañana",
     hello: (n) => (n ? `Hola ${n}:` : "Hola:"),
     title: "Nos vemos", accent: "mañana.",
-    intro: "Los caballos están descansados y los senderos listos. Estos son los detalles de tu cabalgata:",
+    intro: "¡Qué emoción cabalgar contigo entre ríos y bosque en La Fortuna! Aquí tienes todo lo que necesitas:",
     introNight: "El bosque cobra vida de noche. Estos son los detalles para mañana:",
     when: "Cuándo", tour: "Tour", people: "Grupo", where: "Punto de encuentro", map: "Abrir en Google Maps",
-    arrive: "Por favor llega 15 minutos antes para acomodar a todos y salir a tiempo.",
+    arrive: "Por favor llega 15 minutos antes para salir a tiempo.",
     bring: "Qué llevar",
     bringHorse: ["Zapatos cerrados o tenis", "Pantalón largo — mucho más cómodo en la montura", "Bloqueador y repelente", "Agua y una capa liviana para la lluvia", "Una cámara para las vistas al volcán"],
     bringNight: ["Zapatos cerrados", "Pantalón largo y manga larga", "Repelente", "Una capa liviana para la lluvia", "Tu celular o cámara para las ranas"],
-    balanceLabel: "A pagar el día del tour", balanceNote: "Efectivo o SINPE",
+    balanceLabel: "A pagar el día del tour", balanceNote: "Efectivo o SINPE al llegar",
     help: "¿Vas tarde, necesitas indicaciones o tienes alguna duda?",
     cta: "Escríbenos por WhatsApp",
     sign: "Nos vemos pronto,", team: "La familia de Nature Tours",
@@ -207,39 +217,53 @@ export function reminderEmail({ name, tourId, lang, date, time, adults = 0, chil
     : [adults ? `${adults} adult${adults === 1 ? "" : "s"}` : "", children ? `${children} child${children === 1 ? "" : "ren"}` : ""]
   ).filter(Boolean).join(", ");
   const money = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, "")}`;
-  const row = (label, value, last = false) => `
-    <tr>
-      <td style="padding:13px 0;${last ? "" : `border-bottom:1px solid ${C.rule};`}width:38%;vertical-align:top;font-size:11px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:${C.muted}">${esc(label)}</td>
-      <td style="padding:13px 0;${last ? "" : `border-bottom:1px solid ${C.rule};`}font-size:16px;line-height:1.5;color:${C.ink}">${value}</td>
-    </tr>`;
-  const items = (id === 1 ? t.bringNight : t.bringHorse)
-    .map((x) => `<tr><td style="width:18px;vertical-align:top;padding:5px 0;color:${C.gold};font-size:15px">&#8212;</td><td style="padding:5px 0;font-size:15px;line-height:1.5;color:${C.body}">${esc(x)}</td></tr>`)
-    .join("");
+  // Colores de la app (esmeralda + pizarra) para las tarjetas.
+  const A = { em: "#059669", emDark: "#047857", emSoft: "#ECFDF5", emLine: "#A7F3D0", ink: "#0F172A", slate: "#64748B", line: "#E2E8F0", or: "#F97316", orSoft: "#FFF7ED", orLine: "#FED7AA" };
+  const ICON = (n) => `${SITE}/app/email/${n}.png`;
+  const bubble = (icon, bg) =>
+    `<td width="56" valign="top" style="width:56px;padding-right:14px"><div style="width:44px;height:44px;border-radius:14px;background:${bg};text-align:center;line-height:44px"><img src="${ICON(icon)}" width="24" height="24" alt="" style="display:inline-block;vertical-align:middle;border:0"></div></td>`;
+  const card = (cls, style, icon, iconBg, html) => `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="${cls}" style="margin:0 0 12px;border-radius:22px;${style}">
+      <tr><td style="padding:18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${bubble(icon, iconBg)}<td valign="top">${html}</td></tr></table></td></tr>
+    </table>`;
+  const label = (txt, color) =>
+    `<p style="margin:0 0 3px;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:${color}">${esc(txt)}</p>`;
+  const arriveTitle = es ? "Llega 15 minutos antes" : "Arrive 15 minutes early";
+  const arriveSub = es ? "Así acomodamos a todos y salimos a tiempo." : "So we can get everyone settled and leave on time.";
   const inner = `
-    ${p(esc(t.hello(first)), `color:${C.muted};margin-bottom:10px`)}
+    ${p(esc(t.hello(first)), `color:${C.muted};margin-bottom:6px`)}
     ${h1(t.title, t.accent)}
-    ${p(esc(id === 1 ? t.introNight : t.intro))}
-    <p style="margin:22px 0 2px;font-family:${SERIF};font-size:44px;line-height:1;color:${C.forest}">${esc(timeTxt)}</p>
-    <p style="margin:0 0 18px;font-size:15px;color:${C.muted}">${esc(cap(dayTxt))}</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${C.rule};font-family:${SANS}">
-      ${row(t.tour, esc(tour))}
-      ${row(t.people, esc(ppl))}
-      ${row(t.where, `Nature Tours La Fortuna<br><a href="${MAPS_URL}" target="_blank" style="font-size:14px;color:${C.clay};text-decoration:underline">${esc(t.map)}</a>`, !(balance > 0))}
-      ${balance > 0 ? row(t.balanceLabel, `<b>${esc(money(balance))}</b> <span style="font-size:13px;color:${C.muted}">&#183; ${esc(t.balanceNote)}</span>`, true) : ""}
-    </table>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 4px;background:${C.soft};border-left:3px solid ${C.forest};border-radius:0 6px 6px 0">
-      <tr><td style="padding:16px 20px;font-size:15px;line-height:1.55;color:${C.ink}">${esc(t.arrive)}</td></tr>
-    </table>
-    <h2 style="margin:28px 0 8px;font-family:${SERIF};font-weight:400;font-size:22px;color:${C.ink}">${esc(t.bring)}</h2>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>
-    ${p(esc(t.help), "margin-top:26px;margin-bottom:10px")}
-    ${button(`https://wa.me/${WHATSAPP}`, t.cta)}
+    <div style="height:6px;line-height:6px">&nbsp;</div>
+    ${card("nt-card", `background:${A.em};background-image:linear-gradient(135deg,${A.em},${A.emDark});box-shadow:0 10px 24px rgba(5,150,105,.25)`, "clock", "rgba(255,255,255,.18)", `
+      ${label(t.when, "#A7F3D0")}
+      <p style="margin:0;font-family:${SERIF};font-size:38px;line-height:1.05;color:#FFFFFF">${esc(timeTxt)}</p>
+      <p style="margin:4px 0 0;font-size:15px;color:#D1FAE5">${esc(cap(dayTxt))}</p>`)}
+    ${card("nt-card2", `background:#FFFFFF;border:1.5px solid ${A.emLine}`, "pin", A.em, `
+      ${label(t.where, A.em)}
+      <p style="margin:0;font-size:17px;font-weight:700;color:${A.ink}">Nature Tours La Fortuna</p>
+      <a href="${MAPS_URL}" target="_blank" style="display:inline-block;margin-top:10px;padding:11px 18px;border-radius:999px;background:${A.emSoft};border:1px solid ${A.emLine};color:${A.emDark};font-size:14px;font-weight:700;text-decoration:none">${esc(t.map)} &#8599;</a>`)}
+    ${balance > 0 ? card("nt-card3", `background:${A.orSoft};border:1.5px solid ${A.orLine}`, "cash", A.or, `
+      ${label(t.balanceLabel, "#C2410C")}
+      <p style="margin:0;font-family:${SERIF};font-size:32px;line-height:1.1;color:${A.ink}">${esc(money(balance))}</p>
+      <p style="margin:3px 0 0;font-size:14px;color:#9A3412">${esc(t.balanceNote)}</p>`) : ""}
+    ${card("nt-card4", `background:#F8FAFC;border:1.5px solid ${A.line}`, "timer", A.ink, `
+      <p style="margin:2px 0 2px;font-size:16px;font-weight:700;color:${A.ink}">${esc(arriveTitle)}</p>
+      <p style="margin:0;font-size:14px;line-height:1.5;color:${A.slate}">${esc(arriveSub)}</p>`)}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0"><tr><td align="center">
+      <p style="margin:0 0 10px;font-size:14px;color:${A.slate}">${esc(t.help)}</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr>
+        <td class="nt-wa" style="background:#25D366;border-radius:999px">
+          <a href="https://wa.me/${WHATSAPP}" target="_blank" style="display:inline-block;padding:13px 26px 13px 20px;font-family:${SANS};font-size:16px;font-weight:700;color:#FFFFFF;text-decoration:none">
+            <img src="${ICON("whatsapp")}" width="24" height="24" alt="" style="display:inline-block;vertical-align:middle;border:0;margin-right:8px"><span style="vertical-align:middle">${esc(t.cta)}</span>
+          </a>
+        </td></tr></table>
+    </td></tr></table>
     ${signature(t.sign, t.team)}`;
   const html = layout({
     preheader: `${cap(dayTxt)} · ${timeTxt} — ${t.arrive}`,
     image: id === 1 ? `${SITE}/app/notif-night.jpg` : `${SITE}/app/email-horse.jpg`,
     imageAlt: tour,
-    kicker: t.kicker,
+    kicker: "",
     inner,
   });
   const whenShort = `${new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(t.loc, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}, ${timeTxt}`;
