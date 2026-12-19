@@ -134,26 +134,34 @@ export function reviewEmail({ name, tourId, lang }) {
   const first = String(name || "").trim().split(/\s+/)[0] || "";
   const id = tourId === 1 ? 1 : 2;
   const tour = t.tours[id];
-  const stars = `<p style="margin:0 0 6px;font-size:20px;letter-spacing:5px;color:${C.gold}">&#9733;&#9733;&#9733;&#9733;&#9733;</p>`;
+  // Colores de la app (esmeralda + pizarra), igual que el recordatorio.
+  const A = { em: "#059669", emDark: "#047857", emSoft: "#ECFDF5", emLine: "#A7F3D0", ink: "#0F172A", slate: "#64748B", amber: "#F59E0B" };
+  const stars = `<p style="margin:0 0 10px;font-size:26px;line-height:1;letter-spacing:6px;color:${A.amber}">&#9733;&#9733;&#9733;&#9733;&#9733;</p>`;
   const inner = `
-    ${p(esc(t.hello(first)), `color:${C.muted};margin-bottom:10px`)}
+    ${p(esc(t.hello(first)), `color:${C.muted};margin-bottom:6px`)}
     ${h1(t.title, t.accent)}
-    ${p(esc(t.body(tour)))}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:10px 0 4px;background:${C.soft};border:1px solid ${C.rule};border-radius:20px">
-      <tr><td style="padding:20px 20px 18px;text-align:center">
+    ${p(esc(t.body(tour)), "margin-bottom:18px")}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="nt-card" style="margin:0 0 12px;border-radius:22px;background:${A.em};background-image:linear-gradient(135deg,${A.em},${A.emDark});box-shadow:0 10px 24px rgba(5,150,105,.25)">
+      <tr><td style="padding:24px 22px 22px;text-align:center">
+        <div style="width:48px;height:48px;margin:0 auto 12px;border-radius:16px;background:rgba(255,255,255,.18);text-align:center;line-height:48px"><img src="${SITE}/app/email/star.png" width="26" height="26" alt="" style="display:inline-block;vertical-align:middle;border:0"></div>
         ${stars}
-        ${p(esc(t.ask), `color:${C.ink};margin-bottom:14px`)}
-        ${button(REVIEW_URL, t.cta)}
-        <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:${C.muted}">${esc(t.tip)}</p>
+        <p style="margin:0 0 18px;font-size:17px;line-height:1.55;color:#FFFFFF">${esc(t.ask)}</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr>
+          <td class="nt-wa" style="background:#FFFFFF;border-radius:999px">
+            <a href="${REVIEW_URL}" target="_blank" style="display:inline-block;padding:15px 28px;font-family:${SANS};font-size:16px;font-weight:800;color:${A.emDark};text-decoration:none">${esc(t.cta)} &nbsp;&#8594;</a>
+          </td></tr></table>
       </td></tr>
     </table>
-    ${p(esc(t.help), `font-size:15px;color:${C.muted};margin-top:16px`)}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="nt-card2" style="margin:0 0 12px;border-radius:22px;background:${A.emSoft};border:1.5px solid ${A.emLine}">
+      <tr><td style="padding:14px 18px;font-size:14px;line-height:1.55;color:${A.emDark}">${esc(t.tip)}</td></tr>
+    </table>
+    ${p(esc(t.help), `font-size:15px;color:${A.slate};margin-top:14px`)}
     ${signature(t.sign, t.team)}`;
   const html = layout({
     preheader: t.pre,
     image: id === 1 ? `${SITE}/app/notif-night.jpg` : `${SITE}/app/email-horse.jpg`,
     imageAlt: t.alt[id],
-    kicker: t.kicker,
+    kicker: "",
     inner,
   });
   return { subject: t.subject(first), html };
