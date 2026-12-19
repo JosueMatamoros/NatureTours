@@ -63,18 +63,21 @@ export async function otaInbound(req, res) {
     // Apps Script): SOLO completa el precio de reservas que ya existen. Nunca
     // crea, cancela ni notifica.
     if (backfill) {
+      // También completa el correo de relevo (Viator/GYG) de reservas viejas.
+      let emailFilled = false;
+      if (parsed.kind === "confirmation" && parsed.email) {
+        const e = await pool.query(`UPDATE bookings SET ota_email = $2 WHERE external_ref = $1 AND ota_email IS NULL`, [parsed.externalRef, parsed.email]);
+        emailFilled = e.rowCount > 0;
+      }
       if (parsed.kind !== "confirmation" || parsed.net == null) {
-        return res.json({ ok: true, action: "backfill-skip", ref: parsed.externalRef });
+        return res.json({ ok: true, action: emailFilled ? "email-filled" : "backfill-skip", ref: parsed.externalRef });
       }
       const u = await pool.query(
         `UPDATE bookings SET ota_gross = $2, ota_net = $3, updated_at = now()
          WHERE external_ref = $1 AND ota_net IS NULL`,
         [parsed.externalRef, parsed.gross, parsed.net],
       );
-      if (parsed.email) {
-        await pool.query(`UPDATE bookings SET ota_email = $2 WHERE external_ref = $1 AND ota_email IS NULL`, [parsed.externalRef, parsed.email]);
-      }
-      return res.json({ ok: true, action: u.rowCount ? "price-filled" : "backfill-skip", ref: parsed.externalRef });
+      return res.json({ ok: true, action: u.rowCount ? "price-filled" : emailFilled ? "email-filled" : "backfill-skip", ref: parsed.externalRef });
     }
 
     if (parsed.kind === "cancellation") {

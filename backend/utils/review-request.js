@@ -1,6 +1,7 @@
 // Correos al cliente alrededor del tour:
 //  - Recordatorio 24 h ANTES (solo web: hora, punto de encuentro, saldo a pagar).
-//  - Reseña 24 h DESPUÉS, SOLO si el guía/admin la activó en el portal
+//  - Reseña a las 7:30 PM del día del tour (6 PM → día siguiente), SOLO a los
+//    que llegaron y si el guía/admin la activó en el portal
 //    (review_wanted; sirve de recordatorio cuando al guía se le olvidó el QR).
 //    Web → correo con botones a Google y Tripadvisor.
 //    Viator/GYG → mensaje de texto al correo de relevo (llega en la app de la
@@ -310,6 +311,16 @@ const WEB_BOOKINGS = `
     JOIN customers c ON c.id = pay.customer_id
    WHERE b.source = 'web' AND b.status <> 'cancelled' AND c.email IS NOT NULL AND c.email <> ''`;
 const START = `((b.tour_date + b.start_time) AT TIME ZONE 'America/Costa_Rica')`;
+// Reseña: a las 7:30 PM (hora CR) del día del tour, cuando ya están descansando
+// en el hotel y el recuerdo está fresco. Tours que empiezan después de las 3 PM
+// (p. ej. el de 6 PM) → al día siguiente 7:30 PM. Solo entre 7:30 y 9:30 PM, y
+// hasta 2 días después (si el guía la marca tarde, sale esa misma noche).
+// Solo a quien se marcó "llegó".
+const NOW_CR = `(now() AT TIME ZONE 'America/Costa_Rica')`;
+const REVIEW_DAY = `(b.tour_date + CASE WHEN b.start_time > time '15:00' THEN 1 ELSE 0 END)`;
+const REVIEW_DUE = `b.arrived AND NOT b.no_show AND b.review_wanted AND b.review_requested_at IS NULL
+  AND ${NOW_CR}::time BETWEEN time '19:30' AND time '21:30'
+  AND ${NOW_CR}::date BETWEEN ${REVIEW_DAY} AND ${REVIEW_DAY} + 2`;
 
 async function send(to, { subject, html }) {
   await transporter.sendMail({
@@ -369,8 +380,7 @@ export async function runCustomerEmails() {
   }
   const after = (
     await pool.query(
-      `${WEB_BOOKINGS} AND b.review_requested_at IS NULL AND NOT b.no_show AND b.review_wanted
-         AND ${START} BETWEEN now() - interval '72 hours' AND now() - interval '24 hours'`,
+      `${WEB_BOOKINGS} AND ${REVIEW_DUE}`,
     )
   ).rows;
   for (const r of after) {
@@ -388,8 +398,7 @@ export async function runCustomerEmails() {
       `SELECT b.id, b.source, b.manual_name, b.tour_language, b.external_ref, b.ota_email
          FROM bookings b
         WHERE b.source IN ('viator','gyg') AND b.status <> 'cancelled' AND b.ota_email IS NOT NULL
-          AND b.review_wanted AND b.review_requested_at IS NULL AND NOT b.no_show
-          AND ${START} BETWEEN now() - interval '72 hours' AND now() - interval '24 hours'`,
+          AND ${REVIEW_DUE}`,
     )
   ).rows;
   for (const r of otas) {

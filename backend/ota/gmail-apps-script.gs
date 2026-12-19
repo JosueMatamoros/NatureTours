@@ -109,10 +109,10 @@ function rellenarPrecios() {
           muteHttpExceptions: true,
         });
         enviados++;
-        if (/price-filled/.test(resp.getContentText())) rellenados++;
+        if (/price-filled|email-filled/.test(resp.getContentText())) rellenados++;
       });
     });
     start += page;
   }
-  Logger.log("Listo: %s correos revisados, %s reservas con precio nuevo.", enviados, rellenados);
+  Logger.log("Listo: %s correos revisados, %s reservas completadas (precio o correo).", enviados, rellenados);
 }
