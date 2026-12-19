@@ -235,13 +235,13 @@ function SlotReviewButton({ slot, onReview, readOnly }) {
   const pending = rows.filter((r) => !r.reviewSent);
   const on = rows.some((r) => r.reviewWanted || r.reviewSent);
   const sent = pending.length === 0;
-  const cls = `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ring-1 transition active:scale-95 ${
+  const cls = `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ring-1 transition active:scale-95 ${
     on ? "bg-amber-100 text-amber-700 ring-amber-200" : "bg-white text-slate-500 ring-slate-200"
   }`;
   const body = (
     <>
       <FiStar className={`h-3.5 w-3.5 ${on ? "fill-amber-400 stroke-amber-600" : ""}`} />
-      {sent ? "Reseña enviada" : on ? "Reseña pedida" : "Pedir reseña"}
+      {on ? "Reseña pedida" : "Pedir reseña"}
     </>
   );
   if (readOnly || sent) return <span className={cls}>{body}</span>;
