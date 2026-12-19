@@ -322,22 +322,15 @@ async function send(to, { subject, html }) {
 }
 
 // ------------------------------------------------------- mensaje a las OTAs
-const OTA_NAME = { viator: "Viator", gyg: "GetYourGuide" };
-export function otaReviewMessage({ name, provider, lang, ref }) {
+export function otaReviewMessage({ name, lang, ref }) {
   const first = String(name || "").trim().split(/\s+/)[0] || "";
-  const ota = OTA_NAME[provider] || "the app";
   if (lang === "es") {
     return {
       subject: `Gracias por cabalgar con nosotros${ref ? ` (${ref})` : ""}`,
       text: `Hola${first ? ` ${first}` : ""}:
 
-¡Gracias por cabalgar con nosotros en Nature Tours La Fortuna! Somos un pequeño negocio familiar y tu opinión nos ayuda muchísimo.
+¡Gracias por acompañarnos en Nature Tours La Fortuna! Te agradeceríamos mucho si nos dejas una reseña en la app. Y si tienes alguna recomendación, escríbenos por aquí en privado para seguir mejorando esta experiencia.
 
-Si te gustó el tour, ¿nos dejarías una reseña en ${ota}? La encuentras en tus reservas dentro de la app de ${ota}.
-
-¿Tienes alguna recomendación? Responde este mensaje: queremos seguir mejorando en todo lo posible.
-
-Con gratitud,
 La familia de Nature Tours`,
     };
   }
@@ -345,13 +338,8 @@ La familia de Nature Tours`,
     subject: `Thank you for riding with us${ref ? ` (${ref})` : ""}`,
     text: `Hi${first ? ` ${first}` : ""},
 
-Thank you for riding with us at Nature Tours La Fortuna! We're a small family business and your feedback helps us a lot.
+Thank you for joining us at Nature Tours La Fortuna! We'd really appreciate it if you could leave us a review in the app. And if you have any suggestions, feel free to message us here privately so we can keep improving this experience.
 
-If you enjoyed the tour, would you leave us a review on ${ota}? You'll find it under your bookings in the ${ota} app.
-
-Have a suggestion? Just reply to this message. We always want to keep improving in every way we can.
-
-With gratitude,
 The Nature Tours family`,
   };
 }
@@ -406,7 +394,7 @@ export async function runCustomerEmails() {
   ).rows;
   for (const r of otas) {
     try {
-      const m = otaReviewMessage({ name: r.manual_name, provider: r.source, lang: r.tour_language, ref: r.external_ref });
+      const m = otaReviewMessage({ name: r.manual_name, lang: r.tour_language, ref: r.external_ref });
       await transporter.sendMail({ from: `"Nature Tours La Fortuna" <${process.env.EMAIL_USER}>`, to: r.ota_email, subject: m.subject, text: m.text });
       await pool.query(`UPDATE bookings SET review_requested_at = now() WHERE id = $1`, [r.id]);
       reviews += 1;
