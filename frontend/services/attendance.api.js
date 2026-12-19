@@ -26,9 +26,6 @@ export function setCollected(bookingId, collected) {
 }
 
 // "No pedir reseña" a una o varias reservas (todo un tour), o reactivarlo.
-export function setReviewSkip(ids, skip) {
-  return api.patch("/api/attendance/review-skip", { ids, skip });
-}
 
 // Alta manual de una reserva (walk-in / teléfono).
 export function createManualBooking(payload) {

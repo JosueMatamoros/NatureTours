@@ -231,6 +231,10 @@ const startupMigrations = [
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS reminder_sent_at timestamptz`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS review_requested_at timestamptz`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS review_skip boolean NOT NULL DEFAULT false`,
+  // Reseña: por defecto NO se pide; el guía/admin la activa por tour en el portal.
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS review_wanted boolean NOT NULL DEFAULT false`,
+  // Correo de relevo de la OTA (Viator expmessaging / GYG reply): llega como mensaje en su app.
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS ota_email text`,
   // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
   `CREATE TABLE IF NOT EXISTS viator_payout_lines (
      pay_date date NOT NULL,

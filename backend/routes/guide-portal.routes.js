@@ -7,6 +7,7 @@ import {
   guideMyDay,
   guideMyDays,
   guideSetArrived,
+  guideSetReview,
   guideAllGuides,
   guideAssignSlot,
   guideOffers,
@@ -33,6 +34,7 @@ router.get("/me", authenticateGuide, guideMe);
 router.get("/my-day", authenticateGuide, guideMyDay);
 router.get("/my-days", authenticateGuide, guideMyDays);
 router.patch("/attendance/:bookingId", authenticateGuide, guideSetArrived);
+router.patch("/review", authenticateGuide, guideSetReview);
 router.get("/all-guides", authenticateGuide, guideAllGuides);
 router.put("/assign", authenticateGuide, guideAssignSlot);
 router.get("/offers", authenticateGuide, guideOffers);

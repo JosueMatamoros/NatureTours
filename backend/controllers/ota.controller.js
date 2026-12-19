@@ -71,6 +71,9 @@ export async function otaInbound(req, res) {
          WHERE external_ref = $1 AND ota_net IS NULL`,
         [parsed.externalRef, parsed.gross, parsed.net],
       );
+      if (parsed.email) {
+        await pool.query(`UPDATE bookings SET ota_email = $2 WHERE external_ref = $1 AND ota_email IS NULL`, [parsed.externalRef, parsed.email]);
+      }
       return res.json({ ok: true, action: u.rowCount ? "price-filled" : "backfill-skip", ref: parsed.externalRef });
     }
 
@@ -104,21 +107,25 @@ export async function otaInbound(req, res) {
       `INSERT INTO bookings
          (tour_id, tour_date, start_time, adults, children, babies,
           status, source, manual_name, manual_phone, manual_paid, expires_at, external_ref,
-          cancelled_at, ota_gross, ota_net)
+          cancelled_at, ota_gross, ota_net, ota_email)
        VALUES ($1,$2::date,$3::time,$4,$5,$6,
                CASE WHEN $11 THEN 'cancelled' ELSE 'paid' END,
                $7,$8,$9,0,NULL,$10,
                CASE WHEN $11 THEN now() ELSE NULL END,
-               $12,$13)
+               $12,$13,$14)
        ON CONFLICT (external_ref) WHERE external_ref IS NOT NULL DO NOTHING
        RETURNING id`,
       [
         parsed.tourId, parsed.date, parsed.time,
         parsed.adults, parsed.children, parsed.babies,
         parsed.provider, parsed.name, parsed.phone, parsed.externalRef,
-        preCancelled, parsed.gross, parsed.net,
+        preCancelled, parsed.gross, parsed.net, parsed.email || null,
       ],
     );
+    // Reserva repetida (p. ej. re-envío del Apps Script): completa el correo si faltaba.
+    if (!q.rowCount && parsed.email) {
+      await pool.query(`UPDATE bookings SET ota_email = $2 WHERE external_ref = $1 AND ota_email IS NULL`, [parsed.externalRef, parsed.email]);
+    }
     if (q.rowCount && !preCancelled) { notifyBooking(q.rows[0].id, "new"); pushBookingToAdmins(q.rows[0].id, "new"); }
     return res.json({
       ok: true,

@@ -89,6 +89,9 @@ function mapReservation(row) {
     arrived: Boolean(row.arrived),
     arrivedAuto: Boolean(row.arrived_auto),
     noShow: Boolean(row.no_show),
+    reviewWanted: Boolean(row.review_wanted),
+    reviewSent: Boolean(row.review_requested_at),
+    canReview: Boolean(row.can_review),
     started: Boolean(row.started),
     isDay: Boolean(row.is_day),
     // OTA: no está pagada hasta que llega el recibo (Viator; GYG paga por mes).
@@ -237,7 +240,7 @@ export async function guideMyDay(req, res) {
            to_char(b.start_time,'HH24:MI') AS start_time,
            b.adults, b.children, b.babies, b.guests,
            b.subtotal, b.deposit_amount, b.source, b.ota_net,
-           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
+           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, (b.source = 'web' OR b.ota_email IS NOT NULL) AS can_review,
            pay.mode AS pay_mode, pay.amount AS pay_amount,
            c.name AS customer_name, c.phone AS customer_phone
          FROM bookings b
@@ -297,7 +300,7 @@ export async function guideMyDay(req, res) {
          to_char(b.start_time,'HH24:MI') AS start_time,
          b.adults, b.children, b.babies, b.guests,
          b.subtotal, b.deposit_amount, b.source,
-         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount,
+         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, (b.source = 'web' OR b.ota_email IS NOT NULL) AS can_review,
          pay.mode AS pay_mode, pay.amount AS pay_amount,
          c.name AS customer_name, c.phone AS customer_phone
        FROM bookings b
@@ -378,6 +381,30 @@ export async function guideSetArrived(req, res) {
     return res.json({ ok: true, ...r });
   } catch (err) {
     return sendError(res, err, "guideSetArrived", "Error marcando asistencia");
+  }
+}
+
+// PATCH /api/guide/review  { ids: [uuid], want: boolean }
+// Por defecto NO se pide reseña. El guía la activa para su tour (por si se le
+// olvidó mostrar el QR); el supervisor en cualquiera.
+export async function guideSetReview(req, res) {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x) => typeof x === "string").slice(0, 200) : [];
+  const want = req.body?.want;
+  if (!ids.length || typeof want !== "boolean") return res.status(400).json({ ok: false, message: "Mandá ids y want" });
+  if (req.guide.isViewer) return res.status(403).json({ ok: false, message: "Perfil de solo lectura" });
+  try {
+    const guideId = req.guide.isSupervisor ? null : req.guide.guideId;
+    const r = await pool.query(
+      `UPDATE bookings b SET review_wanted = $2, updated_at = now()
+        WHERE b.id = ANY($1::uuid[]) AND (b.source = 'web' OR b.ota_email IS NOT NULL)
+          AND ($3::uuid IS NULL OR EXISTS (
+            SELECT 1 FROM slot_guides sg WHERE sg.guide_id = $3 AND sg.tour_id = b.tour_id
+              AND sg.tour_date = b.tour_date AND sg.start_time = b.start_time))`,
+      [ids, want, guideId],
+    );
+    return res.json({ ok: true, updated: r.rowCount });
+  } catch (err) {
+    return sendError(res, err, "guideSetReview", "Error guardando");
   }
 }
 

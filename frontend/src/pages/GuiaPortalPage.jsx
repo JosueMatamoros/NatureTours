@@ -27,6 +27,7 @@ import {
   FiDollarSign,
   FiSend,
   FiX,
+  FiStar,
 } from "react-icons/fi";
 import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
@@ -40,6 +41,7 @@ import {
   guideSetArrived,
   guideSetNoShow,
   guideSetCollected,
+  guideSetReview,
   getGuideAllGuides,
   assignGuideSlot,
   getGuideOffers,
@@ -224,6 +226,37 @@ function GuideLogin({ onLoggedIn }) {
 }
 
 // ─── Reserva ────────────────────────────────────────────────────────────────
+// ─── Pedir reseña (recordatorio por si al guía se le olvidó el QR) ──────────
+// Por defecto NO se pide. Al tocarlo, a los grupos del tour que tienen correo
+// (web, Viator y GYG) les llega el pedido 24 h después del tour. Manuales no.
+function SlotReviewButton({ slot, onReview, readOnly }) {
+  const rows = slot.reservations.filter((r) => r.canReview && !r.noShow);
+  if (!rows.length) return null;
+  const pending = rows.filter((r) => !r.reviewSent);
+  const on = rows.some((r) => r.reviewWanted || r.reviewSent);
+  const sent = pending.length === 0;
+  const cls = `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ring-1 transition active:scale-95 ${
+    on ? "bg-amber-100 text-amber-700 ring-amber-200" : "bg-white text-slate-500 ring-slate-200"
+  }`;
+  const body = (
+    <>
+      <FiStar className={`h-3.5 w-3.5 ${on ? "fill-amber-400 stroke-amber-600" : ""}`} />
+      {sent ? "Reseña enviada" : on ? "Reseña pedida" : "Pedir reseña"}
+    </>
+  );
+  if (readOnly || sent) return <span className={cls}>{body}</span>;
+  return (
+    <button
+      type="button"
+      onClick={() => onReview(pending.map((r) => r.id), !on)}
+      title={on ? "Se le pedirá reseña 24 h después del tour. Toca para cancelar." : "Toca para pedirles reseña 24 h después del tour."}
+      className={cls}
+    >
+      {body}
+    </button>
+  );
+}
+
 function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, busy, readOnly = false, flash = false, showPay = false }) {
   const parts = [];
   if (r.adults) parts.push(`${r.adults} adulto${r.adults === 1 ? "" : "s"}`);
@@ -512,7 +545,7 @@ function ConfirmSlot({ onReply }) {
 // Tarjeta de un horario. Si el guía no ha confirmado, todo sale borroso (sin
 // clientes ni cuántos vienen) con "Lo hago" / "No puedo"; si dijo que no, sale
 // en rojo y sin información; al aceptar, la información aparece con animación.
-function SlotCard({ slot, guide, header, onReply, renderRow, footer }) {
+function SlotCard({ slot, guide, header, onReply, renderRow, footer, badge }) {
   // El supervisor nunca ve la tarjeta bloqueada (ni borrosa ni rechazada).
   const my = guide.isViewer || guide.isSupervisor ? null : slot.myStatus;
   const [prevMy, setPrevMy] = useState(my);
@@ -554,9 +587,12 @@ function SlotCard({ slot, guide, header, onReply, renderRow, footer }) {
               <FiUsers className="h-3.5 w-3.5" /> <span className="blur-[3px] select-none">00</span>
             </span>
           ) : (
-            <span className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700 tabular-nums ${reveal ? "nt-pop" : ""}`}>
-              <FiUsers className="h-3.5 w-3.5" /> {slot.totalGuests}
-            </span>
+            <div className="flex items-center gap-1.5">
+              {badge}
+              <span className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700 tabular-nums ${reveal ? "nt-pop" : ""}`}>
+                <FiUsers className="h-3.5 w-3.5" /> {slot.totalGuests}
+              </span>
+            </div>
           )}
         </div>
         {header && !(declined && !guide.isSupervisor) && <div className={`mt-2.5 ${pending && !guide.isSupervisor ? "blur-[3px] select-none pointer-events-none" : ""}`}>{header}</div>}
@@ -800,6 +836,22 @@ function GuideDay({ guide }) {
   const offerSet = new Set(offers.map((o) => o.tourDate));
   const dayOffers = offers.filter((o) => o.tourDate === date);
 
+  // "Pedir reseña": optimista; si falla, recarga el día.
+  async function handleReview(ids, want) {
+    setDayData((prev) => prev && {
+      ...prev,
+      slots: prev.slots.map((sl) => ({
+        ...sl,
+        reservations: sl.reservations.map((r) => (ids.includes(r.id) ? { ...r, reviewWanted: want } : r)),
+      })),
+    });
+    try {
+      await guideSetReview(ids, want);
+    } catch {
+      loadDay(date, true);
+    }
+  }
+
   // Pasar lista: cambia solo esa reserva en memoria (sin recargar el día).
   function patchReservation(bookingId, patch) {
     setDayData((prev) => {
@@ -1036,13 +1088,16 @@ function GuideDay({ guide }) {
                 slot={slot}
                 guide={guide}
                 header={
-                  guide.isSupervisor ? (
-                    <SlotGuidePicker slot={slot} date={date} allGuides={allGuides} onChanged={(gid, on) => patchSlotGuides(slot, gid, on)} onReload={() => loadDay(date, true)} />
-                  ) : slot.guides && slot.guides.length > 0 ? (
-                    <GuideChip guides={[]} assigned={slot.guides} offer={null} onClick={() => {}} />
-                  ) : null
+                  <>
+                    {guide.isSupervisor ? (
+                      <SlotGuidePicker slot={slot} date={date} allGuides={allGuides} onChanged={(gid, on) => patchSlotGuides(slot, gid, on)} onReload={() => loadDay(date, true)} />
+                    ) : slot.guides && slot.guides.length > 0 ? (
+                      <GuideChip guides={[]} assigned={slot.guides} offer={null} onClick={() => {}} />
+                    ) : null}
+                  </>
                 }
                 onReply={(accept) => handleReply(slot, accept)}
+                badge={<SlotReviewButton slot={slot} onReview={handleReview} readOnly={guide.isViewer} />}
                 footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
                 renderRow={(r) => (
                   <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
