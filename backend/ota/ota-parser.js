@@ -191,7 +191,7 @@ function parseGyg({ subject, body }) {
   // viene marcado con "Nuevo", primero el valor nuevo y después el viejo:
   //   "Fecha Nuevo 26 de diciembre de 2026 a las 8:00 25 de diciembre de 2026 a las 12:00"
   //   "Número de participantes Nuevo 6 8"
-  if (/Cambio en los detalles/i.test(subject) || /reserva se ha modificado/i.test(text)) {
+  if (/Cambio en los detalles|Booking detail change/i.test(subject) || /reserva se ha modificado/i.test(text)) {
     const fM = text.match(/Fecha\s+Nuevo\s+(\d{1,2})\s+de\s+([A-Za-zé]+)\s+de\s+(\d{4})\s+a las\s+(\d{1,2}):(\d{2})/i);
     const pM = text.match(/N[uú]mero de participantes\s+Nuevo\s+(\d+)\s+(\d+)/i);
     const month = fM ? MONTHS_ES[fM[2].toLowerCase()] : null;
