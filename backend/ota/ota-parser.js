@@ -187,6 +187,31 @@ function parseGyg({ subject, body }) {
     return { provider: "gyg", kind: "cancellation", externalRef: ref };
   }
 
+  // Cambio de reserva ("Cambio en los detalles de la reserva"): lo que cambió
+  // viene marcado con "Nuevo", primero el valor nuevo y después el viejo:
+  //   "Fecha Nuevo 26 de diciembre de 2026 a las 8:00 25 de diciembre de 2026 a las 12:00"
+  //   "Número de participantes Nuevo 6 8"
+  if (/Cambio en los detalles/i.test(subject) || /reserva se ha modificado/i.test(text)) {
+    const fM = text.match(/Fecha\s+Nuevo\s+(\d{1,2})\s+de\s+([A-Za-zé]+)\s+de\s+(\d{4})\s+a las\s+(\d{1,2}):(\d{2})/i);
+    const pM = text.match(/N[uú]mero de participantes\s+Nuevo\s+(\d+)\s+(\d+)/i);
+    const month = fM ? MONTHS_ES[fM[2].toLowerCase()] : null;
+    const changes = [
+      ...(text.match(/Fecha\s+Nuevo\s+.+?a las\s+\d{1,2}:\d{2}\s+.+?a las\s+\d{1,2}:\d{2}/i) || []),
+      ...(pM ? [pM[0]] : []),
+    ].map((s) => s.replace(/\s+/g, " ").trim());
+    const delta = pM ? Number(pM[1]) - Number(pM[2]) : 0;
+    return {
+      provider: "gyg",
+      kind: "amendment",
+      externalRef: ref,
+      date: month ? `${fM[3]}-${pad(month)}-${pad(fM[1])}` : null,
+      time: month ? normTime(fM[4], fM[5]) : null,
+      removed: Math.max(-delta, 0),
+      added: Math.max(delta, 0),
+      changes,
+    };
+  }
+
   // GYG manda la fecha en dos formatos según el idioma del cliente:
   //   Español: "Fecha 11 de septiembre de 2026, 8:00"
   //   Inglés:  "Fecha September 11, 2026 3:00 PM"
