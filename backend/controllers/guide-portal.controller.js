@@ -542,10 +542,12 @@ export async function guideCancelOffer(req, res) {
   }
 }
 
-// GET /api/guide/search?q=texto — busca reservas por nombre o código (BR-…,
-// GYG…, o el id) en todas las fechas. Solo quien ve todos los tours.
+// GET /api/guide/search?q=texto — busca reservas.
+// Dueños (ven todos los tours): por nombre o parte del código, todas las fechas
+// (primero de hoy en adelante). Guías: solo con el código EXACTO (BR-…, GYG… o
+// el id) y de hoy en adelante, para que no anden revisando reservas ajenas.
 export async function guideSearch(req, res) {
-  if (!seesAll(req)) return res.status(403).json({ ok: false, message: "Sin permiso" });
+  const owner = seesAll(req);
   const q = String(req.query?.q || "").trim().slice(0, 60);
   if (q.length < 2) return res.json({ ok: true, results: [] });
   try {
@@ -561,15 +563,20 @@ export async function guideSearch(req, res) {
          ) pay ON true
          LEFT JOIN customers c ON c.id = pay.customer_id
         WHERE (b.source <> 'web' OR pay.mode IS NOT NULL)
-          AND (COALESCE(NULLIF(b.manual_name,''), c.name) ILIKE '%' || $1 || '%'
-               OR b.external_ref ILIKE '%' || $1 || '%'
-               OR b.id::text ILIKE $1 || '%')
+          AND (CASE WHEN $2 THEN
+                 COALESCE(NULLIF(b.manual_name,''), c.name) ILIKE '%' || $1 || '%'
+                 OR b.external_ref ILIKE '%' || $1 || '%'
+                 OR b.id::text ILIKE $1 || '%'
+               ELSE
+                 (upper(b.external_ref) = upper($3) OR b.id::text = lower($3))
+                 AND b.tour_date >= (now() AT TIME ZONE 'America/Costa_Rica')::date
+               END)
         ORDER BY (b.tour_date < (now() AT TIME ZONE 'America/Costa_Rica')::date), 
                  abs(b.tour_date - (now() AT TIME ZONE 'America/Costa_Rica')::date)
         LIMIT 20`,
-      [q.replace(/[%_\\]/g, "\\$&")],
+      [q.replace(/[%_\\]/g, "\\$&"), owner, q.replace(/^#/, "")],
     );
-    return res.json({ ok: true, results: r.rows.map((x) => ({
+    return res.json({ ok: true, owner, results: r.rows.map((x) => ({
       id: x.id, date: x.date, time: x.time, source: x.source, externalRef: x.external_ref,
       pax: Number(x.pax), name: x.name, cancelled: x.status === "cancelled",
     })) });

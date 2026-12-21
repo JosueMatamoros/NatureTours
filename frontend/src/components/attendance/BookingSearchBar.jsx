@@ -1,6 +1,7 @@
-// Buscador global del portal: botón de lupa (junto a las flechas de fecha) que abre una
-// hoja arriba para buscar reservas por nombre o código (BR-…, GYG…) en TODAS
-// las fechas. Solo para quien ve todos los tours.
+// Buscador del portal: botón de lupa (junto a las flechas de fecha) que abre una
+// hoja arriba. Dueños: nombre o parte del código, todas las fechas, y al tocar
+// un resultado van a ese día. Guías: solo código exacto, de hoy en adelante, y
+// solo ven la info del resultado (el servidor aplica las mismas reglas).
 import React, { useEffect, useRef, useState } from "react";
 import { FiSearch, FiX } from "react-icons/fi";
 import SourceChip from "../SourceChip";
@@ -15,7 +16,17 @@ function whenLabel(ymd, hhmm) {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}${year} · ${clock}`;
 }
 
-export default function BookingSearchBar({ onPick }) {
+// Dueños: fila tocable (va al día). Guías: solo información.
+function Row({ owner, onClick, children }) {
+  const cls = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left";
+  return owner ? (
+    <button type="button" onClick={onClick} className={`${cls} transition hover:bg-slate-50 cursor-pointer`}>{children}</button>
+  ) : (
+    <div className={cls}>{children}</div>
+  );
+}
+
+export default function BookingSearchBar({ owner = false, onPick }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   // Resultados guardados con el texto que los pidió: si no coincide con lo
@@ -23,11 +34,12 @@ export default function BookingSearchBar({ onPick }) {
   const [found, setFound] = useState({ term: "", results: [] });
   const seq = useRef(0);
   const term = q.trim();
-  const loading = term.length >= 2 && found.term !== term;
-  const results = term.length >= 2 && found.term === term ? found.results : null;
+  const minLen = owner ? 2 : 6; // los códigos (BR-…, GYG…) son largos
+  const loading = term.length >= minLen && found.term !== term;
+  const results = term.length >= minLen && found.term === term ? found.results : null;
 
   useEffect(() => {
-    if (!open || term.length < 2) return undefined;
+    if (!open || term.length < minLen) return undefined;
     const my = ++seq.current;
     const t = setTimeout(() => {
       guideSearch(term)
@@ -35,7 +47,7 @@ export default function BookingSearchBar({ onPick }) {
         .catch(() => { if (my === seq.current) setFound({ term, results: [] }); });
     }, 250);
     return () => clearTimeout(t);
-  }, [term, open]);
+  }, [term, open, minLen]);
 
   function close() {
     setOpen(false);
@@ -64,7 +76,7 @@ export default function BookingSearchBar({ onPick }) {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Escape") close(); }}
-                placeholder="Nombre o código (BR-…, GYG…)"
+                placeholder={owner ? "Nombre o código (BR-…, GYG…)" : "Código de reserva (BR-…, GYG…)"}
                 aria-label="Buscar reserva por nombre o código"
                 className="h-12 w-full rounded-xl bg-slate-50 pl-10 pr-11 text-base text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 [&::-webkit-search-cancel-button]:hidden"
               />
@@ -75,17 +87,18 @@ export default function BookingSearchBar({ onPick }) {
             </div>
 
             <div className="max-h-[65vh] overflow-y-auto">
-              {term.length < 2 ? (
-                <p className="px-3 py-4 text-center text-sm text-slate-400">Busca en todas las fechas, pasadas y futuras.</p>
+              {term.length < minLen ? (
+                <p className="px-3 py-4 text-center text-sm text-slate-400">
+                  {owner ? "Busca en todas las fechas, pasadas y futuras." : "Escribe el código completo de la reserva."}
+                </p>
               ) : loading ? (
                 <p className="px-3 py-4 text-center text-sm text-slate-400">Buscando…</p>
               ) : results.length === 0 ? (
-                <p className="px-3 py-4 text-center text-sm text-slate-400">Sin resultados</p>
+                <p className="px-3 py-4 text-center text-sm text-slate-400">{owner ? "Sin resultados" : "No hay ninguna reserva de hoy en adelante con ese código."}</p>
               ) : (
                 <div className="pt-1.5">
                   {results.map((r) => (
-                    <button key={r.id} type="button" onClick={() => pick(r)}
-                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 cursor-pointer">
+                    <Row key={r.id} owner={owner} onClick={() => pick(r)}>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className={`truncate font-bold ${r.cancelled ? "text-slate-400 line-through" : "text-slate-900"}`}>{r.name || "Sin nombre"}</span>
@@ -97,7 +110,7 @@ export default function BookingSearchBar({ onPick }) {
                           {r.externalRef && <span className="ml-1.5 font-mono text-[11px] text-slate-400">{r.externalRef}</span>}
                         </p>
                       </div>
-                    </button>
+                    </Row>
                   ))}
                 </div>
               )}

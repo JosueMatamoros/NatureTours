@@ -1010,7 +1010,7 @@ function GuideDay({ guide }) {
                 <FiChevronRight className="h-4 w-4" />
               </button>
             </div>
-            {(guide.isSupervisor || guide.isViewer) && <BookingSearchBar onPick={openSearchResult} />}
+            <BookingSearchBar owner={guide.isSupervisor || guide.isViewer} onPick={openSearchResult} />
           </div>
 
           <div className="flex gap-2">
