@@ -175,3 +175,7 @@ export function markNotificationsRead(id) {
     body: JSON.stringify(id ? { id } : {}),
   });
 }
+
+export function guideSearch(q) {
+  return guideRequest(`/api/guide/search?q=${encodeURIComponent(q)}`);
+}

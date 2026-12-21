@@ -541,3 +541,39 @@ export async function guideCancelOffer(req, res) {
     return sendError(res, err, "guideCancelOffer", "Error cancelando");
   }
 }
+
+// GET /api/guide/search?q=texto — busca reservas por nombre o código (BR-…,
+// GYG…, o el id) en todas las fechas. Solo quien ve todos los tours.
+export async function guideSearch(req, res) {
+  if (!seesAll(req)) return res.status(403).json({ ok: false, message: "Sin permiso" });
+  const q = String(req.query?.q || "").trim().slice(0, 60);
+  if (q.length < 2) return res.json({ ok: true, results: [] });
+  try {
+    const r = await pool.query(
+      `SELECT b.id, to_char(b.tour_date,'YYYY-MM-DD') AS date, to_char(b.start_time,'HH24:MI') AS time,
+              b.source, b.external_ref, b.adults + b.children AS pax, b.status,
+              COALESCE(NULLIF(b.manual_name,''), c.name) AS name
+         FROM bookings b
+         LEFT JOIN LATERAL (
+           SELECT p.mode, p.customer_id FROM payments p
+            WHERE p.booking_id = b.id AND p.status = 'completed'
+            ORDER BY p.created_at DESC LIMIT 1
+         ) pay ON true
+         LEFT JOIN customers c ON c.id = pay.customer_id
+        WHERE (b.source <> 'web' OR pay.mode IS NOT NULL)
+          AND (COALESCE(NULLIF(b.manual_name,''), c.name) ILIKE '%' || $1 || '%'
+               OR b.external_ref ILIKE '%' || $1 || '%'
+               OR b.id::text ILIKE $1 || '%')
+        ORDER BY (b.tour_date < (now() AT TIME ZONE 'America/Costa_Rica')::date), 
+                 abs(b.tour_date - (now() AT TIME ZONE 'America/Costa_Rica')::date)
+        LIMIT 20`,
+      [q.replace(/[%_\\]/g, "\\$&")],
+    );
+    return res.json({ ok: true, results: r.rows.map((x) => ({
+      id: x.id, date: x.date, time: x.time, source: x.source, externalRef: x.external_ref,
+      pax: Number(x.pax), name: x.name, cancelled: x.status === "cancelled",
+    })) });
+  } catch (err) {
+    return sendError(res, err, "guideSearch", "Error buscando");
+  }
+}

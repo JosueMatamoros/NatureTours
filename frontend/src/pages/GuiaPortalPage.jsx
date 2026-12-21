@@ -7,6 +7,8 @@ import { PAY_BAR, payState } from "../components/attendance/payState";
 import { useHorseAssign } from "../components/horses/useHorseAssign";
 import { horsesDay } from "../../services/horses.api";
 import { useDateParam } from "../hooks/useDateParam";
+import BookingSearchBar from "../components/attendance/BookingSearchBar";
+import { channelOf } from "../components/attendance/channels";
 import {
   FiCalendar,
   FiChevronLeft,
@@ -710,6 +712,7 @@ function GuideDay({ guide }) {
   const [allGuides, setAllGuides] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  const [channel, setChannel] = useState("all");
 
   const today = todayYmd();
   const tomorrow = shiftYmd(today, 1);
@@ -830,8 +833,32 @@ function GuideDay({ guide }) {
     return () => clearTimeout(t);
   }, [flashId]);
 
-  const slots = dayData?.slots || [];
+  const allSlots = dayData?.slots || [];
+  // Filtro por canal: deja solo esas reservas (y los horarios que tengan alguna).
+  const channelCounts = { all: 0, direct: 0, viator: 0, gyg: 0 };
+  for (const sl of allSlots) for (const r of sl.reservations || []) {
+    const g = Number(r.guests) || 0;
+    channelCounts.all += g;
+    if (channelCounts[channelOf(r.source)] != null) channelCounts[channelOf(r.source)] += g;
+  }
+  const slots = channel === "all" ? allSlots : allSlots
+    .map((sl) => {
+      const reservations = (sl.reservations || []).filter((r) => channelOf(r.source) === channel);
+      return { ...sl, reservations, totalGuests: reservations.reduce((n, r) => n + (Number(r.guests) || 0), 0), _all: sl };
+    })
+    .filter((sl) => sl.reservations.length > 0);
   const totalGuests = slots.reduce((s, sl) => s + (sl.totalGuests || 0), 0);
+
+  // Resultado del buscador: va a ese día y resalta la reserva.
+  function openSearchResult(r) {
+    setChannel("all");
+    setDate(r.date);
+    setParams((prev) => {
+      const p = new URLSearchParams(prev);
+      p.set("reserva", String(r.id));
+      return p;
+    }, { replace: true });
+  }
   const markedSet = new Set(myDays.map((d) => d.date));
   const offerSet = new Set(offers.map((o) => o.tourDate));
   const dayOffers = offers.filter((o) => o.tourDate === date);
@@ -1062,6 +1089,14 @@ function GuideDay({ guide }) {
           )}
         </div>
 
+        <BookingSearchBar
+          channel={channel}
+          onChannel={setChannel}
+          counts={loading ? {} : channelCounts}
+          canSearch={guide.isSupervisor || guide.isViewer}
+          onPick={openSearchResult}
+        />
+
         {guide.isSupervisor && !loading && dayData?.revenue && slots.length > 0 && (
           <DayRevenueCard revenue={dayData.revenue} />
         )}
@@ -1074,8 +1109,8 @@ function GuideDay({ guide }) {
         ) : slots.length === 0 && dayOffers.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
             <FiCalendar className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-3 font-semibold text-slate-700">Sin tours asignados</p>
-            <p className="mt-1 text-sm text-slate-400">No tenés horarios este día.</p>
+            <p className="mt-3 font-semibold text-slate-700">{channel !== "all" && allSlots.length ? "Sin reservas de ese canal" : "Sin tours asignados"}</p>
+            <p className="mt-1 text-sm text-slate-400">{channel !== "all" && allSlots.length ? "Probá con otro filtro." : "No tenés horarios este día."}</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -1097,7 +1132,7 @@ function GuideDay({ guide }) {
                   </>
                 }
                 onReply={(accept) => handleReply(slot, accept)}
-                badge={<SlotReviewButton slot={slot} onReview={handleReview} readOnly={guide.isViewer} />}
+                badge={<SlotReviewButton slot={slot._all || slot} onReview={handleReview} readOnly={guide.isViewer} />}
                 footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
                 renderRow={(r) => (
                   <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
