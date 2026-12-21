@@ -1,4 +1,4 @@
-// Buscador global del portal: botón de lupa (junto a la campana) que abre una
+// Buscador global del portal: botón de lupa (junto a las flechas de fecha) que abre una
 // hoja arriba para buscar reservas por nombre o código (BR-…, GYG…) en TODAS
 // las fechas. Solo para quien ve todos los tours.
 import React, { useEffect, useRef, useState } from "react";
@@ -49,8 +49,8 @@ export default function BookingSearchBar({ onPick }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} title="Buscar reserva" aria-label="Buscar reserva"
-        className="grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-100 cursor-pointer">
-        <FiSearch className="h-5 w-5" />
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 cursor-pointer">
+        <FiSearch className="h-4 w-4" />
       </button>
 
       {open && (

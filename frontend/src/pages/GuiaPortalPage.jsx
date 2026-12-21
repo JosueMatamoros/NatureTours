@@ -965,7 +965,6 @@ function GuideDay({ guide }) {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {(guide.isSupervisor || guide.isViewer) && <BookingSearchBar onPick={openSearchResult} />}
               <NotificationsBell />
               {guide.isAdmin && (
                 <button
@@ -1011,6 +1010,7 @@ function GuideDay({ guide }) {
                 <FiChevronRight className="h-4 w-4" />
               </button>
             </div>
+            {(guide.isSupervisor || guide.isViewer) && <BookingSearchBar onPick={openSearchResult} />}
           </div>
 
           <div className="flex gap-2">
