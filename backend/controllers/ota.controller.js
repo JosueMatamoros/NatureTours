@@ -76,15 +76,28 @@ export async function otaInbound(req, res) {
       if (!fresh) return res.json({ ok: true, action: "amend-duplicate", ref: parsed.externalRef });
       const delta = parsed.added - parsed.removed;
       // Al quitar personas, primero adultos (dejando al menos 1) y luego niños.
+      // Deja un comentario en la reserva con lo que había antes, p. ej.
+      // "✏️ Amended Viator 21 dic: antes 27 dic 8:00 AM" / "…: antes 6 personas".
+      // En el SET, b.* son los valores viejos: sirven para armar la nota.
+      const MES = `(ARRAY['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'])`;
+      const NOW_CR = `(now() AT TIME ZONE 'America/Costa_Rica')`;
       const q = await pool.query(
-        `UPDATE bookings SET
-           tour_date  = COALESCE($2::date, tour_date),
-           start_time = COALESCE($3::time, start_time),
-           adults   = CASE WHEN $4 >= 0 THEN adults + $4 ELSE GREATEST(adults + $4, 1) END,
-           children = CASE WHEN $4 >= 0 THEN children
-                           ELSE GREATEST(children - GREATEST(-$4 - (adults - 1), 0), 0) END,
+        `UPDATE bookings b SET
+           tour_date  = COALESCE($2::date, b.tour_date),
+           start_time = COALESCE($3::time, b.start_time),
+           adults   = CASE WHEN $4 >= 0 THEN b.adults + $4 ELSE GREATEST(b.adults + $4, 1) END,
+           children = CASE WHEN $4 >= 0 THEN b.children
+                           ELSE GREATEST(b.children - GREATEST(-$4 - (b.adults - 1), 0), 0) END,
+           guest_notes = concat_ws(E'\\n', NULLIF(b.guest_notes, ''),
+             '✏️ Amended Viator ' || extract(day FROM ${NOW_CR})::int || ' ' || ${MES}[extract(month FROM ${NOW_CR})::int]
+             || COALESCE(': ' || NULLIF(concat_ws(', ',
+                  CASE WHEN COALESCE($2::date, b.tour_date) <> b.tour_date OR COALESCE($3::time, b.start_time) <> b.start_time
+                       THEN 'antes ' || extract(day FROM b.tour_date)::int || ' ' || ${MES}[extract(month FROM b.tour_date)::int]
+                            || ' ' || ltrim(to_char(b.start_time, 'HH12:MI AM'), '0') END,
+                  CASE WHEN $4 <> 0 THEN 'antes ' || (b.adults + b.children) || ' personas' END
+                ), ''), '')),
            updated_at = now()
-         WHERE external_ref = $1 RETURNING id`,
+         WHERE b.external_ref = $1 RETURNING b.id`,
         [parsed.externalRef, parsed.date, parsed.time, delta],
       );
       if (!q.rowCount) {
