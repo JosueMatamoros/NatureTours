@@ -77,10 +77,11 @@ export async function otaInbound(req, res) {
       const delta = parsed.added - parsed.removed;
       // Al quitar personas, primero adultos (dejando al menos 1) y luego niños.
       // Deja un comentario en la reserva con lo que había antes, p. ej.
-      // "✏️ Amended Viator 21 dic: antes 27 dic 8:00 AM" / "…: antes 6 personas".
+      // "✏️ Cambio: 8:00 AM → 12:00 PM" / "✏️ Cambio: 6 → 2 personas".
       // En el SET, b.* son los valores viejos: sirven para armar la nota.
       const MES = `(ARRAY['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'])`;
-      const NOW_CR = `(now() AT TIME ZONE 'America/Costa_Rica')`;
+      const DIA = (d) => `extract(day FROM ${d})::int || ' ' || ${MES}[extract(month FROM ${d})::int]`;
+      const HORA = (t) => `ltrim(to_char(${t}, 'HH12:MI AM'), '0')`;
       const q = await pool.query(
         `UPDATE bookings b SET
            tour_date  = COALESCE($2::date, b.tour_date),
@@ -88,14 +89,13 @@ export async function otaInbound(req, res) {
            adults   = CASE WHEN $4 >= 0 THEN b.adults + $4 ELSE GREATEST(b.adults + $4, 1) END,
            children = CASE WHEN $4 >= 0 THEN b.children
                            ELSE GREATEST(b.children - GREATEST(-$4 - (b.adults - 1), 0), 0) END,
-           guest_notes = concat_ws(E'\\n', NULLIF(b.guest_notes, ''),
-             '✏️ Amended Viator ' || extract(day FROM ${NOW_CR})::int || ' ' || ${MES}[extract(month FROM ${NOW_CR})::int]
-             || COALESCE(': ' || NULLIF(concat_ws(', ',
-                  CASE WHEN COALESCE($2::date, b.tour_date) <> b.tour_date OR COALESCE($3::time, b.start_time) <> b.start_time
-                       THEN 'antes ' || extract(day FROM b.tour_date)::int || ' ' || ${MES}[extract(month FROM b.tour_date)::int]
-                            || ' ' || ltrim(to_char(b.start_time, 'HH12:MI AM'), '0') END,
-                  CASE WHEN $4 <> 0 THEN 'antes ' || (b.adults + b.children) || ' personas' END
-                ), ''), '')),
+           guest_notes = concat_ws(E'\\n', NULLIF(b.guest_notes, ''), '✏️ Cambio: ' || NULLIF(concat_ws(', ',
+             CASE WHEN COALESCE($2::date, b.tour_date) <> b.tour_date
+                  THEN ${DIA('b.tour_date')} || ' → ' || ${DIA('$2::date')} END,
+             CASE WHEN COALESCE($3::time, b.start_time) <> b.start_time
+                  THEN ${HORA('b.start_time')} || ' → ' || ${HORA('$3::time')} END,
+             CASE WHEN $4 <> 0 THEN (b.adults + b.children) || ' → '
+                  || GREATEST(b.adults + b.children + $4, 1) || ' personas' END), '')),
            updated_at = now()
          WHERE b.external_ref = $1 RETURNING b.id`,
         [parsed.externalRef, parsed.date, parsed.time, delta],
