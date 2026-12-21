@@ -204,7 +204,7 @@ function ReservationRow({ r, onToggleArrived, onNoShow, onCollect, onUncollect, 
           )}
         </div>
         <p className="mt-1 text-xs text-gray-500">{paxLabel(r)}</p>
-        {r.guestNotes && <p className="mt-1 whitespace-pre-line rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">📝 {r.guestNotes}</p>}
+        {r.guestNotes && <p className="mt-1 whitespace-pre-line rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">{r.guestNotes.startsWith("✏️") ? "" : "📝 "}{r.guestNotes}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {r.customer?.phone ? (
             <CopyPhone text={r.customer.phone} />

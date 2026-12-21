@@ -286,7 +286,7 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, busy, r
           )}
         </div>
         <p className="text-sm text-slate-500">{parts.join(" · ")}</p>
-        {r.guestNotes && <p className="mt-1 whitespace-pre-line rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">📝 {r.guestNotes}</p>}
+        {r.guestNotes && <p className="mt-1 whitespace-pre-line rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">{r.guestNotes.startsWith("✏️") ? "" : "📝 "}{r.guestNotes}</p>}
         {/* Debajo de la cantidad de personas: booking id y, solo si debe, el saldo */}
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500">{bookingId}</span>
