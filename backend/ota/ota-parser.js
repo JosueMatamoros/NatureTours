@@ -113,6 +113,27 @@ function parseViator({ from, subject, body }) {
   }
 
   const dateM = text.match(/Travel Date:\s*[A-Za-z]{3,},?\s*([A-Za-z]{3,})\s+(\d{1,2}),?\s*(\d{4})/i);
+
+  // Cambio de reserva ("Amended Booking"): no trae "Tour Grade Code" ni
+  // "Travelers"; trae la lista de cambios ("Tour grade changed from … (TG1~08:00)
+  // to … (TG1~12:00)", "Traveller X has been removed/added…"). La fecha del
+  // detalle ya es la nueva.
+  if (/Amended Booking/i.test(subject) || /Booking Amended/i.test(text)) {
+    const month = dateM ? MONTHS_EN[dateM[1].slice(0, 3).toLowerCase()] : null;
+    const gradeM = text.match(/Tour grade changed from[\s\S]*?\(TG\d+~\d{1,2}:\d{2}\)\s*to[\s\S]*?\(TG\d+~(\d{1,2}):(\d{2})\)/i);
+    const changes = [...text.matchAll(/(?:Tour grade|Travel date|Travell?er)\b[^|]*?(?:changed|removed|added)[^|]*?(?:\.(?=\s|$)|\|)/gi)]
+      .map((m) => m[0].replace(/[|\s]+/g, " ").trim());
+    return {
+      provider: "viator",
+      kind: "amendment",
+      externalRef: ref,
+      date: month ? `${dateM[3]}-${pad(month)}-${pad(dateM[2])}` : null,
+      time: gradeM ? normTime(gradeM[1], gradeM[2]) : null,
+      removed: (text.match(/Travell?er\s+.+?\s+has been removed/gi) || []).length,
+      added: (text.match(/Travell?er\s+.+?\s+has been added/gi) || []).length,
+      changes,
+    };
+  }
   const timeM =
     text.match(/Tour Grade Code:\s*TG\d+~(\d{1,2}:\d{2})/i) ||
     text.match(/Tour Grade:[^|]*?(\d{1,2}:\d{2})/i);

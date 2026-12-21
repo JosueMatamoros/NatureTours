@@ -255,7 +255,9 @@ export async function pushBookingToAdmins(bookingId, event = "new") {
     const phoneLink = waLink(b.phone);
     const title = cancelled
       ? `❌ Cancelación ${src.label === "directa" ? "" : src.label}`.trim()
-      : `${src.emoji} Nueva reserva ${src.label}`;
+      : event === "amended"
+        ? `✏️ Reserva modificada ${src.label}`
+        : `${src.emoji} Nueva reserva ${src.label}`;
     const body = [who, when, extra].filter(Boolean).join("\n");
 
     // Al tocar el aviso se abre Asistencia en ese día y se resalta la reserva

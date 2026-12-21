@@ -62,6 +62,40 @@ export async function otaInbound(req, res) {
     // Relleno de precios (correos viejos re-enviados por `rellenarPrecios` del
     // Apps Script): SOLO completa el precio de reservas que ya existen. Nunca
     // crea, cancela ni notifica.
+    // Cambio de reserva (Viator "Amended Booking"): fecha/hora absolutas; las
+    // personas quitadas/agregadas se aplican una sola vez por cambio.
+    if (parsed.kind === "amendment") {
+      if (backfill) return res.json({ ok: true, action: "backfill-skip", ref: parsed.externalRef });
+      const key = `${parsed.externalRef}|${parsed.date}|${parsed.changes.join("|")}`;
+      const fresh = (
+        await pool.query(
+          `INSERT INTO ota_amendments (key, external_ref) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+          [key, parsed.externalRef],
+        )
+      ).rowCount > 0;
+      if (!fresh) return res.json({ ok: true, action: "amend-duplicate", ref: parsed.externalRef });
+      const delta = parsed.added - parsed.removed;
+      // Al quitar personas, primero adultos (dejando al menos 1) y luego niños.
+      const q = await pool.query(
+        `UPDATE bookings SET
+           tour_date  = COALESCE($2::date, tour_date),
+           start_time = COALESCE($3::time, start_time),
+           adults   = CASE WHEN $4 >= 0 THEN adults + $4 ELSE GREATEST(adults + $4, 1) END,
+           children = CASE WHEN $4 >= 0 THEN children
+                           ELSE GREATEST(children - GREATEST(-$4 - (adults - 1), 0), 0) END,
+           updated_at = now()
+         WHERE external_ref = $1 RETURNING id`,
+        [parsed.externalRef, parsed.date, parsed.time, delta],
+      );
+      if (!q.rowCount) {
+        // Todavía no existe la reserva: se reintenta en la próxima corrida.
+        await pool.query(`DELETE FROM ota_amendments WHERE key = $1`, [key]);
+        return res.status(409).json({ ok: false, message: "Reserva no encontrada para el cambio" });
+      }
+      pushBookingToAdmins(q.rows[0].id, "amended");
+      return res.json({ ok: true, action: "amended", ref: parsed.externalRef, changes: parsed.changes });
+    }
+
     if (backfill) {
       // También completa el correo de relevo (Viator/GYG) de reservas viejas.
       let emailFilled = false;
