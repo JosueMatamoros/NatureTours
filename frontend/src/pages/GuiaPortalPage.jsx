@@ -943,7 +943,10 @@ function GuideDay({ guide }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 pt-[env(safe-area-inset-top)]">
+      {/* Franja sólida bajo la hora/batería del iPhone: sin ella el contenido
+          pasa por debajo al hacer scroll y iOS lo muestra difuminado. */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-slate-50" />
       <div className="mx-auto max-w-lg px-4 py-6">
         {/* Header */}
         <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
