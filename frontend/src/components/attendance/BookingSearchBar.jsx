@@ -67,12 +67,16 @@ export default function BookingSearchBar({ owner = false, onPick }) {
 
       {open && (
         <div className="fixed inset-0 z-50 bg-slate-900/40" onClick={close}>
-          <div className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-lg rounded-2xl bg-white p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="mx-auto mt-[calc(env(safe-area-inset-top)+0.75rem)] w-[calc(100%-1.5rem)] max-w-lg rounded-2xl bg-white p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="relative">
               <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 autoFocus
                 type="search"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Escape") close(); }}
