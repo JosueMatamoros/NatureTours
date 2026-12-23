@@ -9,7 +9,7 @@ import { getGuideToken } from "../../services/guide.api";
 
 const ES = typeof navigator !== "undefined" && /^es\b/i.test(navigator.language || "");
 const L = ES ? {
-  title: "Fotos de tu tour", privacy: "Solo las ven las personas de este tour. Se borran el", who: "¿De qué grupo eres?",
+  title: "Fotos de tu tour", privTitle: "Álbum privado de tu tour", privDel: "Solo lo ven las personas de este tour. Las fotos se borran solas el", who: "¿De qué grupo eres?",
   whoNote: "Así sabemos quién subió cada foto.", skip: "Prefiero no decir", guide: "Soy el guía",
   add: "Subir fotos", uploading: (d, t) => `Subiendo ${d} de ${t}…`, empty: "Todavía no hay fotos",
   emptyNote: "Toca «Subir fotos» para compartir las tuyas con el grupo.", saveAll: (n) => `Guardar todas (${n})`,
@@ -19,7 +19,7 @@ const L = ES ? {
   notFound: "No encontramos este álbum", failed: (n) => `${n} foto(s) no se pudieron subir`, change: "Cambiar",
   locale: "es-CR", people: (n) => `${n} persona${n === 1 ? "" : "s"}`,
 } : {
-  title: "Your tour photos", privacy: "Only people on this tour can see them. They're deleted on", who: "Which group are you with?",
+  title: "Your tour photos", privTitle: "Private album for your tour", privDel: "Only people on this tour can see it. Photos are deleted automatically on", who: "Which group are you with?",
   whoNote: "So we know who shared each photo.", skip: "Rather not say", guide: "I'm the guide",
   add: "Add photos", uploading: (d, t) => `Uploading ${d} of ${t}…`, empty: "No photos yet",
   emptyNote: "Tap “Add photos” to share yours with the group.", saveAll: (n) => `Save all (${n})`,
@@ -146,10 +146,17 @@ export default function FotosPage() {
           <p className="mt-0.5 text-sm font-semibold capitalize text-slate-500">{a.tourName} · {fmtDay(a.date)} · {fmtTime(a.time)}</p>
         ) : <div className="mt-1.5 h-4 w-56 animate-pulse rounded bg-slate-200" />}
         {a && (
-          <p className="mt-3 flex items-start gap-2 rounded-2xl bg-emerald-50 px-3 py-2.5 text-xs leading-relaxed text-emerald-900">
-            <FiLock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>{L.privacy} {new Date(a.expiresAt).toLocaleDateString(L.locale, { day: "numeric", month: "long" })}.</span>
-          </p>
+          <div className="mt-4 flex items-center gap-3 rounded-3xl bg-gradient-to-br from-emerald-600 to-emerald-700 p-4 text-white shadow-lg shadow-emerald-700/20">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+              <FiLock className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-black leading-snug">{L.privTitle}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-emerald-50/90">
+                {L.privDel} <span className="font-bold text-white">{new Date(a.expiresAt).toLocaleDateString(L.locale, { day: "numeric", month: "long" })}</span>.
+              </p>
+            </div>
+          </div>
         )}
       </header>
 

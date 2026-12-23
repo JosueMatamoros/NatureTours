@@ -92,6 +92,8 @@ function mapReservation(row) {
     reviewWanted: Boolean(row.review_wanted),
     reviewSent: Boolean(row.review_requested_at),
     canReview: Boolean(row.can_review),
+    // Se puede pedir/cambiar solo en tours de hoy o de ayer; los viejos se ven fijos.
+    reviewOpen: Boolean(row.review_open),
     started: Boolean(row.started),
     isDay: Boolean(row.is_day),
     // OTA: no está pagada hasta que llega el recibo (Viator; GYG paga por mes).
@@ -241,7 +243,7 @@ export async function guideMyDay(req, res) {
            to_char(b.start_time,'HH24:MI') AS start_time,
            b.adults, b.children, b.babies, b.guests,
            b.subtotal, b.deposit_amount, b.source, b.ota_net,
-           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, ((b.source = 'web' OR b.ota_email IS NOT NULL) AND b.tour_date BETWEEN (now() AT TIME ZONE 'America/Costa_Rica')::date - 1 AND (now() AT TIME ZONE 'America/Costa_Rica')::date) AS can_review,
+           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, (b.source = 'web' OR b.ota_email IS NOT NULL) AS can_review, (b.tour_date BETWEEN (now() AT TIME ZONE 'America/Costa_Rica')::date - 1 AND (now() AT TIME ZONE 'America/Costa_Rica')::date) AS review_open,
            pay.mode AS pay_mode, pay.amount AS pay_amount,
            c.name AS customer_name, c.phone AS customer_phone
          FROM bookings b
@@ -301,7 +303,7 @@ export async function guideMyDay(req, res) {
          to_char(b.start_time,'HH24:MI') AS start_time,
          b.adults, b.children, b.babies, b.guests,
          b.subtotal, b.deposit_amount, b.source,
-         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, ((b.source = 'web' OR b.ota_email IS NOT NULL) AND b.tour_date BETWEEN (now() AT TIME ZONE 'America/Costa_Rica')::date - 1 AND (now() AT TIME ZONE 'America/Costa_Rica')::date) AS can_review,
+         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, (b.source = 'web' OR b.ota_email IS NOT NULL) AS can_review, (b.tour_date BETWEEN (now() AT TIME ZONE 'America/Costa_Rica')::date - 1 AND (now() AT TIME ZONE 'America/Costa_Rica')::date) AS review_open,
          pay.mode AS pay_mode, pay.amount AS pay_amount,
          c.name AS customer_name, c.phone AS customer_phone
        FROM bookings b

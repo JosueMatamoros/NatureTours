@@ -91,7 +91,9 @@ export function SlotActions({ horseSlot, onHorses, slot, onReview, readOnly, onP
     tiles.push(<Tile key="h" onClick={onHorses} icon={GiHorseHead} label="Caballos" sub={`${done}/${need}`} tone={done >= need ? "horseDone" : "horse"} />);
   }
   // Reseña: igual que antes (se pide 24 h después; se puede cancelar mientras no salga).
-  const rows = slot.reservations.filter((r) => r.canReview && !r.noShow);
+  // Tours futuros: no sale. Hoy y ayer: se puede pedir. Más viejos: solo se ve el estado.
+  const rows = slot.reservations.filter((r) => r.canReview && !r.noShow && r.isDay);
+  const editable = rows.some((r) => r.reviewOpen);
   if (rows.length) {
     const pending = rows.filter((r) => !r.reviewSent);
     const picked = rows.filter((r) => r.reviewWanted || r.reviewSent).length;
@@ -99,8 +101,8 @@ export function SlotActions({ horseSlot, onHorses, slot, onReview, readOnly, onP
     const sent = pending.length === 0;
     tiles.push(
       <Tile key="r" tone="review" active={on} icon={FiStar} label="Reseña"
-        sub={sent ? "Enviada" : on ? (picked === rows.length ? "Pedida a todos" : `Pedida a ${picked}`) : "Pedir"}
-        disabled={readOnly || sent}
+        sub={sent ? "Enviada" : on ? (picked === rows.length ? "Pedida a todos" : `Pedida a ${picked}`) : editable ? "Pedir" : "No se pidió"}
+        disabled={readOnly || sent || !editable}
         onClick={() => setReviewOpen(true)} />,
     );
   }
