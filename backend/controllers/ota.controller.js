@@ -89,6 +89,9 @@ export async function otaInbound(req, res) {
            adults   = CASE WHEN $4 >= 0 THEN b.adults + $4 ELSE GREATEST(b.adults + $4, 1) END,
            children = CASE WHEN $4 >= 0 THEN b.children
                            ELSE GREATEST(b.children - GREATEST(-$4 - (b.adults - 1), 0), 0) END,
+           -- guests en el SET dispara el trigger que recalcula guests/subtotal
+           -- (solo corre en UPDATE OF tour_id, guests).
+           guests = GREATEST(b.adults + b.children + $4, 1),
            guest_notes = concat_ws(E'\\n', NULLIF(b.guest_notes, ''), '✏️ Cambio: ' || NULLIF(concat_ws(', ',
              CASE WHEN COALESCE($2::date, b.tour_date) <> b.tour_date
                   THEN ${DIA('b.tour_date')} || ' → ' || ${DIA('$2::date')} END,
