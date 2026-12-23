@@ -290,6 +290,8 @@ const startupMigrations = [
   // Traducción automática de cada mensaje (IA), guardada para no repetirla.
   `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS translation text`,
   `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS lang text`,
+  // Correos automáticos (recordatorio, reseña, confirmación…): en el chat solo una línea.
+  `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS auto text`,
   `CREATE INDEX IF NOT EXISTS mail_messages_thread_idx ON mail_messages (thread_id, sent_at)`,
   // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
   `CREATE TABLE IF NOT EXISTS viator_payout_lines (

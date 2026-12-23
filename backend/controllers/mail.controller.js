@@ -240,14 +240,17 @@ export async function mailInbound(req, res) {
       }
       await linkGmail(gThread, threadId);
 
+      const auto = out ? autoKind(m.subject) : null;
       const ins = await pool.query(
-        `INSERT INTO mail_messages (thread_id, rfc_id, gmail_id, direction, from_email, from_name, to_email, subject, body, attachments, sent_at)
-         VALUES ($1, $2, $11, $3, $4, $5, $6, $7, $8, $9, $10)
+        `INSERT INTO mail_messages (thread_id, rfc_id, gmail_id, direction, from_email, from_name, to_email, subject, body, attachments, sent_at, auto)
+         VALUES ($1, $2, $11, $3, $4, $5, $6, $7, $8, $9, $10, $12)
          ON CONFLICT DO NOTHING RETURNING id`,
         [threadId, rfcId, out ? "out" : "in", contact.email && !out ? contact.email : from.email, name || from.name, to.email,
-         String(m.subject || "").slice(0, 300) || null, body, Math.max(0, Number(m.attachments) || 0), sentAt, gmailId],
+         String(m.subject || "").slice(0, 300) || null, body, Math.max(0, Number(m.attachments) || 0), sentAt, gmailId, auto],
       );
       if (!ins.rowCount) { result.duplicate++; continue; }
+      // Los automáticos no mueven la conversación (ni último mensaje ni pendiente).
+      if (auto) { result.added++; continue; }
 
       // Lo último recibido manda: a esa dirección se responde (Viator cambia
       // la dirección de relevo en cada mensaje). Asunto: el del correo, sin "Re:".
@@ -284,6 +287,20 @@ export async function mailInbound(req, res) {
   return res.json({ ok: true, ...result });
 }
 
+// Correos que manda el sistema solo (no son conversación). Devuelve el tipo o null.
+const AUTO_KINDS = [
+  ["reminder", /^(see you tomorrow:|nos vemos mañana:)/i],
+  ["review", /(thank you for riding with us|gracias por cabalgar con nosotros)/i],
+  ["payment", /^nature tours: payment received/i],
+  ["checkout", /need a hand\?$/i],
+  ["confirmation", /^nature tours: .+ - /i],
+];
+export function autoKind(subject) {
+  const s = String(subject || "").trim();
+  if (/^(re|fwd?|rv|res):/i.test(s)) return null; // una respuesta escrita por nosotros
+  return AUTO_KINDS.find(([, re]) => re.test(s))?.[0] || null;
+}
+
 // ─── Bandeja (app) ────────────────────────────────────────────────────────────
 // GET /api/mail/threads?q=
 export async function listThreads(req, res) {
@@ -301,7 +318,8 @@ export async function listThreads(req, res) {
          SELECT c.name FROM payments p JOIN customers c ON c.id = p.customer_id
          WHERE p.booking_id = b.id ORDER BY p.created_at DESC LIMIT 1
        ) pc ON true
-       WHERE ($1 = '' OR t.contact_email ILIKE '%' || $1 || '%' OR t.contact_name ILIKE '%' || $1 || '%'
+       WHERE EXISTS (SELECT 1 FROM mail_messages mm WHERE mm.thread_id = t.id AND mm.auto IS NULL)
+         AND ($1 = '' OR t.contact_email ILIKE '%' || $1 || '%' OR t.contact_name ILIKE '%' || $1 || '%'
               OR t.subject ILIKE '%' || $1 || '%' OR b.external_ref ILIKE '%' || $1 || '%'
               OR b.manual_name ILIKE '%' || $1 || '%' OR pc.name ILIKE '%' || $1 || '%')
        ORDER BY t.last_at DESC
@@ -326,7 +344,8 @@ export async function listThreads(req, res) {
 // GET /api/mail/unread
 export async function unreadCount(req, res) {
   try {
-    const r = await pool.query(`SELECT count(*)::int AS n FROM mail_threads WHERE unread > 0 OR flagged`);
+    const r = await pool.query(`SELECT count(*)::int AS n FROM mail_threads t WHERE (unread > 0 OR flagged)
+         AND EXISTS (SELECT 1 FROM mail_messages mm WHERE mm.thread_id = t.id AND mm.auto IS NULL)`);
     return res.json({ ok: true, unread: r.rows[0].n });
   } catch (err) {
     console.error("unreadCount error:", err);
@@ -340,7 +359,7 @@ export async function getThread(req, res) {
     const t = await threadSummary(req.params.id);
     if (!t) return res.status(404).json({ ok: false, message: "No existe" });
     const m = await pool.query(
-      `SELECT id, direction, from_email, from_name, subject, body, attachments, images, sent_by, sent_at, translation
+      `SELECT id, direction, from_email, from_name, subject, body, attachments, images, sent_by, sent_at, translation, auto
        FROM mail_messages WHERE thread_id = $1 ORDER BY sent_at, created_at`,
       [t.id],
     );
@@ -352,7 +371,7 @@ export async function getThread(req, res) {
       ai: aiReady(),
       messages: m.rows.map((x) => ({
         id: x.id, direction: x.direction, fromEmail: x.from_email, fromName: x.from_name,
-        subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at, translation: x.translation ?? null,
+        subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at, translation: x.translation ?? null, auto: x.auto || null,
       })),
     });
   } catch (err) {
@@ -578,7 +597,7 @@ export async function translateThread(req, res) {
   try {
     const r = await pool.query(
       `SELECT id, body FROM mail_messages
-       WHERE thread_id = $1 AND translation IS NULL AND coalesce(trim(body), '') <> ''
+       WHERE thread_id = $1 AND translation IS NULL AND auto IS NULL AND coalesce(trim(body), '') <> ''
        ORDER BY sent_at DESC LIMIT 30`,
       [req.params.id],
     );

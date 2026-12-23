@@ -7,6 +7,14 @@ import { FiAlertCircle, FiArrowLeft, FiCheck, FiEdit, FiGlobe, FiMail, FiPapercl
 import SourceChip from "../components/SourceChip";
 import { guideMe, mailCompose, mailAssist, mailContact, mailFlag, mailMarkDone, mailTranslate, mailReply, mailThread, mailThreads } from "../../services/guide.api";
 
+// Correos que manda el sistema solo: en el chat se ven como una línea.
+const AUTO_LABEL = {
+  reminder: "Se envió recordatorio del tour",
+  review: "Se envió correo para pedir reseña",
+  confirmation: "Se envió confirmación de la reserva",
+  payment: "Se envió recibo de pago",
+  checkout: "Se envió aviso de pago pendiente",
+};
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
@@ -120,7 +128,7 @@ function Inbox({ onOpen, onNew, onBack }) {
           <FiEdit className="h-4 w-4" /> Nuevo
         </button>
       </header>
-      <p className="-mt-2 mb-3 text-xs text-slate-400">Mantén presionado un chat para marcarlo con <FiAlertCircle className="inline h-3.5 w-3.5 text-amber-600" /> (hay que hacer algo).</p>
+      <p className="-mt-2 mb-3 flex items-center gap-1 text-xs text-slate-400"><FiAlertCircle className="h-3.5 w-3.5 text-amber-600" /> hay que hacer algo</p>
       {hint && <div role="status" className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] z-50 mx-auto w-max rounded-full bg-slate-900 px-4 py-2 text-sm font-bold text-white shadow-lg">{hint}</div>}
 
       <div className="relative mb-3">
@@ -152,15 +160,20 @@ function Inbox({ onOpen, onNew, onBack }) {
               onContextMenu={(e) => e.preventDefault()}
               style={{ WebkitTouchCallout: "none" }}
               className={`flex w-full select-none items-center gap-3 border-t ${t.flagged ? "bg-amber-50/70" : ""} border-slate-100 px-4 py-3 text-left transition first:border-t-0 hover:bg-slate-50 cursor-pointer`}>
-              {/* Pendiente de responder: punto verde a la izquierda */}
-              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${t.unread ? "bg-emerald-500" : "bg-transparent"}`} aria-label={t.unread ? "Pendiente de responder" : undefined} />
+              {/* Izquierda: ⚠️ si se marcó "hay que hacer algo"; si no, punto verde si falta responder */}
+              <span className="grid w-4 shrink-0 place-items-center">
+                {t.flagged
+                  ? <FiAlertCircle className="h-4 w-4 text-amber-600" aria-label="Hay que hacer algo" />
+                  : t.unread
+                    ? <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-label="Pendiente de responder" />
+                    : null}
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span className={`min-w-0 truncate ${t.unread ? "font-black text-slate-900" : "font-semibold text-slate-800"}`}>{t.name || t.email}</span>
                   {t.booking
                     ? <SourceChip source={t.booking.source} />
                     : <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Sin reserva</span>}
-                  {t.flagged && <FiAlertCircle className="h-4 w-4 shrink-0 text-amber-600" aria-label="Hay que hacer algo" />}
                   <span className={`ml-auto shrink-0 text-xs ${t.unread ? "font-bold text-emerald-700" : "text-slate-400"}`}>{whenShort(t.lastAt)}</span>
                 </span>
                 {t.booking && (
@@ -213,8 +226,9 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   }, [id, bookingId, onOpened]);
   useEffect(() => { load(); }, [load]);
 
+  const [openTr, setOpenTr] = useState(() => new Set()); // traducciones desplegadas
   // Traducción automática debajo de cada mensaje (se guarda; solo se pide lo que falta).
-  const missing = data?.ai && id ? data.messages.filter((m) => m.body && !m.translation).length : 0;
+  const missing = data?.ai && id ? data.messages.filter((m) => m.body && !m.auto && m.translation == null).length : 0;
   useEffect(() => {
     if (!missing) return;
     let alive = true;
@@ -314,6 +328,17 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         )}
         {data?.messages.map((m) => {
           const out = m.direction === "out";
+          // Correo automático: solo una línea en el chat.
+          if (m.auto) {
+            return (
+              <div key={m.id} className="flex justify-center">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
+                  <FiMail className="h-3.5 w-3.5" /> {AUTO_LABEL[m.auto] || "Se envió un correo automático"} · {whenLong(m.sentAt)}
+                </span>
+              </div>
+            );
+          }
+          const trOpen = openTr.has(m.id);
           return (
             <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm ${out ? "rounded-br-md bg-emerald-600 text-white" : "rounded-bl-md bg-white text-slate-800 ring-1 ring-slate-200"}`}>
@@ -329,14 +354,10 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
                 {(m.body || !m.images?.length) && (
                   <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.body || <span className="italic opacity-70">(sin texto)</span>}</p>
                 )}
-                {m.body && data.ai && m.translation !== "" && (
+                {trOpen && m.translation && (
                   <div className={`mt-2 border-t pt-1.5 ${out ? "border-white/25" : "border-slate-200"}`}>
-                    <p className={`mb-0.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide ${out ? "text-emerald-100" : "text-slate-400"}`}>
-                      <FiGlobe className="h-3 w-3" /> En español
-                    </p>
-                    {m.translation
-                      ? <p className={`whitespace-pre-wrap break-words text-sm leading-relaxed ${out ? "text-emerald-50" : "text-slate-600"}`}>{m.translation}</p>
-                      : <span className={`block h-3 w-2/3 animate-pulse rounded ${out ? "bg-white/25" : "bg-slate-200"}`} />}
+                    <p className={`mb-0.5 text-[10px] font-bold uppercase tracking-wide ${out ? "text-emerald-100" : "text-slate-400"}`}>En español</p>
+                    <p className={`whitespace-pre-wrap break-words text-sm leading-relaxed ${out ? "text-emerald-50" : "text-slate-600"}`}>{m.translation}</p>
                   </div>
                 )}
                 {m.attachments > (m.images?.length || 0) && (
@@ -344,9 +365,16 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
                     <FiPaperclip className="h-3 w-3" /> {m.attachments - (m.images?.length || 0)} adjunto{m.attachments - (m.images?.length || 0) === 1 ? "" : "s"} · ábrelo en Gmail
                   </p>
                 )}
-                <p className={`mt-1 text-[11px] ${out ? "text-emerald-100" : "text-slate-400"}`}>
-                  {out && m.sentBy ? `${m.sentBy} · ` : ""}{whenLong(m.sentAt)}
-                </p>
+                <div className={`mt-1 flex items-center justify-between gap-3 text-[11px] ${out ? "text-emerald-100" : "text-slate-400"}`}>
+                  <span>{out && m.sentBy ? `${m.sentBy} · ` : ""}{whenLong(m.sentAt)}</span>
+                  {m.translation && (
+                    <button type="button" onClick={() => setOpenTr((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })}
+                      aria-label={trOpen ? "Ocultar traducción" : "Ver en español"} aria-expanded={trOpen}
+                      className={`-m-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full transition cursor-pointer ${trOpen ? (out ? "bg-white/20 text-white" : "bg-violet-100 text-violet-700") : (out ? "text-emerald-100 hover:bg-white/15" : "text-violet-600 hover:bg-violet-50")}`}>
+                      <FiGlobe className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           );
