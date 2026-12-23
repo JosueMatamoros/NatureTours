@@ -87,7 +87,7 @@ export const TOURS = {
   2: {
     id: 2,
     name: "Horseback Riding Tour",
-    capacity: 16,
+    capacity: 10,
     duration: "2 hours",
     price: 60, // adultos (13+)
     childPrice: 40, // niños 4–12 años

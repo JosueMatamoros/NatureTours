@@ -4,7 +4,9 @@ import { nowPlusMsInBusinessZone, parseBookingDateTimeMs } from "./businessTime.
 
 export const TOUR1_SLOTS = ["18:00", "20:00"];
 export const TOUR2_SLOTS = ["08:00", "12:00", "15:00", "18:00"];
-export const TOUR2_CAPACITY = 16;
+// Máximo de personas por horario sumando TODOS los canales (web, manual,
+// GetYourGuide, Viator). Al llegar a 10 el horario se cierra solo en la web.
+export const TOUR2_CAPACITY = 10;
 export const MIN_BOOKING_LEAD_TIME_MS = 2 * 60 * 60 * 1000;
 
 // Cabalgata de las 6 PM: +$20 por adulto, solo adultos, y se vende el mismo
@@ -14,7 +16,7 @@ export const SUNSET_SURCHARGE = 20;
 export const SUNSET_SAME_DAY_CUTOFF = "15:00";
 export const SUNSET_CAPACITY = 8;
 
-// Lugares por horario (tour 2): 16, salvo la de las 6 PM que lleva 8.
+// Lugares por horario (tour 2): 10, salvo la de las 6 PM que lleva 8.
 export function slotCapacity(tourId, slot) {
   return isSunset(tourId, slot) ? SUNSET_CAPACITY : TOUR2_CAPACITY;
 }

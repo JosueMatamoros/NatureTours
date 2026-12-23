@@ -23,7 +23,7 @@ import {
   moveReservation,
 } from "../../services/reservations.api";
 
-const TOUR = { id: 2, name: "Horseback Riding", capacity: 16 };
+const TOUR = { id: 2, name: "Horseback Riding", capacity: 10 };
 const SLOTS = ["08:00", "12:00", "15:00", "18:00"];
 
 const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];

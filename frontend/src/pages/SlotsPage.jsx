@@ -19,7 +19,7 @@ import { getSlotOverrides, upsertSlotOverride, deleteSlotOverride } from "../../
 import { getAttendance } from "../../services/attendance.api";
 
 const TOUR_ID = 2;
-const TOUR2_CAPACITY = 16;
+const TOUR2_CAPACITY = 10; // igual que el backend (todos los canales)
 const SLOTS = ["08:00", "12:00", "15:00", "18:00"];
 const TOUR_NAME = "La Fortuna: Horseback Riding Tour with River Crossing";
 const TOUR_IMG = "/tours/familyHorsebackRiding.webp";

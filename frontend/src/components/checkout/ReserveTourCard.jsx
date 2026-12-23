@@ -109,7 +109,7 @@ function monthRangeYMD(dateObj) {
 // WhatsApp escribe al teléfono del reseller (o al nuestro si no tiene).
 export default function ReserveTourCard({ tour, reseller = null }) {
   const isTour2 = Number(tour?.id) === 2;
-  const baseCapacity = isTour2 ? Number(tour?.capacity) || 16 : 12;
+  const baseCapacity = isTour2 ? Number(tour?.capacity) || 10 : 12;
 
   const [slot, setSlot] = useState(null);
   // Desglose por edad: adultos (13+), niños (4–12) y bebés (<4, gratis).
@@ -167,7 +167,7 @@ export default function ReserveTourCard({ tour, reseller = null }) {
   }, [blockedByDay, selectedDate]);
 
   // Días sin reservas no vienen en la respuesta: ahí queda la capacidad
-  // completa del horario (16, o 8 a las 6 PM).
+  // completa del horario (10, o 8 a las 6 PM).
   const remainingFor = (ymd, startTime) => {
     if (!isTour2) return null;
     const cap = timeSlots.find((t) => t.startTime === startTime)?.capacity ?? dayCapacity;
