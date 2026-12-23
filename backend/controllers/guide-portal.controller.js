@@ -241,7 +241,7 @@ export async function guideMyDay(req, res) {
            to_char(b.start_time,'HH24:MI') AS start_time,
            b.adults, b.children, b.babies, b.guests,
            b.subtotal, b.deposit_amount, b.source, b.ota_net,
-           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, (b.source = 'web' OR b.ota_email IS NOT NULL) AS can_review,
+           b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, ((b.source = 'web' OR b.ota_email IS NOT NULL) AND b.tour_date BETWEEN (now() AT TIME ZONE 'America/Costa_Rica')::date - 1 AND (now() AT TIME ZONE 'America/Costa_Rica')::date) AS can_review,
            pay.mode AS pay_mode, pay.amount AS pay_amount,
            c.name AS customer_name, c.phone AS customer_phone
          FROM bookings b
@@ -301,7 +301,7 @@ export async function guideMyDay(req, res) {
          to_char(b.start_time,'HH24:MI') AS start_time,
          b.adults, b.children, b.babies, b.guests,
          b.subtotal, b.deposit_amount, b.source,
-         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, (b.source = 'web' OR b.ota_email IS NOT NULL) AS can_review,
+         b.arrived, b.arrived_auto, b.no_show, (b.tour_date + b.start_time) <= (now() AT TIME ZONE 'America/Costa_Rica') AS started, b.tour_date <= (now() AT TIME ZONE 'America/Costa_Rica')::date AS is_day, (SELECT sum(v.amount) FROM viator_payout_lines v WHERE v.ref = b.external_ref) AS ota_paid_amount, b.external_ref, b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at, b.cash_collected_by, b.cash_collected_amount, b.review_wanted, b.review_requested_at, ((b.source = 'web' OR b.ota_email IS NOT NULL) AND b.tour_date BETWEEN (now() AT TIME ZONE 'America/Costa_Rica')::date - 1 AND (now() AT TIME ZONE 'America/Costa_Rica')::date) AS can_review,
          pay.mode AS pay_mode, pay.amount AS pay_amount,
          c.name AS customer_name, c.phone AS customer_phone
        FROM bookings b
@@ -398,6 +398,8 @@ export async function guideSetReview(req, res) {
     const r = await pool.query(
       `UPDATE bookings b SET review_wanted = $2, updated_at = now()
         WHERE b.id = ANY($1::uuid[]) AND (b.source = 'web' OR b.ota_email IS NOT NULL)
+          -- Solo tours de hoy o de ayer (no futuros).
+          AND b.tour_date BETWEEN (now() AT TIME ZONE 'America/Costa_Rica')::date - 1 AND (now() AT TIME ZONE 'America/Costa_Rica')::date
           AND ($3::uuid IS NULL OR EXISTS (
             SELECT 1 FROM slot_guides sg WHERE sg.guide_id = $3 AND sg.tour_id = b.tour_id
               AND sg.tour_date = b.tour_date AND sg.start_time = b.start_time))`,
