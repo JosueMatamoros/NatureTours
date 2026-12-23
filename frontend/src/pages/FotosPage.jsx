@@ -13,7 +13,7 @@ const L = ES ? {
   whoNote: "Así sabemos quién subió cada foto.", skip: "Prefiero no decir", guide: "Soy el guía",
   add: "Subir fotos", uploading: (d, t) => `Subiendo ${d} de ${t}…`, empty: "Todavía no hay fotos",
   emptyNote: "Toca «Subir fotos» para compartir las tuyas con el grupo.", saveAll: (n) => `Guardar todas (${n})`,
-  preparing: (d, t) => `Preparando ${d} de ${t}…`, ready: (n) => `Guardar ${n} fotos`, save: "Guardar",
+  preparing: (d, t) => `Preparando ${d} de ${t}…`, ready: (n) => `¡Listas! Guardar ${n} fotos`, save: "Guardar", saved: "Guardada", savedAll: (n) => `${n} fotos guardadas`,
   del: "Borrar", delAsk: "¿Borrar esta foto para todos?", yes: "Sí, borrar", no: "Cancelar", by: "Subida por",
   gone: "Este álbum ya se borró", goneNote: "Las fotos se guardan solo 3 días después del tour.",
   notFound: "No encontramos este álbum", failed: (n) => `${n} foto(s) no se pudieron subir`, change: "Cambiar",
@@ -23,7 +23,7 @@ const L = ES ? {
   whoNote: "So we know who shared each photo.", skip: "Rather not say", guide: "I'm the guide",
   add: "Add photos", uploading: (d, t) => `Uploading ${d} of ${t}…`, empty: "No photos yet",
   emptyNote: "Tap “Add photos” to share yours with the group.", saveAll: (n) => `Save all (${n})`,
-  preparing: (d, t) => `Preparing ${d} of ${t}…`, ready: (n) => `Save ${n} photos`, save: "Save",
+  preparing: (d, t) => `Preparing ${d} of ${t}…`, ready: (n) => `Ready! Save ${n} photos`, save: "Save", saved: "Saved", savedAll: (n) => `${n} photos saved`,
   del: "Delete", delAsk: "Delete this photo for everyone?", yes: "Yes, delete", no: "Cancel", by: "Shared by",
   gone: "This album has been deleted", goneNote: "Photos are kept for 3 days after the tour.",
   notFound: "We couldn't find this album", failed: (n) => `${n} photo(s) couldn't be uploaded`, change: "Change",
@@ -50,12 +50,13 @@ async function toFiles(photos, onStep) {
 }
 async function saveFiles(files, photos) {
   if (navigator.canShare?.({ files })) {
-    try { await navigator.share({ files }); return; } catch (e) { if (e?.name === "AbortError") return; }
+    try { await navigator.share({ files }); return true; } catch (e) { if (e?.name === "AbortError") return false; }
   }
   photos.forEach((p, i) => setTimeout(() => {
     const a = document.createElement("a");
     a.href = p.download; a.rel = "noreferrer"; document.body.appendChild(a); a.click(); a.remove();
   }, i * 400));
+  return true;
 }
 
 export default function FotosPage() {
@@ -68,7 +69,11 @@ export default function FotosPage() {
   const [up, setUp] = useState(null); // { done, total }
   const [notice, setNotice] = useState("");
   const [viewer, setViewer] = useState(null); // índice abierto
-  const [bulk, setBulk] = useState(null); // { done, total, files }
+  // Guardar todas: las preparadas se quedan listas (no se vuelven a preparar) mientras
+  // no cambien las fotos del álbum. ids = firma de las fotos preparadas.
+  const [bulk, setBulk] = useState(null); // { done, total, files, ids, saved }
+  const [savedIds, setSavedIds] = useState(() => new Set());
+  const markSaved = useCallback((ids) => setSavedIds((s) => new Set([...s, ...ids])), []);
   const fileRef = useRef(null);
 
   const load = useCallback(() => getAlbum(token).then(setData).catch((e) => setError(e)), [token]);
@@ -98,12 +103,21 @@ export default function FotosPage() {
     load();
   }
 
+  const photoIds = photos.map((p) => p.id).join(",");
+  const ready = bulk?.files && bulk.ids === photoIds ? bulk : null;
   async function prepareAll() {
-    setBulk({ done: 0, total: photos.length, files: null });
+    const list = photos;
+    setBulk({ done: 0, total: list.length, files: null });
     try {
-      const files = await toFiles(photos, (done, total) => setBulk((b) => ({ ...b, done, total })));
-      setBulk({ done: files.length, total: files.length, files });
+      const files = await toFiles(list, (done, total) => setBulk((b) => ({ ...b, done, total })));
+      setBulk({ done: files.length, total: files.length, files, ids: list.map((p) => p.id).join(","), saved: false });
     } catch { setBulk(null); setNotice("Error"); }
+  }
+  async function saveReady() {
+    if (await saveFiles(ready.files, photos)) {
+      setBulk((b) => ({ ...b, saved: true }));
+      markSaved(photos.map((p) => p.id));
+    }
   }
 
   if (error) {
@@ -207,15 +221,20 @@ export default function FotosPage() {
             ))}
           </div>
           <div className="mt-4">
-            {bulk?.files ? (
-              <button type="button" onClick={() => { saveFiles(bulk.files, photos); setBulk(null); }}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 font-bold text-white cursor-pointer">
-                <FiDownload className="h-5 w-5" /> {L.ready(bulk.files.length)}
+            {ready?.saved ? (
+              <button type="button" onClick={saveReady}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-50 font-black text-emerald-700 ring-1 ring-emerald-200 cursor-pointer">
+                <FiCheck className="h-5 w-5" /> {L.savedAll(ready.files.length)}
+              </button>
+            ) : ready ? (
+              <button type="button" onClick={saveReady}
+                className="nt-pop flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-700 text-base font-black text-white shadow-lg shadow-emerald-600/30 ring-2 ring-emerald-300 active:scale-[0.98] cursor-pointer">
+                <FiDownload className="h-5 w-5" /> {L.ready(ready.files.length)}
               </button>
             ) : (
-              <button type="button" onClick={prepareAll} disabled={!!bulk}
+              <button type="button" onClick={prepareAll} disabled={!!bulk && !bulk.files}
                 className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white font-bold text-slate-800 ring-1 ring-slate-200 disabled:opacity-70 cursor-pointer">
-                <FiDownload className="h-5 w-5" /> {bulk ? L.preparing(bulk.done, bulk.total) : L.saveAll(photos.length)}
+                <FiDownload className="h-5 w-5" /> {bulk && !bulk.files ? L.preparing(bulk.done, bulk.total) : L.saveAll(photos.length)}
               </button>
             )}
           </div>
@@ -240,6 +259,7 @@ export default function FotosPage() {
 
       {viewer != null && photos[viewer] && (
         <Viewer key={photos[viewer].id} photos={photos} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)}
+          saved={savedIds.has(photos[viewer].id)} onSaved={(id) => markSaved([id])}
           onDelete={async (p) => {
             await deleteAlbumPhoto(token, p.id, by || null).catch((e) => setNotice(e.message));
             setViewer(null);
@@ -259,7 +279,7 @@ function Screen({ children }) {
 }
 
 // Foto en grande: deslizar con flechas, guardar y borrar.
-function Viewer({ photos, index, onIndex, onClose, onDelete }) {
+function Viewer({ photos, index, onIndex, onClose, onDelete, saved, onSaved }) {
   const p = photos[index];
   const [file, setFile] = useState(null);
   const [ask, setAsk] = useState(false);
@@ -322,9 +342,9 @@ function Viewer({ photos, index, onIndex, onClose, onDelete }) {
           </div>
         ) : (
           <div className="flex gap-2">
-            <button type="button" onClick={() => file && saveFiles([file], [p])} disabled={!file}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white font-bold text-slate-900 disabled:opacity-60 cursor-pointer">
-              <FiDownload className="h-5 w-5" /> {L.save}
+            <button type="button" onClick={async () => { if (file && (await saveFiles([file], [p]))) onSaved(p.id); }} disabled={!file}
+              className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl font-bold disabled:opacity-60 cursor-pointer ${saved ? "bg-emerald-500 text-white" : "bg-white text-slate-900"}`}>
+              {saved ? <FiCheck className="h-5 w-5" /> : <FiDownload className="h-5 w-5" />} {saved ? L.saved : L.save}
             </button>
             <button type="button" onClick={() => setAsk(true)} aria-label={L.del}
               className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-4 font-bold text-white cursor-pointer">
