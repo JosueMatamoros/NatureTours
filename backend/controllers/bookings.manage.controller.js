@@ -278,8 +278,12 @@ export async function moveReservation(req, res) {
            moved_at = now(),
            -- Nota en la reserva, igual que los cambios de Viator/GYG:
            -- "✏️ Cambio: 24 dic 8:00 AM → 25 dic 3:00 PM". (Aquí tour_date/start_time son los viejos.)
-           guest_notes = concat_ws(E'\n', NULLIF(guest_notes, ''), '✏️ Cambio: '
-             || ${DIA("tour_date")} || ' ' || ${HORA("start_time")} || ' → ' || ${DIA("$2::date")} || ' ' || ${HORA("$3::time")}),
+           -- Solo el día → "24 dic → 25 dic"; solo la hora → "8:00 AM → 3:00 PM".
+           guest_notes = concat_ws(E'\n', NULLIF(guest_notes, ''), '✏️ Cambio: ' || CASE
+             WHEN tour_date <> $2::date AND start_time <> $3::time
+               THEN ${DIA("tour_date")} || ' ' || ${HORA("start_time")} || ' → ' || ${DIA("$2::date")} || ' ' || ${HORA("$3::time")}
+             WHEN tour_date <> $2::date THEN ${DIA("tour_date")} || ' → ' || ${DIA("$2::date")}
+             ELSE ${HORA("start_time")} || ' → ' || ${HORA("$3::time")} END),
            tour_date = $2::date,
            start_time = $3::time,
            updated_at = now()
