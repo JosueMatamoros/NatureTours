@@ -98,7 +98,7 @@ export default function AlbumSheet({ tourId, date, time, label, onClose }) {
                 <FiRotateCcw className="h-4 w-4" /> Recuperar {a.deleted} foto{a.deleted === 1 ? "" : "s"} borrada{a.deleted === 1 ? "" : "s"}
               </button>
             )}
-            <p className="mt-3 text-center text-xs text-slate-400">El link también les llega en el correo de la noche.</p>
+            <p className="mt-3 text-center text-xs text-slate-400">Para mandarles el link después, usa «Compartir».</p>
           </>
         )}
       </div>

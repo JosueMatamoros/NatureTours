@@ -11,7 +11,6 @@
 import { pool } from "../db.js";
 import { computeBalanceDue } from "./balance.js";
 import { transporter } from "../controllers/email.controller.js";
-import { albumLinkForBooking } from "../controllers/albums.controller.js";
 
 const SITE = "https://naturetourslafortuna.com";
 const PLACE_ID = "ChIJda3yOwBzoI8RrEXNfW7ydd8";
@@ -126,7 +125,6 @@ const T = {
     ask: "Would you leave us a review?",
     help: "Have a suggestion? Just reply to this email. We always want to keep improving in every way we can.",
     sign: "With gratitude,", team: "The Nature Tours family",
-    photos: "Your tour photos are ready", photosNote: "See and download the photos from your ride. They're deleted in 3 days.", photosCta: "See my photos",
   },
   es: {
     subject: (n) => `${n ? `${n}, gracias` : "Gracias"} por cabalgar con nosotros`,
@@ -137,30 +135,18 @@ const T = {
     ask: "¿Nos dejas tu reseña?",
     help: "¿Tienes alguna recomendación? Responde este correo: queremos seguir mejorando en todo lo posible.",
     sign: "Con gratitud,", team: "La familia de Nature Tours",
-    photos: "Ya están las fotos de tu tour", photosNote: "Mira y descarga las fotos de tu cabalgata. Se borran en 3 días.", photosCta: "Ver mis fotos",
   },
 };
 
-export function reviewEmail({ name, tourId, lang, photosUrl = null }) {
+export function reviewEmail({ name, tourId, lang }) {
   const t = T[lang === "es" ? "es" : "en"];
   const first = String(name || "").trim().split(/\s+/)[0] || "";
   // Colores de la app (esmeralda + pizarra), igual que el recordatorio.
   const A = { em: "#059669", emDark: "#047857", emSoft: "#ECFDF5", emLine: "#A7F3D0", ink: "#0F172A", slate: "#64748B", amber: "#F59E0B" };
   const stars = `<p style="margin:0 0 10px;font-size:26px;line-height:1;letter-spacing:6px;color:${A.amber}">&#9733;&#9733;&#9733;&#9733;&#9733;</p>`;
-  // Fotos del tour (si el guía subió): primero, es lo que más quieren ver.
-  const photos = photosUrl ? `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border-radius:22px;background:${A.emSoft};border:1px solid ${A.emLine}">
-      <tr><td style="padding:20px 20px 14px;text-align:center">
-        <p style="margin:0 0 4px;font-size:28px;line-height:1">&#128248;</p>
-        <p style="margin:0 0 6px;font-family:${SANS};font-size:18px;font-weight:800;color:${A.ink}">${esc(t.photos)}</p>
-        <p style="margin:0 0 6px;font-size:15px;line-height:1.5;color:${A.slate}">${esc(t.photosNote)}</p>
-        ${button(photosUrl, t.photosCta, A.em)}
-      </td></tr>
-    </table>` : "";
   const inner = `
     ${p(esc(t.hello(first)), `color:${C.muted};margin-bottom:6px`, "nt-muted")}
     ${h1(t.title, t.accent)}
-    ${photos}
     ${p(esc(t.body), "margin-bottom:18px")}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;border-radius:22px;background:${A.em};background-image:linear-gradient(135deg,${A.em},${A.emDark});box-shadow:0 10px 24px rgba(5,150,105,.25)">
       <tr><td style="padding:24px 22px 22px;text-align:center">
@@ -347,18 +333,14 @@ async function send(to, { subject, html }) {
 }
 
 // ------------------------------------------------------- mensaje a las OTAs
-export function otaReviewMessage({ name, lang, ref, photosUrl = null }) {
+export function otaReviewMessage({ name, lang, ref }) {
   const first = String(name || "").trim().split(/\s+/)[0] || "";
   if (lang === "es") {
     return {
       subject: `Gracias por cabalgar con nosotros${ref ? ` (${ref})` : ""}`,
       text: `Hola${first ? ` ${first}` : ""}:
 
-¡Gracias por acompañarnos en Nature Tours La Fortuna!${photosUrl ? `
-
-📸 Ya están las fotos de tu tour (se borran en 3 días): ${photosUrl}
-
-` : " "}Te agradeceríamos mucho si nos dejas una reseña en la app. Y si tienes alguna recomendación, escríbenos por aquí en privado para seguir mejorando esta experiencia.
+¡Gracias por acompañarnos en Nature Tours La Fortuna! Te agradeceríamos mucho si nos dejas una reseña en la app. Y si tienes alguna recomendación, escríbenos por aquí en privado para seguir mejorando esta experiencia.
 
 La familia de Nature Tours`,
     };
@@ -367,11 +349,7 @@ La familia de Nature Tours`,
     subject: `Thank you for riding with us${ref ? ` (${ref})` : ""}`,
     text: `Hi${first ? ` ${first}` : ""},
 
-Thank you for joining us at Nature Tours La Fortuna!${photosUrl ? `
-
-📸 Your tour photos are ready (deleted in 3 days): ${photosUrl}
-
-` : " "}We'd really appreciate it if you could leave us a review in the app. And if you have any suggestions, feel free to message us here privately so we can keep improving this experience.
+Thank you for joining us at Nature Tours La Fortuna! We'd really appreciate it if you could leave us a review in the app. And if you have any suggestions, feel free to message us here privately so we can keep improving this experience.
 
 The Nature Tours family`,
   };
@@ -407,8 +385,7 @@ export async function runCustomerEmails() {
   ).rows;
   for (const r of after) {
     try {
-      const photosUrl = await albumLinkForBooking(r.id).catch(() => null);
-      await send(r.email, reviewEmail({ name: r.name, tourId: r.tour_id, lang: r.tour_language, photosUrl }));
+      await send(r.email, reviewEmail({ name: r.name, tourId: r.tour_id, lang: r.tour_language }));
       await pool.query(`UPDATE bookings SET review_requested_at = now() WHERE id = $1`, [r.id]);
       reviews += 1;
     } catch (e) {
@@ -426,7 +403,6 @@ export async function runCustomerEmails() {
   ).rows;
   for (const r of otas) {
     try {
-      // Sin link de fotos por ahora: Viator/GYG limitan los links externos (probar antes).
       const m = otaReviewMessage({ name: r.manual_name, lang: r.tour_language, ref: r.external_ref });
       await transporter.sendMail({ from: `"Nature Tours La Fortuna" <${process.env.EMAIL_USER}>`, to: r.ota_email, subject: m.subject, text: m.text });
       await pool.query(`UPDATE bookings SET review_requested_at = now() WHERE id = $1`, [r.id]);
