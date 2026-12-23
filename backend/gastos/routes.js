@@ -170,6 +170,14 @@ const SEL_CAT = `SELECT id, nombre, icono, color, clave FROM ${S}.categorias`;
 // ── Guías por tour (lee la asignación de guías del sistema de tours) ──
 const PRECIO_GUIA = Number(process.env.GASTOS_PRECIO_GUIA) || 10000;
 const GUIAS_DESDE = "2026-11-01";
+// Solo se paga un tour que tuvo gente: al menos una reserva vigente en ese
+// horario (los no-show cuentan, porque la reserva sigue). Si la cancelaron o
+// la movieron y el tour quedó vacío, no se paga y desaparece de la lista
+// (salvo que ya se hubiera pagado: eso se deja como está).
+const CON_RESERVAS = `(m.id IS NOT NULL OR EXISTS (
+  SELECT 1 FROM public.bookings b
+  WHERE b.tour_id = sg.tour_id AND b.tour_date = sg.tour_date AND b.start_time = sg.start_time
+    AND b.status = 'paid'))`;
 // Para usar dentro de un LATERAL con gr.id = grupo
 const SEL_GUIAS_ESTADO = `
   SELECT sg.tour_date AS fecha, (sg.tour_date + sg.start_time) AS inicio,
@@ -177,7 +185,7 @@ const SEL_GUIAS_ESTADO = `
   FROM public.slot_guides sg
   LEFT JOIN ${S}.pagos_guia p ON p.slot_id = sg.id AND p.grupo_id = gr.id
   LEFT JOIN ${S}.movimientos m ON m.id = p.movimiento_id AND NOT m.eliminado
-  WHERE sg.tour_date >= '${GUIAS_DESDE}'`;
+  WHERE sg.tour_date >= '${GUIAS_DESDE}' AND ${CON_RESERVAS}`;
 
 /**
  * Si en el sistema de tours cambian el guía de un turno (quitan a uno y ponen a otro),
@@ -224,7 +232,7 @@ async function listaGuias(grupoId, mes = null) {
      JOIN public.guides g ON g.id = sg.guide_id
      LEFT JOIN ${S}.pagos_guia p ON p.slot_id = sg.id AND p.grupo_id = $1
      LEFT JOIN ${S}.movimientos m ON m.id = p.movimiento_id AND NOT m.eliminado
-     WHERE sg.tour_date >= '${GUIAS_DESDE}' AND ${filtro}`, mes ? [grupoId, mes] : [grupoId]);
+     WHERE sg.tour_date >= '${GUIAS_DESDE}' AND ${CON_RESERVAS} AND ${filtro}`, mes ? [grupoId, mes] : [grupoId]);
   return q.rows.map((r) => ({ ...r, pagadoPor: r.pagadoPor || null, monto: r.monto ?? PRECIO_GUIA }));
 }
 

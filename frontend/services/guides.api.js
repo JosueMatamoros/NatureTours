@@ -37,3 +37,9 @@ export function publishGuideOffer({ tourId, tourDate, startTime, guideIds }) {
 export function cancelGuideOffer(id) {
   return api.delete(`/api/guides/offers/${id}`);
 }
+
+// Estadísticas: tours por guía y días (solo tours con gente).
+export async function getGuidesStats(from, to) {
+  const r = await api.get(`/api/guides/stats?from=${from}&to=${to}`);
+  return { ...r, horses: r.guides || [] };
+}

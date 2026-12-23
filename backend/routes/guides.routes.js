@@ -8,6 +8,7 @@ import {
   assignGuide,
   publishSlotOffer,
   cancelSlotOffer,
+  guidesStats,
 } from "../controllers/guides.controller.js";
 import { authenticateToken } from "../middlewares/auth.middleware.js";
 
@@ -18,6 +19,7 @@ router.get("/assignments", authenticateToken, getAssignments);
 router.put("/assignments", authenticateToken, assignGuide);
 router.post("/offers", authenticateToken, publishSlotOffer);
 router.delete("/offers/:id", authenticateToken, cancelSlotOffer);
+router.get("/stats", authenticateToken, guidesStats);
 
 // CRUD de guías.
 router.get("/", authenticateToken, getAllGuides);

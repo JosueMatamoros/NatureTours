@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import HorsesStats from "../components/horses/HorsesStats";
+import { toYmd } from "../components/horses/horsesUtil";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { useNavigate } from "react-router-dom";
 import {
@@ -21,7 +23,10 @@ import {
   createGuide,
   updateGuide,
   deleteGuide,
+  getGuidesStats,
 } from "../../services/guides.api";
+
+const GUIDE_WORDS = { one: "tour", many: "tours", top: "Los que más tours hacen", today: "trabajó hoy", when: "¿A qué hora trabaja?", days: "¿Qué días trabaja más?", last: "Últimos tours" };
 
 // Toggle reutilizable
 function Toggle({ checked, onChange, disabled, label }) {
@@ -256,6 +261,10 @@ export default function GuiasPage() {
   const [confirmDel, setConfirmDel] = useState(null); // guía a eliminar
   const [notice, setNotice] = useState(null); // error no bloqueante
   const [modal, setModal] = useState(null); // null=cerrado, {guide:null}=nuevo, {guide}=editar
+  // Equipo (lista) o Estadísticas (tours por guía, como en Caballos).
+  const [view, setView] = useState(() => { try { return sessionStorage.getItem("nt_guias_view") || "team"; } catch { return "team"; } });
+  useEffect(() => { try { sessionStorage.setItem("nt_guias_view", view); } catch { /* nada */ } }, [view]);
+  const statsToast = useCallback((text) => setNotice(text), []);
 
   function load() {
     setLoading(true);
@@ -315,6 +324,21 @@ export default function GuiasPage() {
         </button>
       </div>
 
+      <div className="mb-5 flex gap-1 rounded-2xl bg-slate-100 p-1">
+        {[["team", "Equipo"], ["stats", "Estadísticas"]].map(([v, label]) => (
+          <button key={v} type="button" onClick={() => setView(v)}
+            className={`h-10 flex-1 rounded-xl text-sm font-black transition cursor-pointer ${view === v ? "bg-white text-slate-900 shadow" : "text-slate-500"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === "stats" ? (
+        <>
+          {notice && <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{notice}</p>}
+          <HorsesStats today={toYmd(new Date())} toast={statsToast} load={getGuidesStats} words={GUIDE_WORDS} />
+        </>
+      ) : (<>
       {loading && <p className="py-16 text-center text-sm text-gray-400">Cargando...</p>}
       {notice && (
         <p className="mb-4 flex items-start justify-between gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
@@ -353,6 +377,7 @@ export default function GuiasPage() {
             ))}
         </div>
       )}
+      </>)}
 
       {modal && (
         <GuideModal guide={modal.guide} onClose={() => setModal(null)} onSaved={load} />

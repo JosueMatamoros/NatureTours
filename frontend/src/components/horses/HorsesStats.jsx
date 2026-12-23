@@ -2,7 +2,7 @@
 // Por defecto el mes actual; se puede cambiar a semana, moverse con ◀ ▶ y
 // filtrar por horario (8 AM, 12 PM…) o por tipo de día (entre semana / fin de semana).
 // Al tocar un caballo: días seguidos trabajando, calendario, horarios y días.
-import { useEffect, useMemo, useState } from "react";
+import { createElement, useEffect, useMemo, useState } from "react";
 import { FiChevronLeft, FiChevronRight, FiAlertTriangle } from "react-icons/fi";
 import { horsesStats } from "../../../services/horses.api";
 import { clock, fromYmd, shiftYmd, shortDay, toYmd } from "./horsesUtil";
@@ -96,7 +96,11 @@ function StreakBadge({ h }) {
   return null;
 }
 
-export default function HorsesStats({ today, toast }) {
+// Palabras de la pantalla (los guías la usan con "tours" en vez de "salidas").
+const HORSE_WORDS = { one: "salida", many: "salidas", top: "Los que más salen", today: "salió hoy", when: "¿A qué hora sale?", days: "¿Qué días sale más?", last: "Últimas salidas" };
+
+// `load(from, to)` → { today, horses: [...] }; `Avatar` pinta a cada uno.
+export default function HorsesStats({ today, toast, load = horsesStats, Avatar = HorseAvatar, words = HORSE_WORDS }) {
   const [mode, setMode] = useState("month");
   const [anchor, setAnchor] = useState(today);
   const [time, setTime] = useState("all");
@@ -110,11 +114,11 @@ export default function HorsesStats({ today, toast }) {
   useEffect(() => {
     let alive = true;
     setData(null);
-    horsesStats(range.from, range.to)
+    load(range.from, range.to)
       .then((r) => alive && setData(r))
       .catch((e) => { if (alive) { setData({ horses: [] }); toast(e.message, true); } });
     return () => { alive = false; };
-  }, [range.from, range.to, toast]);
+  }, [range.from, range.to, toast, load]);
 
   const move = (n) => {
     if (mode === "week") setAnchor(shiftYmd(range.from, 7 * n));
@@ -192,7 +196,7 @@ export default function HorsesStats({ today, toast }) {
               <div className="flex flex-wrap gap-2">
                 {tired.map((h) => (
                   <button key={h.id} type="button" onClick={() => setOpenId(h.id)} className="flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 text-sm font-bold text-slate-800 ring-1 ring-red-200 cursor-pointer">
-                    <HorseAvatar horse={h} size="h-7 w-7" text="text-sm" />
+                    <Avatar horse={h} size="h-7 w-7" text="text-sm" />
                     {h.name} · <span className="text-red-700">{h.streak} días</span>
                   </button>
                 ))}
@@ -202,9 +206,9 @@ export default function HorsesStats({ today, toast }) {
 
           <div>
             <div className="mb-2 flex items-baseline justify-between px-1">
-              <h2 className="text-base font-black text-slate-900">Los que más salen</h2>
+              <h2 className="text-base font-black text-slate-900">{words.top}</h2>
               <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> salió hoy
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> {words.today}
               </span>
             </div>
             <div className="space-y-2">
@@ -220,7 +224,7 @@ export default function HorsesStats({ today, toast }) {
                   ) : (
                     <span className={`w-6 shrink-0 text-center text-sm font-black ${i < 3 && h.tours ? "text-amber-600" : "text-slate-300"}`}>{i + 1}</span>
                   )}
-                  <HorseAvatar horse={h} size="h-12 w-12" text="text-xl" dim={h.resting} />
+                  <Avatar horse={h} size="h-12 w-12" text="text-xl" dim={h.resting} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-black text-slate-900">{h.name}</span>
@@ -236,7 +240,7 @@ export default function HorsesStats({ today, toast }) {
                   </div>
                   <div className="shrink-0 text-right">
                     <div className="text-2xl font-black leading-none text-slate-900">{h.tours}</div>
-                    <div className="text-[11px] font-bold text-slate-400">{h.tours === 1 ? "salida" : "salidas"}</div>
+                    <div className="text-[11px] font-bold text-slate-400">{h.tours === 1 ? words.one : words.many}</div>
                   </div>
                 </button>
               ))}
@@ -253,6 +257,8 @@ export default function HorsesStats({ today, toast }) {
           mode={mode}
           label={rangeLabel(mode, range)}
           onClose={() => setOpenId(null)}
+          Avatar={Avatar}
+          words={words}
         />
       )}
     </div>
@@ -276,7 +282,7 @@ function Bars({ items }) {
   );
 }
 
-function HorseStatsSheet({ horse: h, range, today, mode, label, onClose }) {
+function HorseStatsSheet({ horse: h, range, today, mode, label, onClose, Avatar, words }) {
   const work = h.fwork;
   const perDay = {};
   work.forEach((w) => { perDay[w.date] = (perDay[w.date] || 0) + 1; });
@@ -301,7 +307,7 @@ function HorseStatsSheet({ horse: h, range, today, mode, label, onClose }) {
     <Sheet
       title={(
         <span className="flex items-center gap-3">
-          <HorseAvatar horse={h} size="h-11 w-11" text="text-lg" />
+          {createElement(Avatar, { horse: h, size: "h-11 w-11", text: "text-lg" })}
           <span className="min-w-0">
             <span className="block truncate">{h.name}</span>
             <span className="block text-xs font-semibold text-slate-400">{label}</span>
@@ -312,7 +318,7 @@ function HorseStatsSheet({ horse: h, range, today, mode, label, onClose }) {
     >
       <div className="space-y-5">
         <div className="grid grid-cols-2 gap-2">
-          <Tile value={work.length} label="salidas" />
+          <Tile value={work.length} label={words.many} />
           <Tile value={Object.keys(perDay).length} label="días trabajados" />
           <Tile value={rest} label="días de descanso" tone="text-sky-700" />
           <Tile value={best} label="racha más larga" tone={best >= RACHA_ALTA ? "text-red-600" : "text-slate-900"} />
@@ -326,7 +332,7 @@ function HorseStatsSheet({ horse: h, range, today, mode, label, onClose }) {
               <div
                 key={d}
                 className={`grid aspect-square place-items-center rounded-lg text-sm font-black ${d > today ? "bg-white text-slate-200 ring-1 ring-slate-100" : shade(perDay[d] || 0)} ${d === today ? "ring-2 ring-slate-900" : ""}`}
-                title={`${shortDay(d)}: ${perDay[d] || 0} salidas`}
+                title={`${shortDay(d)}: ${perDay[d] || 0} ${words.many}`}
               >
                 {fromYmd(d).getDate()}
               </div>
@@ -334,7 +340,7 @@ function HorseStatsSheet({ horse: h, range, today, mode, label, onClose }) {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-slate-500">
             <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-slate-100" /> descanso</span>
-            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-emerald-200" /> 1 salida</span>
+            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-emerald-200" /> 1 {words.one}</span>
             <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-emerald-500" /> 2</span>
             <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-emerald-700" /> 3+</span>
           </div>
@@ -343,20 +349,20 @@ function HorseStatsSheet({ horse: h, range, today, mode, label, onClose }) {
         {work.length > 0 && (
           <>
             <div>
-              <h3 className="mb-2 text-sm font-black text-slate-900">¿A qué hora sale?</h3>
+              <h3 className="mb-2 text-sm font-black text-slate-900">{words.when}</h3>
               <Bars items={Object.keys(byTime).sort().map((t) => ({ label: clock(t), n: byTime[t] }))} />
             </div>
             <div>
-              <h3 className="mb-2 text-sm font-black text-slate-900">¿Qué días sale más?</h3>
+              <h3 className="mb-2 text-sm font-black text-slate-900">{words.days}</h3>
               <Bars items={DOW_LARGO.map((d, i) => ({ label: d, n: byDow[i] }))} />
             </div>
             <div>
-              <h3 className="mb-2 text-sm font-black text-slate-900">Últimas salidas</h3>
+              <h3 className="mb-2 text-sm font-black text-slate-900">{words.last}</h3>
               <div className="divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
                 {[...work].reverse().slice(0, 8).map((w, i) => (
                   <div key={i} className="flex items-center justify-between px-3 py-2 text-sm">
                     <span className="font-bold capitalize text-slate-700">{shortDay(w.date)}</span>
-                    <span className="font-semibold text-slate-500">{clock(w.time)}</span>
+                    <span className="font-semibold text-slate-500">{w.tour ? `${w.tour} · ` : ""}{clock(w.time)}</span>
                   </div>
                 ))}
               </div>

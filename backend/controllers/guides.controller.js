@@ -7,6 +7,8 @@
 import { pool } from "../db.js";
 import { setSlotGuide, publishOffer, cancelOffer, openOffersForDate, offerSchema } from "../utils/slot-assign.js";
 import { z } from "zod";
+import { DateTime } from "luxon";
+import { todayYmdInBusinessZone } from "../utils/businessTime.js";
 import { hashPassword } from "../utils/password.js";
 
 const guideIdSchema = z.object({ id: z.string().uuid() });
@@ -289,5 +291,58 @@ export async function cancelSlotOffer(req, res) {
     if (err.code === "22P02") return res.status(400).json({ ok: false, message: "Id inválido" });
     console.error("cancelSlotOffer error:", err);
     return res.status(500).json({ ok: false, message: "Error cancelando" });
+  }
+}
+
+// GET /api/guides/stats?from=YYYY-MM-DD&to=YYYY-MM-DD
+// Cuántos tours hizo cada guía y qué días (como "Datos" de Caballos). Solo
+// cuentan los tours con gente: al menos una reserva vigente en ese horario
+// (los no-show cuentan; si la cancelaron o la movieron y quedó vacío, no).
+export async function guidesStats(req, res) {
+  const ymdRe = /^\d{4}-\d{2}-\d{2}$/;
+  const { from, to } = req.query;
+  if (!ymdRe.test(from || "") || !ymdRe.test(to || "") || from > to) {
+    return res.status(400).json({ ok: false, message: "Rango inválido" });
+  }
+  const today = todayYmdInBusinessZone();
+  const WORKED = `sg.status = 'confirmed' AND EXISTS (
+      SELECT 1 FROM bookings b
+      WHERE b.tour_id = sg.tour_id AND b.tour_date = sg.tour_date AND b.start_time = sg.start_time
+        AND b.status = 'paid')`;
+  try {
+    const [gq, wq, rq] = await Promise.all([
+      pool.query(`SELECT id, name, active FROM guides WHERE is_guide IS NOT FALSE AND NOT COALESCE(is_viewer, false) ORDER BY lower(name)`),
+      pool.query(
+        `SELECT sg.guide_id, to_char(sg.tour_date,'YYYY-MM-DD') AS date, to_char(sg.start_time,'HH24:MI') AS time, t.name AS tour
+         FROM slot_guides sg JOIN tours t ON t.id = sg.tour_id
+         WHERE sg.tour_date BETWEEN $1::date AND LEAST($2::date, $3::date) AND ${WORKED}
+         ORDER BY sg.tour_date, sg.start_time`,
+        [from, to, today],
+      ),
+      pool.query(
+        `SELECT sg.guide_id, array_agg(DISTINCT to_char(sg.tour_date,'YYYY-MM-DD')) AS dates
+         FROM slot_guides sg
+         WHERE sg.tour_date BETWEEN ($1::date - 180) AND $1::date AND ${WORKED}
+         GROUP BY sg.guide_id`,
+        [today],
+      ),
+    ]);
+    const work = {};
+    for (const r of wq.rows) (work[r.guide_id] ||= []).push({ date: r.date, time: r.time, tour: r.tour });
+    const recent = Object.fromEntries(rq.rows.map((r) => [r.guide_id, new Set(r.dates)]));
+    const shift = (s, n) => DateTime.fromISO(s).plus({ days: n }).toISODate();
+    const guides = gq.rows.map((g) => {
+      const days = recent[g.id] || new Set();
+      const last = [...days].sort().pop() || null;
+      let streak = 0;
+      let d = days.has(today) ? today : shift(today, -1);
+      while (days.has(d)) { streak += 1; d = shift(d, -1); }
+      const daysOff = last ? Math.max(Math.round(DateTime.fromISO(today).diff(DateTime.fromISO(last), "days").days) - 1, 0) : null;
+      return { id: g.id, name: g.name, active: g.active, work: work[g.id] || [], streak, lastWorked: last, daysOff };
+    });
+    return res.json({ ok: true, today, from, to, guides });
+  } catch (err) {
+    console.error("guidesStats error:", err);
+    return res.status(500).json({ ok: false, message: "Error cargando estadísticas" });
   }
 }
