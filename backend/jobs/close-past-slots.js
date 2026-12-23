@@ -2,6 +2,7 @@
 //  - Guía asignado a mano que no confirmó ("pending") → queda confirmado (verde),
 //    sin notificaciones: si se le olvidó marcar "Lo hago", igual hizo el tour.
 //  - Publicaciones que nadie tomó → se cierran (el horario queda sin guía).
+// Además borra las conversaciones de Mensajes sin movimiento en 30 días.
 // (Pasar lista NO se marca solo: "llegó", "no llegó" y "cobrar" son siempre a mano.)
 // Además, en utils/slot-assign.js un guía ya no puede aceptar, rechazar ni
 // tomar un tour pasado.
@@ -25,7 +26,15 @@ export async function closePastSlots() {
   if (c.rowCount || o.rowCount) {
     console.log(`[tours pasados] ${c.rowCount} asignación(es) confirmada(s), ${o.rowCount} publicación(es) cerrada(s)`);
   }
-  return { confirmed: c.rowCount, offersClosed: o.rowCount };
+  // Mensajes: se borran las conversaciones sin movimiento en 30 días (el correo
+  // sigue en Gmail). Las marcadas con ⚠️ "hay que hacer algo" no se borran.
+  const m = await pool.query(
+    `DELETE FROM mail_threads t
+      WHERE NOT t.flagged
+        AND coalesce((SELECT max(sent_at) FROM mail_messages mm WHERE mm.thread_id = t.id), t.last_at) < now() - interval '30 days'`,
+  );
+  if (m.rowCount) console.log(`[mensajes] ${m.rowCount} conversación(es) de hace más de 30 días borrada(s)`);
+  return { confirmed: c.rowCount, offersClosed: o.rowCount, mailDeleted: m.rowCount };
 }
 
 export function startClosePastSlots() {
