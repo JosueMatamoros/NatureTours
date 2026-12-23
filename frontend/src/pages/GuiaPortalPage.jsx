@@ -991,7 +991,7 @@ function GuideDay({ guide }) {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {guide.canMail && (
-                <button type="button" onClick={() => navigate("/asistencia/mensajes")} title="Mensajes" aria-label={`Mensajes${mailCount ? ` (${mailCount} sin leer)` : ""}`}
+                <button type="button" onClick={() => navigate("/asistencia/mensajes")} title="Mensajes" aria-label={`Mensajes${mailCount ? ` (${mailCount} por responder)` : ""}`}
                   className="relative grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-100 cursor-pointer">
                   <FiMail className="h-[18px] w-[18px]" />
                   {mailCount > 0 && (

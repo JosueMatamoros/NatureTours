@@ -285,6 +285,11 @@ const startupMigrations = [
    )`,
   // Miniaturas de las fotos enviadas desde la app (para verlas en el chat).
   `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS images jsonb`,
+  // Marca "hay que hacer algo" (mantener presionado en la bandeja); compartida.
+  `ALTER TABLE mail_threads ADD COLUMN IF NOT EXISTS flagged boolean NOT NULL DEFAULT false`,
+  // Traducción automática de cada mensaje (IA), guardada para no repetirla.
+  `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS translation text`,
+  `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS lang text`,
   `CREATE INDEX IF NOT EXISTS mail_messages_thread_idx ON mail_messages (thread_id, sent_at)`,
   // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
   `CREATE TABLE IF NOT EXISTS viator_payout_lines (

@@ -3,9 +3,9 @@
 // ?c=<id> abre una conversación; "Nuevo" escribe a cualquier correo.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FiArrowLeft, FiEdit, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX } from "react-icons/fi";
+import { FiAlertCircle, FiArrowLeft, FiCheck, FiEdit, FiGlobe, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX } from "react-icons/fi";
 import SourceChip from "../components/SourceChip";
-import { guideMe, mailCompose, mailContact, mailReply, mailThread, mailThreads } from "../../services/guide.api";
+import { guideMe, mailCompose, mailAssist, mailContact, mailFlag, mailMarkDone, mailTranslate, mailReply, mailThread, mailThreads } from "../../services/guide.api";
 
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -49,7 +49,6 @@ function whenLong(iso) {
   const d = new Date(iso);
   return `${d.getDate()} ${MONTHS[d.getMonth()]} · ${d.toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit" })}`;
 }
-const initials = (s = "") => s.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
 
 function Shell({ children }) {
   return (
@@ -86,6 +85,27 @@ function Inbox({ onOpen, onNew, onBack }) {
   }, [term]);
 
   const loading = state.term !== term;
+  const [hint, setHint] = useState("");
+
+  // Mantener presionado → marcar/desmarcar "hay que hacer algo".
+  const press = useRef({ timer: null, fired: false });
+  function pressStart(t) {
+    press.current.fired = false;
+    clearTimeout(press.current.timer);
+    press.current.timer = setTimeout(() => {
+      press.current.fired = true;
+      const flagged = !t.flagged;
+      try { navigator.vibrate?.(30); } catch { /* nada */ }
+      setState((s) => ({ ...s, threads: s.threads.map((x) => (x.id === t.id ? { ...x, flagged } : x)) }));
+      setHint(flagged ? "Marcado: hay que hacer algo" : "Marca quitada");
+      setTimeout(() => setHint(""), 1800);
+      mailFlag(t.id, flagged).catch(() => {
+        setState((s) => ({ ...s, threads: s.threads.map((x) => (x.id === t.id ? { ...x, flagged: !flagged } : x)) }));
+        setHint("No se pudo guardar la marca");
+      });
+    }, 500);
+  }
+  const pressEnd = () => clearTimeout(press.current.timer);
 
   return (
     <>
@@ -100,6 +120,8 @@ function Inbox({ onOpen, onNew, onBack }) {
           <FiEdit className="h-4 w-4" /> Nuevo
         </button>
       </header>
+      <p className="-mt-2 mb-3 text-xs text-slate-400">Mantén presionado un chat para marcarlo con <FiAlertCircle className="inline h-3.5 w-3.5 text-amber-600" /> (hay que hacer algo).</p>
+      {hint && <div role="status" className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] z-50 mx-auto w-max rounded-full bg-slate-900 px-4 py-2 text-sm font-bold text-white shadow-lg">{hint}</div>}
 
       <div className="relative mb-3">
         <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -124,35 +146,30 @@ function Inbox({ onOpen, onNew, onBack }) {
           </div>
         ) : (
           state.threads.map((t) => (
-            <button key={t.id} type="button" onClick={() => onOpen(t.id)}
-              className="flex w-full items-start gap-3 border-t border-slate-100 px-4 py-3.5 text-left transition first:border-t-0 hover:bg-slate-50 cursor-pointer">
-              <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-black ${t.unread ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500"}`}>
-                {initials(t.name || t.email)}
-              </span>
+            <button key={t.id} type="button"
+              onClick={() => { if (press.current.fired) { press.current.fired = false; return; } onOpen(t.id); }}
+              onPointerDown={() => pressStart(t)} onPointerUp={pressEnd} onPointerLeave={pressEnd} onPointerCancel={pressEnd}
+              onContextMenu={(e) => e.preventDefault()}
+              style={{ WebkitTouchCallout: "none" }}
+              className={`flex w-full select-none items-center gap-3 border-t ${t.flagged ? "bg-amber-50/70" : ""} border-slate-100 px-4 py-3 text-left transition first:border-t-0 hover:bg-slate-50 cursor-pointer`}>
+              {/* Pendiente de responder: punto verde a la izquierda */}
+              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${t.unread ? "bg-emerald-500" : "bg-transparent"}`} aria-label={t.unread ? "Pendiente de responder" : undefined} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
-                  <span className={`min-w-0 flex-1 truncate ${t.unread ? "font-black text-slate-900" : "font-semibold text-slate-800"}`}>{t.name || t.email}</span>
-                  <span className={`shrink-0 text-xs ${t.unread ? "font-bold text-emerald-700" : "text-slate-400"}`}>{whenShort(t.lastAt)}</span>
+                  <span className={`min-w-0 truncate ${t.unread ? "font-black text-slate-900" : "font-semibold text-slate-800"}`}>{t.name || t.email}</span>
+                  {t.booking
+                    ? <SourceChip source={t.booking.source} />
+                    : <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Sin reserva</span>}
+                  {t.flagged && <FiAlertCircle className="h-4 w-4 shrink-0 text-amber-600" aria-label="Hay que hacer algo" />}
+                  <span className={`ml-auto shrink-0 text-xs ${t.unread ? "font-bold text-emerald-700" : "text-slate-400"}`}>{whenShort(t.lastAt)}</span>
                 </span>
-                <span className="mt-1 flex items-center gap-1.5 whitespace-nowrap">
-                  {t.booking ? (
-                    <>
-                      <SourceChip source={t.booking.source} />
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
-                        <FiCalendar className="h-3 w-3 text-slate-400" />
-                        {dayLabel(t.booking.date)}{t.booking.time ? ` · ${clock(t.booking.time)}` : ""}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Sin reserva</span>
-                  )}
-                </span>
-                <span className={`mt-1 line-clamp-1 text-sm ${t.unread ? "text-slate-700" : "text-slate-400"}`}>
-                  {t.lastDirection === "out" && <span className="font-semibold text-slate-500">Tú: </span>}
-                  {t.snippet || "—"}
-                </span>
+                {t.booking && (
+                  <span className="mt-1 flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-slate-600">
+                    <FiCalendar className="h-3.5 w-3.5 text-slate-400" />
+                    {dayLabel(t.booking.date)}{t.booking.time ? ` · ${clock(t.booking.time)}` : ""}
+                  </span>
+                )}
               </span>
-              {t.unread > 0 && <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" aria-label="Sin leer" />}
             </button>
           ))
         )}
@@ -190,16 +207,51 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         if (r.threadId) { onOpened(r.threadId); return; }
         const c = r.contact;
         if (!c.email) { setError("Este cliente no tiene correo. Agrégalo en \"Contactar\" de su reserva."); }
-        setData({ thread: { name: c.name, email: c.email, booking: c }, messages: [] });
+        setData({ thread: { name: c.name, email: c.email, booking: c }, messages: [], ai: r.ai });
       })
       .catch((e) => setError(e.message));
   }, [id, bookingId, onOpened]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [data]);
+
+  // Traducción automática debajo de cada mensaje (se guarda; solo se pide lo que falta).
+  const missing = data?.ai && id ? data.messages.filter((m) => m.body && !m.translation).length : 0;
+  useEffect(() => {
+    if (!missing) return;
+    let alive = true;
+    mailTranslate(id)
+      .then((r) => {
+        if (!alive || !r.translations) return;
+        // Los que no se pudieron traducir se quedan solo con el original.
+        setData((d) => ({ ...d, messages: d.messages.map((m) => (m.translation != null ? m : { ...m, translation: r.translations[m.id] ?? "" })) }));
+      })
+      .catch(() => {
+        if (alive) setData((d) => ({ ...d, messages: d.messages.map((m) => (m.translation != null ? m : { ...m, translation: "" })) }));
+      });
+    return () => { alive = false; };
+  }, [id, missing]);
+
+  // Al escribir: la IA prepara cómo va a salir (idioma de la conversación,
+  // inglés por defecto): revisa ortografía o traduce. Se ve debajo del borrador.
+  const [prep, setPrep] = useState(null); // { original, final, action, target } | { original, loading } | { original, error }
+  const [plain, setPlain] = useState(false); // enviar tal cual lo escribí
+  const draft = text.trim();
+  useEffect(() => {
+    if (!data?.ai || !draft || plain) { setPrep(null); return; }
+    let alive = true;
+    setPrep((p) => (p?.original === draft && !p.error ? p : { original: draft, loading: true }));
+    const t = setTimeout(() => {
+      mailAssist(draft, id)
+        .then((r) => { if (alive) setPrep({ ...r, original: draft }); })
+        .catch((e) => { if (alive) setPrep({ original: draft, error: e.message }); });
+    }, 1200);
+    return () => { alive = false; clearTimeout(t); };
+  }, [draft, data?.ai, id, plain]);
+  const ready = prep && prep.original === draft && prep.final;
+  const waiting = !!(data?.ai && draft && !plain && !ready && !prep?.error);
 
   async function send() {
-    const body = text.trim();
-    if ((!body && !photos.length) || sending) return;
+    if ((!draft && !photos.length) || sending || waiting) return;
+    const body = ready ? prep.final : draft;
     setSending(true); setError("");
     try {
       if (!id) {
@@ -213,6 +265,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
       await mailReply(id, body, photos);
       setText("");
       setPhotos([]);
+      setPlain(false);
       await load();
     } catch (e) { setError(e.message); } finally { setSending(false); }
   }
@@ -228,6 +281,13 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
           <p className="truncate font-black text-slate-900">{t ? t.name || t.email : "…"}</p>
           <p className="truncate text-xs text-slate-500">{t?.email}</p>
         </div>
+        {id && t?.pending && (
+          <button type="button"
+            onClick={() => mailMarkDone(id).then(() => setData((d) => ({ ...d, thread: { ...d.thread, pending: false } }))).catch((e) => setError(e.message))}
+            className="flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200 cursor-pointer active:scale-95">
+            <FiCheck className="h-4 w-4" /> Ya respondido
+          </button>
+        )}
       </header>
 
       {b && (
@@ -269,6 +329,16 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
                 {(m.body || !m.images?.length) && (
                   <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.body || <span className="italic opacity-70">(sin texto)</span>}</p>
                 )}
+                {m.body && data.ai && m.translation !== "" && (
+                  <div className={`mt-2 border-t pt-1.5 ${out ? "border-white/25" : "border-slate-200"}`}>
+                    <p className={`mb-0.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide ${out ? "text-emerald-100" : "text-slate-400"}`}>
+                      <FiGlobe className="h-3 w-3" /> En español
+                    </p>
+                    {m.translation
+                      ? <p className={`whitespace-pre-wrap break-words text-sm leading-relaxed ${out ? "text-emerald-50" : "text-slate-600"}`}>{m.translation}</p>
+                      : <span className={`block h-3 w-2/3 animate-pulse rounded ${out ? "bg-white/25" : "bg-slate-200"}`} />}
+                  </div>
+                )}
                 {m.attachments > (m.images?.length || 0) && (
                   <p className={`mt-1.5 inline-flex items-center gap-1 text-xs ${out ? "text-emerald-100" : "text-slate-500"}`}>
                     <FiPaperclip className="h-3 w-3" /> {m.attachments - (m.images?.length || 0)} adjunto{m.attachments - (m.images?.length || 0) === 1 ? "" : "s"} · ábrelo en Gmail
@@ -299,6 +369,25 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
             ))}
           </div>
         )}
+        {data?.ai && draft && (
+          <div className="mb-2 rounded-2xl bg-violet-50 px-3.5 py-2.5 ring-1 ring-violet-200">
+            <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-violet-700">
+              <FiGlobe className="h-3.5 w-3.5" />
+              {plain ? "Se envía tal cual lo escribiste"
+                : ready ? (prep.action === "translated" ? `Así se envía · traducido al ${prep.target === "es" ? "español" : "inglés"}` : "Así se envía · ortografía revisada")
+                : prep?.error ? "No se pudo revisar"
+                : "Revisando…"}
+            </div>
+            {plain ? null
+              : ready ? <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-[15px] leading-relaxed text-slate-800">{prep.final}</p>
+              : prep?.error ? <p className="text-sm text-red-700">{prep.error} Se enviará como lo escribiste.</p>
+              : <span className="block h-4 w-3/4 animate-pulse rounded bg-violet-200/70" />}
+            <button type="button" onClick={() => setPlain((v) => !v)}
+              className="mt-1.5 text-xs font-semibold text-violet-700 underline-offset-2 hover:underline cursor-pointer">
+              {plain ? "Volver a revisar con IA" : "Enviar como lo escribí"}
+            </button>
+          </div>
+        )}
         <div className="flex items-end gap-2">
           <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
             onChange={(e) => { addPhotos(e.target.files || []); e.target.value = ""; }} />
@@ -307,9 +396,9 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
             <FiImage className="h-5 w-5" />
           </button>
           <textarea rows={Math.min(6, Math.max(1, text.split("\n").length))} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder="Escribe una respuesta…" aria-label="Respuesta"
+            placeholder={data?.ai ? "Escribe en español o en inglés…" : "Escribe una respuesta…"} aria-label="Respuesta"
             className="max-h-40 min-h-11 flex-1 resize-none rounded-2xl bg-white px-3.5 py-2.5 text-base text-slate-800 shadow-sm ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <button type="button" onClick={send} disabled={(!text.trim() && !photos.length) || sending} aria-label="Enviar"
+          <button type="button" onClick={send} disabled={(!draft && !photos.length) || sending || waiting} aria-label="Enviar"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
             {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <FiSend className="h-4 w-4" />}
           </button>

@@ -188,6 +188,13 @@ export const mailReply = (id, body, images = []) =>
   guideRequest(`/api/mail/threads/${id}/reply`, { method: "POST", body: JSON.stringify({ body, images }) });
 export const mailCompose = (payload) =>
   guideRequest("/api/mail/compose", { method: "POST", body: JSON.stringify(payload) });
+export const mailMarkDone = (id, done = true) =>
+  guideRequest(`/api/mail/threads/${id}`, { method: "PATCH", body: JSON.stringify({ done }) });
+export const mailFlag = (id, flagged) =>
+  guideRequest(`/api/mail/threads/${id}`, { method: "PATCH", body: JSON.stringify({ flagged }) });
+export const mailTranslate = (id) => guideRequest(`/api/mail/threads/${id}/translate`, { method: "POST" });
+export const mailAssist = (text, threadId) =>
+  guideRequest("/api/mail/assist", { method: "POST", body: JSON.stringify({ text, threadId: threadId || null }) });
 export const mailContact = (bookingId) => guideRequest(`/api/mail/contact/${bookingId}`);
 export const mailSaveContact = (bookingId, payload) =>
   guideRequest(`/api/mail/contact/${bookingId}`, { method: "PATCH", body: JSON.stringify(payload) });

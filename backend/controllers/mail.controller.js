@@ -8,6 +8,7 @@
 // web (customers.email), el propio (bookings.manual_email) o el de relevo de
 // Viator/GYG (bookings.ota_email).
 import { pool } from "../db.js";
+import { aiReady, prepareReply, readMessage } from "../utils/ai.js";
 import { transporter } from "./email.controller.js";
 import { parseOtaEmail } from "../ota/ota-parser.js";
 import { pushToMailUsers } from "../utils/push.js";
@@ -255,7 +256,8 @@ export async function mailInbound(req, res) {
            last_at = GREATEST(last_at, $2),
            last_snippet = CASE WHEN $2 >= last_at THEN $3 ELSE last_snippet END,
            last_direction = CASE WHEN $2 >= last_at THEN $4 ELSE last_direction END,
-           unread = CASE WHEN $4 = 'in' THEN unread + 1 WHEN $2 >= last_at THEN 0 ELSE unread END,
+           -- Pendiente = el último mensaje es del cliente (le debemos respuesta).
+           unread = CASE WHEN $2 >= last_at THEN (CASE WHEN $4 = 'in' THEN 1 ELSE 0 END) ELSE unread END,
            contact_email = CASE WHEN $4 = 'in' AND $2 >= last_at THEN $5 ELSE contact_email END,
            contact_name = COALESCE(contact_name, $6),
            booking_id = COALESCE(booking_id, $7)
@@ -289,7 +291,7 @@ export async function listThreads(req, res) {
   try {
     const r = await pool.query(
       `SELECT t.id, t.subject, t.contact_email, t.contact_name, t.booking_id, t.last_at,
-              t.last_snippet, t.last_direction, t.unread,
+              t.last_snippet, t.last_direction, t.unread, t.flagged,
               b.source, b.external_ref, to_char(b.tour_date,'YYYY-MM-DD') AS tour_date,
               to_char(b.start_time,'HH24:MI') AS tour_time,
               CASE WHEN b.source = 'web' THEN pc.name ELSE b.manual_name END AS booking_name
@@ -311,7 +313,7 @@ export async function listThreads(req, res) {
       threads: r.rows.map((t) => ({
         id: t.id, subject: t.subject, email: t.contact_email,
         name: t.booking_name || t.contact_name || null,
-        lastAt: t.last_at, snippet: t.last_snippet, lastDirection: t.last_direction, unread: t.unread,
+        lastAt: t.last_at, snippet: t.last_snippet, lastDirection: t.last_direction, unread: t.unread, flagged: t.flagged,
         booking: t.booking_id ? { id: t.booking_id, source: t.source, externalRef: t.external_ref, date: t.tour_date, time: t.tour_time } : null,
       })),
     });
@@ -324,7 +326,7 @@ export async function listThreads(req, res) {
 // GET /api/mail/unread
 export async function unreadCount(req, res) {
   try {
-    const r = await pool.query(`SELECT count(*)::int AS n FROM mail_threads WHERE unread > 0`);
+    const r = await pool.query(`SELECT count(*)::int AS n FROM mail_threads WHERE unread > 0 OR flagged`);
     return res.json({ ok: true, unread: r.rows[0].n });
   } catch (err) {
     console.error("unreadCount error:", err);
@@ -338,18 +340,19 @@ export async function getThread(req, res) {
     const t = await threadSummary(req.params.id);
     if (!t) return res.status(404).json({ ok: false, message: "No existe" });
     const m = await pool.query(
-      `SELECT id, direction, from_email, from_name, subject, body, attachments, images, sent_by, sent_at
+      `SELECT id, direction, from_email, from_name, subject, body, attachments, images, sent_by, sent_at, translation
        FROM mail_messages WHERE thread_id = $1 ORDER BY sent_at, created_at`,
       [t.id],
     );
-    if (t.unread) await pool.query(`UPDATE mail_threads SET unread = 0 WHERE id = $1`, [t.id]);
+    // Abrirla no la quita de pendientes: solo responder o "Marcar como respondido".
     const booking = t.booking_id ? mapBooking(await bookingContact(t.booking_id)) : null;
     return res.json({
       ok: true,
-      thread: { id: t.id, subject: t.subject, email: t.contact_email, name: booking?.name || t.contact_name || null, booking },
+      thread: { id: t.id, subject: t.subject, email: t.contact_email, name: booking?.name || t.contact_name || null, booking, pending: t.unread > 0 },
+      ai: aiReady(),
       messages: m.rows.map((x) => ({
         id: x.id, direction: x.direction, fromEmail: x.from_email, fromName: x.from_name,
-        subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at,
+        subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at, translation: x.translation ?? null,
       })),
     });
   } catch (err) {
@@ -488,6 +491,18 @@ export async function composeMail(req, res) {
 // PATCH /api/mail/threads/:id  { bookingId }  (unir a mano a una reserva)
 export async function linkThread(req, res) {
   try {
+    // { flagged } → marca "hay que hacer algo" (la ven Josué y Andrés).
+    if (req.body?.flagged !== undefined) {
+      const r = await pool.query(`UPDATE mail_threads SET flagged = $2 WHERE id = $1 RETURNING id`, [req.params.id, !!req.body.flagged]);
+      if (!r.rowCount) return res.status(404).json({ ok: false });
+      return res.json({ ok: true });
+    }
+    // { done: true } → marcar como respondido (sale de pendientes).
+    if (req.body?.done !== undefined) {
+      const r = await pool.query(`UPDATE mail_threads SET unread = $2 WHERE id = $1 RETURNING id`, [req.params.id, req.body.done ? 0 : 1]);
+      if (!r.rowCount) return res.status(404).json({ ok: false });
+      return res.json({ ok: true });
+    }
     const bookingId = req.body?.bookingId || null;
     const r = await pool.query(`UPDATE mail_threads SET booking_id = $2 WHERE id = $1 RETURNING id`, [req.params.id, bookingId]);
     if (!r.rowCount) return res.status(404).json({ ok: false });
@@ -511,7 +526,7 @@ export async function getContact(req, res) {
           [c.id, c.email],
         )
       : await pool.query(`SELECT id, unread FROM mail_threads WHERE booking_id = $1 ORDER BY last_at DESC LIMIT 1`, [c.id]);
-    return res.json({ ok: true, contact: mapBooking(c), threadId: t.rows[0]?.id || null });
+    return res.json({ ok: true, contact: mapBooking(c), threadId: t.rows[0]?.id || null, ai: aiReady() });
   } catch (err) {
     console.error("getContact error:", err);
     return res.status(500).json({ ok: false, message: "Error cargando el contacto" });
@@ -551,5 +566,59 @@ export async function updateContact(req, res) {
   } catch (err) {
     console.error("updateContact error:", err);
     return res.status(500).json({ ok: false, message: "No se pudo guardar" });
+  }
+}
+
+// ─── IA ───────────────────────────────────────────────────────────────────────
+// POST /api/mail/threads/:id/translate → detecta el idioma de los mensajes que
+// faltan (los últimos 30) y traduce al español los que no lo están. Se guarda:
+// translation = '' significa "ya estaba en español". → { translations: {id: texto} }
+export async function translateThread(req, res) {
+  if (!aiReady()) return res.status(503).json({ ok: false, message: "La IA no está configurada" });
+  try {
+    const r = await pool.query(
+      `SELECT id, body FROM mail_messages
+       WHERE thread_id = $1 AND translation IS NULL AND coalesce(trim(body), '') <> ''
+       ORDER BY sent_at DESC LIMIT 30`,
+      [req.params.id],
+    );
+    const translations = {};
+    let failed = 0;
+    await Promise.all(r.rows.map(async (m) => {
+      try {
+        const { lang, translation } = await readMessage(m.body);
+        await pool.query(`UPDATE mail_messages SET translation = $2, lang = $3 WHERE id = $1`, [m.id, translation, lang]);
+        translations[m.id] = translation;
+      } catch (e) { failed++; console.error("translate msg:", e.message); }
+    }));
+    return res.json({ ok: true, translations, failed });
+  } catch (err) {
+    console.error("translateThread error:", err);
+    return res.status(500).json({ ok: false, message: "No se pudo traducir" });
+  }
+}
+
+// Idioma de la conversación: el del último mensaje del cliente (inglés si no se sabe).
+async function threadLang(threadId) {
+  if (!threadId) return "en";
+  const r = await pool.query(
+    `SELECT lang FROM mail_messages WHERE thread_id = $1 AND direction = 'in' AND lang IS NOT NULL
+     ORDER BY sent_at DESC LIMIT 1`,
+    [threadId],
+  );
+  return r.rows[0]?.lang === "es" ? "es" : "en";
+}
+
+// POST /api/mail/assist { text, threadId? } → { original, final, action, target }
+export async function assistText(req, res) {
+  const text = String(req.body?.text || "");
+  if (!text.trim()) return res.status(400).json({ ok: false, message: "Escribe algo primero" });
+  try {
+    const target = await threadLang(req.body?.threadId || null);
+    const r = await prepareReply(text, target);
+    return res.json({ ok: true, original: text, final: r.final, action: r.action, target });
+  } catch (err) {
+    if (!err.status) console.error("assistText error:", err);
+    return res.status(err.status || 500).json({ ok: false, message: err.message || "No se pudo" });
   }
 }

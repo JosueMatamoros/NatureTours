@@ -2,6 +2,8 @@ import { Router } from "express";
 import {
   mailInbound, listThreads, unreadCount, getThread, replyThread, composeMail,
   linkThread, getContact, updateContact,
+  translateThread,
+  assistText
 } from "../controllers/mail.controller.js";
 import { authenticateGuide } from "../middlewares/auth.middleware.js";
 
@@ -23,6 +25,8 @@ router.get("/threads/:id", getThread);
 router.post("/threads/:id/reply", replyThread);
 router.patch("/threads/:id", linkThread);
 router.post("/compose", composeMail);
+router.post("/threads/:id/translate", translateThread);
+router.post("/assist", assistText);
 router.get("/contact/:bookingId", getContact);
 router.patch("/contact/:bookingId", updateContact);
 
