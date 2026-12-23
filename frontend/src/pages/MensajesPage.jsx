@@ -53,10 +53,18 @@ function whenShort(iso) {
   if (d.toDateString() === y.toDateString()) return "ayer";
   return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
 }
-function whenLong(iso) {
+
+const timeOf = (iso) => new Date(iso).toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit" });
+const dayKey = (iso) => new Date(iso).toDateString();
+function dayTitle(iso) {
   const d = new Date(iso);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} · ${d.toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit" })}`;
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return "Hoy";
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return "Ayer";
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
 }
+const initialsOf = (s = "") => s.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
 
 function Shell({ children }) {
   return (
@@ -297,109 +305,130 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   const t = data?.thread;
   const b = t?.booking;
 
+  const toggleTr = (mid) => setOpenTr((s) => { const n = new Set(s); if (n.has(mid)) n.delete(mid); else n.add(mid); return n; });
+  const name = t ? t.name || t.email : "…";
+
   return (
     <>
-      <header className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 flex items-center gap-3 border-b border-slate-200 bg-slate-50/95 px-4 py-3">
-        <BackButton onClick={onBack} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-black text-slate-900">{t ? t.name || t.email : "…"}</p>
-          <p className="truncate text-xs text-slate-500">{t?.email}</p>
-        </div>
+      {/* Encabezado estilo WhatsApp: volver, avatar, nombre y la reserva */}
+      <header className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 flex items-center gap-2.5 bg-white px-2 py-2 shadow-sm">
+        <button type="button" onClick={onBack} aria-label="Volver"
+          className="grid h-10 w-9 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <FiArrowLeft className="h-6 w-6" />
+        </button>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-black text-emerald-800">{initialsOf(name)}</span>
+        <button type="button" disabled={!b} onClick={() => b && onGoBooking(b)} className="min-w-0 flex-1 text-left cursor-pointer disabled:cursor-default">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate font-bold text-slate-900">{name}</span>
+            {b && <SourceChip source={b.source} />}
+          </span>
+          <span className="block truncate text-xs text-slate-500">
+            {b ? `${dayLabel(b.date)} · ${clock(b.time)} · ${b.pax} persona${b.pax === 1 ? "" : "s"}${b.cancelled ? " · Cancelada" : ""}` : t ? "Sin reserva" : ""}
+          </span>
+        </button>
         {id && t?.pending && (
           <button type="button"
             onClick={() => mailMarkDone(id).then(() => setData((d) => ({ ...d, thread: { ...d.thread, pending: false } }))).catch((e) => setError(e.message))}
-            className="flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200 cursor-pointer active:scale-95">
-            <FiCheck className="h-4 w-4" /> Ya respondido
+            className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 cursor-pointer active:scale-95">
+            <FiCheck className="h-4 w-4" /> Respondido
           </button>
         )}
       </header>
 
-      {b && (
-        <button type="button" onClick={() => onGoBooking(b)}
-          className="mt-3 flex w-full items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 text-left shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><FiCalendar className="h-4 w-4" /></span>
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold text-slate-800">{b.tourName}</span><SourceChip source={b.source} /></span>
-            <span className="block text-xs text-slate-500">{dayLabel(b.date)} · {clock(b.time)} · {b.pax} persona{b.pax === 1 ? "" : "s"}{b.cancelled ? " · Cancelada" : ""}</span>
-          </span>
-          <span className="text-xs font-semibold text-emerald-700">Ver</span>
-        </button>
-      )}
-      {t && !b && <p className="mt-3 rounded-2xl bg-slate-100 px-3.5 py-2.5 text-xs text-slate-500">Esta conversación no está unida a ninguna reserva.</p>}
-
-      <div className="flex-1 space-y-3 py-4">
-        {!data && !error && [0, 1].map((i) => <div key={i} className={`h-20 w-3/4 animate-pulse rounded-2xl bg-slate-200/70 ${i ? "ml-auto" : ""}`} />)}
+      {/* Mensajes sobre fondo de chat */}
+      <div className="-mx-4 flex-1 space-y-1.5 bg-[#efeae2] px-3 py-3"
+        style={{ backgroundImage: "radial-gradient(rgba(0,0,0,0.035) 1px, transparent 1px)", backgroundSize: "18px 18px" }}>
+        {!data && !error && [0, 1].map((i) => <div key={i} className={`h-16 w-3/4 animate-pulse rounded-lg bg-white/70 ${i ? "ml-auto" : ""}`} />)}
         {data && data.messages.length === 0 && data.thread.email && (
-          <div className="px-6 py-10 text-center">
-            <span className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-600"><FiMail className="h-6 w-6" /></span>
-            <p className="font-semibold text-slate-700">Escríbele a {data.thread.name || "este cliente"}</p>
-            <p className="mt-1 text-sm text-slate-400">Le llega como correo{data.thread.booking?.relay ? ` y lo ve en la app de ${data.thread.booking.source === "gyg" ? "GetYourGuide" : "Viator"}` : ""}.</p>
+          <div className="mx-auto mt-6 max-w-xs rounded-lg bg-[#fff5c4] px-4 py-3 text-center text-sm text-slate-700 shadow-sm">
+            Escríbele a {data.thread.name || "este cliente"}. Le llega como correo{data.thread.booking?.relay ? ` y lo ve en la app de ${data.thread.booking.source === "gyg" ? "GetYourGuide" : "Viator"}` : ""}.
           </div>
         )}
-        {data?.messages.map((m) => {
+        {data?.messages.map((m, i) => {
           const out = m.direction === "out";
+          const prev = data.messages[i - 1];
+          const newDay = !prev || dayKey(prev.sentAt) !== dayKey(m.sentAt);
+          const firstOfRun = newDay || !prev || prev.direction !== m.direction || !!prev.auto;
+          const sep = newDay && (
+            <div className="sticky top-[calc(env(safe-area-inset-top)+3.75rem)] z-10 flex justify-center py-1.5">
+              <span className="rounded-lg bg-white/95 px-3 py-1 text-xs font-semibold text-slate-500 shadow-sm">{dayTitle(m.sentAt)}</span>
+            </div>
+          );
           // Correo automático: solo una línea en el chat.
           if (m.auto) {
             return (
-              <div key={m.id} className="flex justify-center">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
-                  <FiMail className="h-3.5 w-3.5" /> {AUTO_LABEL[m.auto] || "Se envió un correo automático"} · {whenLong(m.sentAt)}
-                </span>
-              </div>
+              <React.Fragment key={m.id}>
+                {sep}
+                <div className="flex justify-center py-1">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#fff5c4] px-3 py-1 text-xs font-medium text-slate-600 shadow-sm">
+                    <FiMail className="h-3.5 w-3.5" /> {AUTO_LABEL[m.auto] || "Se envió un correo automático"} · {timeOf(m.sentAt)}
+                  </span>
+                </div>
+              </React.Fragment>
             );
           }
           const trOpen = openTr.has(m.id);
           return (
-            <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm ${out ? "rounded-br-md bg-emerald-600 text-white" : "rounded-bl-md bg-white text-slate-800 ring-1 ring-slate-200"}`}>
-                {m.images?.length > 0 && (
-                  <div className={`mb-1.5 grid gap-1 ${m.images.length > 1 ? "grid-cols-2" : ""}`}>
-                    {m.images.map((src, i) => (
-                      <a key={i} href={src} target="_blank" rel="noreferrer">
-                        <img src={src} alt={`Foto ${i + 1}`} loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
-                      </a>
-                    ))}
-                  </div>
-                )}
-                {(m.body || !m.images?.length) && (
-                  <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.body || <span className="italic opacity-70">(sin texto)</span>}</p>
-                )}
-                {trOpen && m.translation && (
-                  <div className={`mt-2 border-t pt-1.5 ${out ? "border-white/25" : "border-slate-200"}`}>
-                    <p className={`mb-0.5 text-[10px] font-bold uppercase tracking-wide ${out ? "text-emerald-100" : "text-slate-400"}`}>En español</p>
-                    <p className={`whitespace-pre-wrap break-words text-sm leading-relaxed ${out ? "text-emerald-50" : "text-slate-600"}`}>{m.translation}</p>
-                  </div>
-                )}
-                {m.attachments > (m.images?.length || 0) && (
-                  <p className={`mt-1.5 inline-flex items-center gap-1 text-xs ${out ? "text-emerald-100" : "text-slate-500"}`}>
-                    <FiPaperclip className="h-3 w-3" /> {m.attachments - (m.images?.length || 0)} adjunto{m.attachments - (m.images?.length || 0) === 1 ? "" : "s"} · ábrelo en Gmail
-                  </p>
-                )}
-                <div className={`mt-1 flex items-center justify-between gap-3 text-[11px] ${out ? "text-emerald-100" : "text-slate-400"}`}>
-                  <span>{out && m.sentBy ? `${m.sentBy} · ` : ""}{whenLong(m.sentAt)}</span>
-                  {m.translation && (
-                    <button type="button" onClick={() => setOpenTr((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })}
-                      aria-label={trOpen ? "Ocultar traducción" : "Ver en español"} aria-expanded={trOpen}
-                      className={`-m-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full transition cursor-pointer ${trOpen ? (out ? "bg-white/20 text-white" : "bg-violet-100 text-violet-700") : (out ? "text-emerald-100 hover:bg-white/15" : "text-violet-600 hover:bg-violet-50")}`}>
-                      <FiGlobe className="h-4 w-4" />
-                    </button>
+            <React.Fragment key={m.id}>
+              {sep}
+              <div className={`flex ${out ? "justify-end" : "justify-start"} ${firstOfRun ? "pt-1.5" : ""}`}>
+                <div className={`relative max-w-[82%] rounded-lg px-2.5 pb-1.5 pt-1.5 text-slate-900 shadow-[0_1px_0.5px_rgba(0,0,0,0.13)] ${out ? "bg-[#d9fdd3]" : "bg-white"} ${firstOfRun ? (out ? "rounded-tr-none" : "rounded-tl-none") : ""}`}>
+                  {/* "colita" de la burbuja, como WhatsApp */}
+                  {firstOfRun && (
+                    <span aria-hidden className={`absolute top-0 h-3 w-2 ${out ? "-right-2 bg-[#d9fdd3]" : "-left-2 bg-white"}`}
+                      style={{ clipPath: out ? "polygon(0 0, 100% 0, 0 100%)" : "polygon(0 0, 100% 0, 100% 100%)" }} />
                   )}
+                  {out && m.sentBy && firstOfRun && <p className="mb-0.5 text-xs font-bold text-emerald-700">{m.sentBy}</p>}
+                  {m.images?.length > 0 && (
+                    <div className={`mb-1 grid gap-1 ${m.images.length > 1 ? "grid-cols-2" : ""}`}>
+                      {m.images.map((src, k) => (
+                        <a key={k} href={src} target="_blank" rel="noreferrer">
+                          <img src={src} alt={`Foto ${k + 1}`} loading="lazy" className="aspect-square w-full rounded-md object-cover" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  {(m.body || !m.images?.length) && (
+                    <p className="whitespace-pre-wrap break-words text-[15px] leading-snug">{m.body || <span className="italic text-slate-500">(sin texto)</span>}</p>
+                  )}
+                  {trOpen && m.translation && (
+                    <div className="mt-1.5 rounded-md border-l-4 border-violet-400 bg-black/[0.04] px-2 py-1">
+                      <p className="text-[11px] font-bold text-violet-700">En español</p>
+                      <p className="whitespace-pre-wrap break-words text-sm leading-snug text-slate-700">{m.translation}</p>
+                    </div>
+                  )}
+                  {m.attachments > (m.images?.length || 0) && (
+                    <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
+                      <FiPaperclip className="h-3 w-3" /> {m.attachments - (m.images?.length || 0)} adjunto{m.attachments - (m.images?.length || 0) === 1 ? "" : "s"} · ábrelo en Gmail
+                    </p>
+                  )}
+                  <div className="-mb-0.5 mt-0.5 flex items-center justify-end gap-1.5 text-[11px] text-slate-500">
+                    {m.translation && (
+                      <button type="button" onClick={() => toggleTr(m.id)} aria-label={trOpen ? "Ocultar traducción" : "Ver en español"} aria-expanded={trOpen}
+                        className={`-my-1 grid h-7 w-7 place-items-center rounded-full transition cursor-pointer ${trOpen ? "bg-violet-100 text-violet-700" : "text-violet-600 hover:bg-black/5"}`}>
+                        <FiGlobe className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <span>{timeOf(m.sentAt)}</span>
+                    {out && <FiCheck className="h-3.5 w-3.5 text-sky-500" aria-label="Enviado" />}
+                  </div>
                 </div>
               </div>
-            </div>
+            </React.Fragment>
           );
         })}
         <div ref={endRef} />
       </div>
 
-      <div className="sticky bottom-0 -mx-4 border-t border-slate-200 bg-slate-50/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-        {error && <p role="alert" className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {/* Barra para escribir estilo WhatsApp */}
+      <div className="sticky bottom-0 -mx-4 bg-[#f0f2f5] px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+        {error && <p role="alert" className="mx-1 mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {photos.length > 0 && (
-          <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
-            {photos.map((p, i) => (
-              <div key={i} className="relative shrink-0">
-                <img src={p.thumb} alt={`Foto ${i + 1}`} className="h-16 w-16 rounded-xl object-cover ring-1 ring-slate-200" />
-                <button type="button" onClick={() => setPhotos((l) => l.filter((_, j) => j !== i))} aria-label="Quitar foto"
+          <div className="mb-2 flex gap-2 overflow-x-auto px-1 pb-1">
+            {photos.map((p, k) => (
+              <div key={k} className="relative shrink-0">
+                <img src={p.thumb} alt={`Foto ${k + 1}`} className="h-16 w-16 rounded-lg object-cover" />
+                <button type="button" onClick={() => setPhotos((l) => l.filter((_, j) => j !== k))} aria-label="Quitar foto"
                   className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-slate-900 text-white shadow cursor-pointer">
                   <FiX className="h-3.5 w-3.5" />
                 </button>
@@ -407,41 +436,45 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
             ))}
           </div>
         )}
+        {/* Cómo va a salir (IA): como la "respuesta citada" de WhatsApp */}
         {data?.ai && draft && (
-          <div className="mb-2 rounded-2xl bg-violet-50 px-3.5 py-2.5 ring-1 ring-violet-200">
-            <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-violet-700">
-              <FiGlobe className="h-3.5 w-3.5" />
-              {plain ? "Se envía tal cual lo escribiste"
-                : ready ? (prep.action === "translated" ? `Así se envía · traducido al ${prep.target === "es" ? "español" : "inglés"}` : "Así se envía · ortografía revisada")
-                : prep?.error ? "No se pudo revisar"
-                : "Revisando…"}
+          <div className="mx-1 mb-1.5 flex items-start gap-2 rounded-lg border-l-4 border-violet-500 bg-white px-3 py-2 shadow-sm">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1 text-xs font-bold text-violet-700">
+                <FiGlobe className="h-3.5 w-3.5" />
+                {plain ? "Se envía como lo escribiste"
+                  : ready ? (prep.action === "translated" ? `Se envía en ${prep.target === "es" ? "español" : "inglés"}` : "Ortografía revisada")
+                  : prep?.error ? "No se pudo revisar: se envía como lo escribiste"
+                  : "Revisando…"}
+              </p>
+              {!plain && (ready
+                ? <p className="mt-0.5 max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-snug text-slate-700">{prep.final}</p>
+                : !prep?.error && <span className="mt-1 block h-3.5 w-3/4 animate-pulse rounded bg-slate-200" />)}
             </div>
-            {plain ? null
-              : ready ? <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-[15px] leading-relaxed text-slate-800">{prep.final}</p>
-              : prep?.error ? <p className="text-sm text-red-700">{prep.error} Se enviará como lo escribiste.</p>
-              : <span className="block h-4 w-3/4 animate-pulse rounded bg-violet-200/70" />}
             <button type="button" onClick={() => setPlain((v) => !v)}
-              className="mt-1.5 text-xs font-semibold text-violet-700 underline-offset-2 hover:underline cursor-pointer">
-              {plain ? "Volver a revisar con IA" : "Enviar como lo escribí"}
+              aria-label={plain ? "Volver a usar la IA" : "Enviar como lo escribí"}
+              className="shrink-0 rounded-full px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer">
+              {plain ? "Usar IA" : <FiX className="h-4 w-4" />}
             </button>
           </div>
         )}
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-1.5">
           <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
             onChange={(e) => { addPhotos(e.target.files || []); e.target.value = ""; }} />
-          <button type="button" onClick={() => fileRef.current?.click()} disabled={photos.length >= 6} aria-label="Agregar fotos"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 disabled:opacity-40 cursor-pointer">
-            <FiImage className="h-5 w-5" />
-          </button>
-          <textarea rows={Math.min(6, Math.max(1, text.split("\n").length))} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder={data?.ai ? "Escribe en español o en inglés…" : "Escribe una respuesta…"} aria-label="Respuesta"
-            className="max-h-40 min-h-11 flex-1 resize-none rounded-2xl bg-white px-3.5 py-2.5 text-base text-slate-800 shadow-sm ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div className="flex min-h-11 flex-1 items-end rounded-3xl bg-white pl-1 shadow-sm">
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={photos.length >= 6} aria-label="Agregar fotos"
+              className="grid h-11 w-10 shrink-0 place-items-center text-slate-500 transition hover:text-slate-700 disabled:opacity-40 cursor-pointer">
+              <FiImage className="h-5 w-5" />
+            </button>
+            <textarea rows={Math.min(6, Math.max(1, text.split("\n").length))} value={text} onChange={(e) => setText(e.target.value)}
+              placeholder="Mensaje" aria-label="Respuesta"
+              className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 pr-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+          </div>
           <button type="button" onClick={send} disabled={(!draft && !photos.length) || sending || waiting} aria-label="Enviar"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
-            {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <FiSend className="h-4 w-4" />}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#00a884] text-white shadow-sm transition hover:bg-[#008f6f] disabled:opacity-50 cursor-pointer">
+            {sending || waiting ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <FiSend className="h-5 w-5" />}
           </button>
         </div>
-        <p className="mt-1.5 text-center text-[11px] text-slate-400">Le llega como correo desde el Gmail de Nature Tours.</p>
       </div>
     </>
   );
