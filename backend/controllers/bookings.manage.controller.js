@@ -260,6 +260,10 @@ export async function cancelReservation(req, res) {
 }
 
 // POST /api/reservations/:id/move  → mueve de día/horario (guarda de dónde vino)
+const MES = `(ARRAY['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'])`;
+const DIA = (d) => `extract(day FROM ${d})::int || ' ' || ${MES}[extract(month FROM ${d})::int]`;
+const HORA = (t) => `ltrim(to_char(${t}, 'HH12:MI AM'), '0')`;
+
 export async function moveReservation(req, res) {
   const parsed = moveSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ ok: false, error: parsed.error.flatten() });
@@ -272,6 +276,11 @@ export async function moveReservation(req, res) {
        SET moved_from_date = tour_date,
            moved_from_time = start_time,
            moved_at = now(),
+           -- Nota en la reserva, igual que los cambios de Viator/GYG:
+           -- "✏️ Cambio: 24 dic → 25 dic, 8:00 AM → 3:00 PM". (Aquí tour_date/start_time son los viejos.)
+           guest_notes = concat_ws(E'\n', NULLIF(guest_notes, ''), '✏️ Cambio: ' || NULLIF(concat_ws(', ',
+             CASE WHEN tour_date <> $2::date THEN ${DIA("tour_date")} || ' → ' || ${DIA("$2::date")} END,
+             CASE WHEN start_time <> $3::time THEN ${HORA("start_time")} || ' → ' || ${HORA("$3::time")} END), '')),
            tour_date = $2::date,
            start_time = $3::time,
            updated_at = now()
