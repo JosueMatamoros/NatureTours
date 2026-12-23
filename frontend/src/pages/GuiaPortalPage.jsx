@@ -1148,7 +1148,7 @@ function GuideDay({ guide }) {
                 badge={<SlotReviewButton slot={slot} onReview={handleReview} readOnly={guide.isViewer} />}
                 footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
                 renderRow={(r) => (
-                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} onContact={guide.canMail ? (x) => setContactId(x.id) : undefined} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
+                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} onContact={!guide.isViewer ? (x) => setContactId(x.id) : undefined} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
                 )}
               />
             ))}

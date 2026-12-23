@@ -610,6 +610,11 @@ export async function getContact(req, res) {
   try {
     const c = await bookingContact(req.params.bookingId);
     if (!c) return res.status(404).json({ ok: false, message: "Reserva no encontrada" });
+    // Guías y admins sin mensajes: solo el teléfono (llamar / WhatsApp).
+    if (!req.guide?.canMail) {
+      const { email, ...rest } = mapBooking(c);
+      return res.json({ ok: true, contact: { ...rest, email: null, relay: false }, threadId: null, canMail: false });
+    }
     const t = c.email
       ? await pool.query(
           `SELECT id, unread FROM mail_threads WHERE booking_id = $1 OR lower(contact_email) = lower($2)
@@ -617,7 +622,7 @@ export async function getContact(req, res) {
           [c.id, c.email],
         )
       : await pool.query(`SELECT id, unread FROM mail_threads WHERE booking_id = $1 ORDER BY last_at DESC LIMIT 1`, [c.id]);
-    return res.json({ ok: true, contact: mapBooking(c), threadId: t.rows[0]?.id || null, ai: aiReady() });
+    return res.json({ ok: true, contact: mapBooking(c), threadId: t.rows[0]?.id || null, ai: aiReady(), canMail: true });
   } catch (err) {
     console.error("getContact error:", err);
     return res.status(500).json({ ok: false, message: "Error cargando el contacto" });

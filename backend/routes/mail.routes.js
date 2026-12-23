@@ -17,6 +17,11 @@ function requireMail(req, res, next) {
   if (!req.guide?.canMail) return res.status(403).json({ ok: false, message: "Sin acceso a mensajes" });
   next();
 }
+// Contacto de una reserva: todos (menos solo lectura) ven llamar/WhatsApp;
+// el correo y editar, solo quien tiene mensajes.
+router.get("/contact/:bookingId", authenticateGuide, (req, res, next) =>
+  (req.guide?.isViewer ? res.status(403).json({ ok: false, message: "Sin acceso" }) : next()), getContact);
+
 router.use(authenticateGuide, requireMail);
 
 router.get("/unread", unreadCount);
@@ -27,7 +32,6 @@ router.patch("/threads/:id", linkThread);
 router.post("/compose", composeMail);
 router.post("/threads/:id/translate", translateThread);
 router.post("/assist", assistText);
-router.get("/contact/:bookingId", getContact);
 router.patch("/contact/:bookingId", updateContact);
 
 export default router;

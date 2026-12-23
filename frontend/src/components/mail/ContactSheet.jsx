@@ -36,6 +36,7 @@ export default function ContactSheet({ bookingId, onClose }) {
   }, [bookingId]);
 
   const c = data?.contact;
+  const canMail = !!data?.canMail; // solo Josué y Andrés: correo y editar
 
   function startEdit() {
     setForm({ phone: c.phone || "", email: c.relay ? "" : c.email || "" });
@@ -92,10 +93,10 @@ export default function ContactSheet({ bookingId, onClose }) {
             <div className="flex gap-2">
               {c.phone && <Action href={`tel:${c.phone}`} icon={FiPhone} label="Llamar" tone="bg-sky-50 text-sky-700 hover:bg-sky-100" />}
               {c.phone && <Action href={`https://wa.me/${toWhatsAppE164(c.phone, "")}`} icon={FiMessageCircle} label="WhatsApp" tone="bg-emerald-50 text-emerald-700 hover:bg-emerald-100" />}
-              {c.email && <Action onClick={startWrite} icon={FiMail} label="Correo" tone="bg-violet-50 text-violet-700 hover:bg-violet-100" />}
+              {canMail && c.email && <Action onClick={startWrite} icon={FiMail} label="Correo" tone="bg-violet-50 text-violet-700 hover:bg-violet-100" />}
             </div>
-            {!c.phone && !c.email && (
-              <p className="rounded-2xl bg-amber-50 px-3 py-3 text-sm text-amber-800">Este cliente no tiene teléfono ni correo guardado.</p>
+            {!c.phone && (canMail ? !c.email : true) && (
+              <p className="rounded-2xl bg-amber-50 px-3 py-3 text-sm text-amber-800">Este cliente no tiene {canMail ? "teléfono ni correo guardado" : "teléfono guardado"}.</p>
             )}
 
             <dl className="mt-4 space-y-2 text-sm">
@@ -103,21 +104,21 @@ export default function ContactSheet({ bookingId, onClose }) {
                 <dt className="text-slate-400">Teléfono</dt>
                 <dd className="truncate font-semibold text-slate-800">{c.phone || "—"}</dd>
               </div>
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
+              {canMail && <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
                 <dt className="text-slate-400">Correo</dt>
                 <dd className="min-w-0 truncate text-right font-semibold text-slate-800">{c.email || "—"}</dd>
-              </div>
+              </div>}
             </dl>
-            {c.relay && (
+            {canMail && c.relay && (
               <p className="mt-2 text-xs text-slate-400">
                 Correo de {c.source === "gyg" ? "GetYourGuide" : "Viator"}: al cliente le llega como mensaje en su app.
               </p>
             )}
 
-            <button type="button" onClick={startEdit}
+            {canMail && <button type="button" onClick={startEdit}
               className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer">
               <FiEdit2 className="h-4 w-4" /> {c.phone || c.email ? "Editar contacto" : "Agregar teléfono o correo"}
-            </button>
+            </button>}
           </>
         )}
 
