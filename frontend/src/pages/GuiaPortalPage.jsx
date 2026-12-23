@@ -1159,7 +1159,7 @@ function GuideDay({ guide }) {
         <SlotHorsesSheet slot={openHorseSlot} horses={horseDay.horses} onPick={openPick} onClose={() => setHorseSlotKey(null)} />
       )}
       {horsePicker}
-      {contactId && <ContactSheet bookingId={contactId} onClose={() => setContactId(null)} />}
+      {contactId && <ContactSheet bookingId={contactId} canMail={guide.canMail} onClose={() => setContactId(null)} />}
     </div>
   );
 }

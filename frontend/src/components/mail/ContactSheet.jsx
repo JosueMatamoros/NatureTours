@@ -19,7 +19,7 @@ function Action({ href, onClick, icon, label, tone }) {
     : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
 }
 
-export default function ContactSheet({ bookingId, onClose }) {
+export default function ContactSheet({ bookingId, onClose, canMail: canMailProp = false }) {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -36,7 +36,7 @@ export default function ContactSheet({ bookingId, onClose }) {
   }, [bookingId]);
 
   const c = data?.contact;
-  const canMail = !!data?.canMail; // solo Josué y Andrés: correo y editar
+  const canMail = canMailProp || !!data?.canMail; // solo Josué y Andrés: correo y editar
 
   function startEdit() {
     setForm({ phone: c.phone || "", email: c.relay ? "" : c.email || "" });
