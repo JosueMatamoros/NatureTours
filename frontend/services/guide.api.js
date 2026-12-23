@@ -179,3 +179,15 @@ export function markNotificationsRead(id) {
 export function guideSearch(q) {
   return guideRequest(`/api/guide/search?q=${encodeURIComponent(q)}`);
 }
+
+// ─── Mensajes (bandeja de correo con clientes; solo con permiso) ─────────────
+export const mailUnread = () => guideRequest("/api/mail/unread");
+export const mailThreads = (q = "") => guideRequest(`/api/mail/threads?q=${encodeURIComponent(q)}`);
+export const mailThread = (id) => guideRequest(`/api/mail/threads/${id}`);
+export const mailReply = (id, body) =>
+  guideRequest(`/api/mail/threads/${id}/reply`, { method: "POST", body: JSON.stringify({ body }) });
+export const mailCompose = (payload) =>
+  guideRequest("/api/mail/compose", { method: "POST", body: JSON.stringify(payload) });
+export const mailContact = (bookingId) => guideRequest(`/api/mail/contact/${bookingId}`);
+export const mailSaveContact = (bookingId, payload) =>
+  guideRequest(`/api/mail/contact/${bookingId}`, { method: "PATCH", body: JSON.stringify(payload) });

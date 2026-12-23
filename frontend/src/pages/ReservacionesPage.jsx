@@ -115,7 +115,7 @@ const inputCls = "w-full rounded-xl border border-slate-200 px-3 py-2.5 text-bas
 // ─── Modal crear ──────────────────────────────────────────────────────────────
 function CreateModal({ date, slot, onClose, onDone, showToast }) {
   const [form, setForm] = useState({
-    startTime: slot || "08:00", name: "", phone: "", adults: 2, children: 0, babies: 0, paid: 0,
+    startTime: slot || "08:00", name: "", phone: "", email: "", adults: 2, children: 0, babies: 0, paid: 0,
   });
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -127,7 +127,7 @@ function CreateModal({ date, slot, onClose, onDone, showToast }) {
     try {
       await createReservation({
         tourId: TOUR.id, tourDate: date, startTime: form.startTime,
-        name: form.name.trim(), phone: form.phone.trim(),
+        name: form.name.trim(), phone: form.phone.trim(), email: form.email.trim(),
         adults: form.adults, children: form.children, babies: form.babies,
         paid: Number(form.paid) || 0,
       });
@@ -149,7 +149,8 @@ function CreateModal({ date, slot, onClose, onDone, showToast }) {
           </select>
         </div>
         <input className={inputCls} placeholder="Nombre del cliente" value={form.name} onChange={(e) => set("name", e.target.value)} />
-        <input className={inputCls} placeholder="Teléfono (opcional)" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+        <input className={inputCls} type="tel" placeholder="Teléfono (opcional)" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+        <input className={inputCls} type="email" inputMode="email" autoCapitalize="off" placeholder="Correo (opcional)" value={form.email} onChange={(e) => set("email", e.target.value)} />
         <div className="space-y-2 rounded-xl bg-slate-50 p-3">
           <Stepper label="Adultos" value={form.adults} onChange={(v) => set("adults", v)} min={1} />
           <Stepper label="Niños" value={form.children} onChange={(v) => set("children", v)} />
@@ -170,7 +171,7 @@ function CreateModal({ date, slot, onClose, onDone, showToast }) {
 // ─── Modal editar ─────────────────────────────────────────────────────────────
 function EditModal({ r, onClose, onDone, showToast }) {
   const [form, setForm] = useState({
-    name: r.customer?.name || "", phone: r.customer?.phone || "",
+    name: r.customer?.name || "", phone: r.customer?.phone || "", email: r.customer?.email || "",
     adults: r.adults, children: r.children, babies: r.babies,
   });
   const [addedPaid, setAddedPaid] = useState(null); // null | "no" | "all" | "part"
@@ -191,6 +192,8 @@ function EditModal({ r, onClose, onDone, showToast }) {
       const payload = {
         adults: form.adults, children: form.children, babies: form.babies,
         phone: form.phone.trim(), name: form.name.trim(),
+        // Solo si lo cambiaron (en Viator/GYG viene el correo de relevo).
+        ...(form.email.trim() !== (r.customer?.email || "") ? { email: form.email.trim() } : {}),
       };
       if (askPaid) {
         if (addedPaid === "all") payload.addedPaid = true;
@@ -212,7 +215,8 @@ function EditModal({ r, onClose, onDone, showToast }) {
     <Modal title="Editar reserva" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
         <input className={inputCls} placeholder="Nombre" value={form.name} onChange={(e) => set("name", e.target.value)} />
-        <input className={inputCls} placeholder="Teléfono" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+        <input className={inputCls} type="tel" placeholder="Teléfono" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+        <input className={inputCls} type="email" inputMode="email" autoCapitalize="off" placeholder="Correo" value={form.email} onChange={(e) => set("email", e.target.value)} />
         <div className="space-y-2 rounded-xl bg-slate-50 p-3">
           <Stepper label="Adultos" value={form.adults} onChange={(v) => set("adults", v)} min={1} />
           <Stepper label="Niños" value={form.children} onChange={(v) => set("children", v)} />

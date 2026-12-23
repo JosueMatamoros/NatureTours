@@ -18,6 +18,7 @@ const createSchema = z.object({
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
   name: z.string().trim().min(1).max(120),
   phone: z.string().trim().max(30).nullable().optional().or(z.literal("")),
+  email: z.string().trim().toLowerCase().email().max(200).nullable().optional().or(z.literal("")),
   adults: z.number().int().min(1).max(25),
   children: z.number().int().min(0).max(24),
   babies: z.number().int().min(0).max(24),
@@ -29,6 +30,7 @@ const editSchema = z.object({
   children: z.number().int().min(0).max(24),
   babies: z.number().int().min(0).max(24),
   phone: z.string().trim().max(30).nullable().optional().or(z.literal("")),
+  email: z.string().trim().toLowerCase().email().max(200).nullable().optional().or(z.literal("")),
   name: z.string().trim().max(120).optional(),
   // Monto ya pagado (USD, sin fee). Si viene, manda.
   paid: z.number().min(0).max(100000).optional(),
@@ -54,9 +56,9 @@ const SELECT_COLS = `
   to_char(b.moved_from_date,'YYYY-MM-DD') AS moved_from_date,
   to_char(b.moved_from_time,'HH24:MI')    AS moved_from_time,
   b.moved_at,
-  b.manual_name, b.manual_phone, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at,
+  b.manual_name, b.manual_phone, b.manual_email, b.ota_email, b.tour_language, b.guest_notes, b.manual_paid, b.paid_override, b.cash_collected_at,
   pay.mode AS pay_mode, pay.amount AS pay_amount,
-  c.name AS customer_name, c.phone AS customer_phone`;
+  c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email`;
 
 const FROM_JOINS = `
   FROM bookings b
@@ -96,6 +98,7 @@ function mapEntry(row, { ghost = false } = {}) {
     customer: {
       name: isWeb ? row.customer_name : row.manual_name,
       phone: isWeb ? row.customer_phone : row.manual_phone,
+      email: isWeb ? row.customer_email || null : row.manual_email || row.ota_email || null,
     },
     source: row.source,
     movedFrom: row.moved_from_date ? { date: row.moved_from_date, time: row.moved_from_time } : null,
@@ -145,16 +148,16 @@ export async function listDay(req, res) {
 export async function createReservation(req, res) {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ ok: false, error: parsed.error.flatten() });
-  const { tourId, tourDate, startTime, name, phone, adults, children, babies, paid } = parsed.data;
+  const { tourId, tourDate, startTime, name, phone, email, adults, children, babies, paid } = parsed.data;
 
   try {
     const q = await pool.query(
       `INSERT INTO bookings
          (tour_id, tour_date, start_time, adults, children, babies,
-          status, source, manual_name, manual_phone, manual_paid, expires_at)
-       VALUES ($1,$2::date,$3::time,$4,$5,$6,'paid','manual',$7,$8,$9,NULL)
+          status, source, manual_name, manual_phone, manual_paid, expires_at, manual_email)
+       VALUES ($1,$2::date,$3::time,$4,$5,$6,'paid','manual',$7,$8,$9,NULL,$10)
        RETURNING id`,
-      [tourId, tourDate, startTime, adults, children, babies, name, phone || null, round2(paid)],
+      [tourId, tourDate, startTime, adults, children, babies, name, phone || null, round2(paid), email || null],
     );
     return res.status(201).json({ ok: true, id: q.rows[0].id });
   } catch (err) {
@@ -168,7 +171,7 @@ export async function editReservation(req, res) {
   const parsed = editSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ ok: false, error: parsed.error.flatten() });
   const { id } = req.params;
-  const { adults, children, babies, phone, name, paid, addedPaid, addedPaidAmount } = parsed.data;
+  const { adults, children, babies, phone, email, name, paid, addedPaid, addedPaidAmount } = parsed.data;
 
   const client = await pool.connect();
   try {
@@ -190,10 +193,11 @@ export async function editReservation(req, res) {
        SET adults = $2::int, children = $3::int, babies = $4::int,
            guests = ($2::int + $3::int),
            manual_phone = CASE WHEN source <> 'web' THEN COALESCE($5::text, manual_phone) ELSE manual_phone END,
-           manual_name  = CASE WHEN source <> 'web' AND $6::text <> '' THEN $6::text ELSE manual_name END
+           manual_name  = CASE WHEN source <> 'web' AND $6::text <> '' THEN $6::text ELSE manual_name END,
+           manual_email = CASE WHEN source <> 'web' AND $7::text IS NOT NULL THEN NULLIF($7::text, '') ELSE manual_email END
        WHERE id = $1
        RETURNING id, source, subtotal`,
-      [id, adults, children, babies, phone === "" ? null : phone ?? null, name ?? ""],
+      [id, adults, children, babies, phone === "" ? null : phone ?? null, name ?? "", email ?? null],
     );
     const { source, subtotal } = q.rows[0];
 
@@ -214,14 +218,15 @@ export async function editReservation(req, res) {
     }
 
     // Para reservas web, el teléfono/nombre viven en customers (vía el pago).
-    if (source === "web" && (phone != null || name)) {
+    if (source === "web" && (phone != null || name || email)) {
       await client.query(
         `UPDATE customers c
          SET phone = COALESCE($2, c.phone),
-             name  = COALESCE(NULLIF($3,''), c.name)
+             name  = COALESCE(NULLIF($3,''), c.name),
+             email = COALESCE(NULLIF($4,''), c.email)
          FROM payments p
          WHERE p.booking_id = $1 AND p.status = 'completed' AND c.id = p.customer_id`,
-        [id, phone === "" ? null : phone ?? null, name ?? ""],
+        [id, phone === "" ? null : phone ?? null, name ?? "", email ?? ""],
       );
     }
     await client.query("COMMIT");

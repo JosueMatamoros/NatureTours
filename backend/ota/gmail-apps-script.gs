@@ -116,3 +116,70 @@ function rellenarPrecios() {
   }
   Logger.log("Listo: %s correos revisados, %s reservas completadas (precio o correo).", enviados, rellenados);
 }
+
+/**
+ * ─── Mensajes de clientes → bandeja de la app ─────────────────────────────────
+ * Manda a la app los correos de personas (y las respuestas enviadas desde
+ * Gmail) para verlos y responderlos en /asistencia/mensajes. El backend
+ * descarta lo automático y no repite nada (dedup por Message-ID).
+ *
+ * Disparadores (reloj) → agregá un trigger de tiempo: `sincronizarMensajes`
+ * cada 5 min. La primera vez trae los últimos 14 días.
+ */
+function sincronizarMensajes() {
+  var props = PropertiesService.getScriptProperties();
+  var since = Number(props.getProperty("MAIL_SINCE") || 0) || (Date.now() - 14 * 24 * 3600 * 1000);
+  var startedAt = Date.now();
+  var days = Math.max(1, Math.ceil((startedAt - since) / (24 * 3600 * 1000)) + 1);
+  var url = BACKEND_URL.replace(/\/api\/ota\/inbound$/, "/api/mail/inbound");
+
+  // Sin reservas/pagos de las OTAs (ya los lee procesarOTA), sin promociones ni redes.
+  var query =
+    "newer_than:" + days + "d -in:spam -in:trash -category:promotions -category:social " +
+    "-from:notification.getyourguide.com -from:t1.viator.com -from:finance@viator.com " +
+    "-from:chargebacks@viator.com";
+
+  var batch = [];
+  var start = 0;
+  while (start < 300) {
+    var threads = GmailApp.search(query, start, 50);
+    if (!threads.length) break;
+    threads.forEach(function (thread) {
+      if (thread.getLastMessageDate().getTime() < since - 10 * 60 * 1000) return;
+      thread.getMessages().forEach(function (msg) {
+        if (msg.getDate().getTime() < since - 10 * 60 * 1000) return;
+        if (msg.isDraft && msg.isDraft()) return;
+        batch.push({
+          gmailThreadId: thread.getId(),
+          gmailId: msg.getId(),
+          rfcId: msg.getHeader("Message-ID") || "",
+          from: msg.getFrom(),
+          replyTo: msg.getReplyTo(),
+          to: msg.getTo(),
+          subject: msg.getSubject(),
+          date: msg.getDate().toISOString(),
+          body: msg.getPlainBody().slice(0, 30000),
+          attachments: msg.getAttachments({ includeInlineImages: false }).length,
+          bulk: !!msg.getHeader("List-Unsubscribe"),
+        });
+      });
+    });
+    start += 50;
+  }
+
+  for (var i = 0; i < batch.length; i += 40) {
+    var resp = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      headers: { "x-ota-token": TOKEN },
+      payload: JSON.stringify({ messages: batch.slice(i, i + 40) }),
+      muteHttpExceptions: true,
+    });
+    if (resp.getResponseCode() !== 200) {
+      Logger.log("Error %s: %s", resp.getResponseCode(), resp.getContentText());
+      return; // no avanza MAIL_SINCE: se reintenta en la próxima corrida
+    }
+    Logger.log(resp.getContentText());
+  }
+  props.setProperty("MAIL_SINCE", String(startedAt));
+}

@@ -29,6 +29,8 @@ import {
   FiSend,
   FiX,
   FiStar,
+  FiMail,
+  FiMessageSquare,
 } from "react-icons/fi";
 import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
@@ -50,7 +52,9 @@ import {
   replyGuideAssignment,
   publishSlotOffer,
   cancelSlotOffer,
+  mailUnread,
 } from "../../services/guide.api";
+import ContactSheet from "../components/mail/ContactSheet";
 import { GuideAssignSheet, GuideChip } from "../components/guides/GuideAssign";
 
 const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -258,7 +262,7 @@ function SlotReviewButton({ slot, onReview, readOnly }) {
   );
 }
 
-function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, busy, readOnly = false, flash = false, showPay = false }) {
+function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, onContact, busy, readOnly = false, flash = false, showPay = false }) {
   const parts = [];
   if (r.adults) parts.push(`${r.adults} adulto${r.adults === 1 ? "" : "s"}`);
   if (r.children) parts.push(`${r.children} niño${r.children === 1 ? "" : "s"}`);
@@ -292,6 +296,12 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, busy, r
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500">{bookingId}</span>
           <PayChip r={r} />
+          {onContact && (
+            <button type="button" onClick={() => onContact(r)}
+              className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-bold text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-100 cursor-pointer">
+              <FiMessageSquare className="h-3 w-3" /> Contactar
+            </button>
+          )}
         </div>
         {r.customer?.phone && (
           <a href={`tel:${r.customer.phone}`} className="mt-0.5 block text-sm font-medium text-blue-600">
@@ -711,6 +721,18 @@ function GuideDay({ guide }) {
   const [allGuides, setAllGuides] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  // Mensajes (solo con permiso): conversaciones sin leer + hoja de contacto.
+  const [mailCount, setMailCount] = useState(0);
+  const [contactId, setContactId] = useState(null);
+  useEffect(() => {
+    if (!guide.canMail) return undefined;
+    const load = () => mailUnread().then((r) => setMailCount(r.unread || 0)).catch(() => {});
+    load();
+    const onVis = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVis);
+    const t = setInterval(load, 60000);
+    return () => { document.removeEventListener("visibilitychange", onVis); clearInterval(t); };
+  }, [guide.canMail]);
 
   const today = todayYmd();
   const tomorrow = shiftYmd(today, 1);
@@ -968,6 +990,17 @@ function GuideDay({ guide }) {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {guide.canMail && (
+                <button type="button" onClick={() => navigate("/asistencia/mensajes")} title="Mensajes" aria-label={`Mensajes${mailCount ? ` (${mailCount} sin leer)` : ""}`}
+                  className="relative grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-100 cursor-pointer">
+                  <FiMail className="h-[18px] w-[18px]" />
+                  {mailCount > 0 && (
+                    <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-emerald-600 px-1 text-[10px] font-black text-white ring-2 ring-white">
+                      {mailCount > 9 ? "9+" : mailCount}
+                    </span>
+                  )}
+                </button>
+              )}
               <NotificationsBell />
               {guide.isAdmin && (
                 <button
@@ -1115,7 +1148,7 @@ function GuideDay({ guide }) {
                 badge={<SlotReviewButton slot={slot} onReview={handleReview} readOnly={guide.isViewer} />}
                 footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
                 renderRow={(r) => (
-                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
+                  <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} onContact={guide.canMail ? (x) => setContactId(x.id) : undefined} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
                 )}
               />
             ))}
@@ -1126,6 +1159,7 @@ function GuideDay({ guide }) {
         <SlotHorsesSheet slot={openHorseSlot} horses={horseDay.horses} onPick={openPick} onClose={() => setHorseSlotKey(null)} />
       )}
       {horsePicker}
+      {contactId && <ContactSheet bookingId={contactId} onClose={() => setContactId(null)} />}
     </div>
   );
 }

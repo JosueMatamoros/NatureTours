@@ -36,6 +36,7 @@ const CustomPaymentPage = lazy(() => import("./pages/CustomPaymentPage"));
 const SpecialLinksAdminPage = lazy(() => import("./pages/SpecialLinksAdminPage"));
 const FinanzasPage = lazy(() => import("./pages/FinanzasPage"));
 const CaballosPage = lazy(() => import("./pages/CaballosPage"));
+const MensajesPage = lazy(() => import("./pages/MensajesPage"));
 
 function PageLoader() {
   return (
@@ -231,6 +232,16 @@ const router = createBrowserRouter([
         element: (
           <LazyPage>
             <GuiaPortalPage />
+          </LazyPage>
+        ),
+      },
+
+      // Mensajes: bandeja de correo con clientes (solo con permiso).
+      {
+        path: "/asistencia/mensajes",
+        element: (
+          <LazyPage>
+            <MensajesPage />
           </LazyPage>
         ),
       },

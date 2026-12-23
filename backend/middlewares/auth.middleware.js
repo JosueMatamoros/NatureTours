@@ -5,7 +5,7 @@ import { pool } from "../db.js";
 // guía siga activo (y admin, si entra al panel). Desactivarlo corta el acceso.
 async function loadGuide(guideId) {
   const q = await pool.query(
-    `SELECT name, active, is_admin, is_supervisor, is_viewer, is_guide, can_horses, can_assign_horses FROM guides WHERE id = $1`,
+    `SELECT name, active, is_admin, is_supervisor, is_viewer, is_guide, can_horses, can_assign_horses, can_mail FROM guides WHERE id = $1`,
     [guideId]
   );
   return q.rows[0] || null;
@@ -87,6 +87,8 @@ export function authenticateGuide(req, res, next) {
       canHorses: !isViewer && (Boolean(g.can_horses) || Boolean(g.is_admin)),
       // Solo en sus tours (no ve el panel de Caballos).
       canAssignHorses: !isViewer && Boolean(g.can_assign_horses),
+      // Bandeja de mensajes (solo quien tenga el permiso: Josué y Andrés).
+      canMail: !isViewer && Boolean(g.can_mail),
     };
     next();
   });

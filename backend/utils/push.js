@@ -358,3 +358,18 @@ export async function pushGuideReplyToAdmins({ guideId, tourId, tourDate, startT
     console.error("pushGuideReplyToAdmins error:", err);
   }
 }
+
+// Bandeja de mensajes: aviso solo a quien tiene el permiso (can_mail).
+export async function pushToMailUsers(payload) {
+  await recordHistory("can_mail and not is_viewer", [], payload);
+  try {
+    const q = await pool.query(
+      `select s.*, g.name as guide_name from push_subscriptions s
+       join guides g on g.id = s.guide_id
+       where g.active and g.can_mail and not g.is_viewer`
+    );
+    await sendToSubscriptions(q.rows, payload);
+  } catch (err) {
+    console.error("pushToMailUsers error:", err);
+  }
+}

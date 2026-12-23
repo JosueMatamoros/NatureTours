@@ -136,7 +136,7 @@ export async function guideLogin(req, res) {
   try {
     const candidates = [cedula, expandShortCedula(cedula)].filter(Boolean);
     const q = await pool.query(
-      `SELECT id, name, cedula, password_hash, active, is_admin, is_supervisor, is_viewer
+      `SELECT id, name, cedula, password_hash, active, is_admin, is_supervisor, is_viewer, can_mail
        FROM guides WHERE cedula = ANY($1::text[])
        ORDER BY (cedula = $2) DESC LIMIT 1`,
       [candidates, cedula],
@@ -179,7 +179,7 @@ export async function guideLogin(req, res) {
       ok: true,
       token,
       adminToken: adminToken ?? null,
-      guide: { id: guide.id, name: guide.name, isAdmin, isSupervisor, isViewer },
+      guide: { id: guide.id, name: guide.name, isAdmin, isSupervisor, isViewer, canMail: !isViewer && Boolean(guide.can_mail) },
     });
   } catch (err) {
     console.error("guideLogin error:", err);
@@ -209,6 +209,7 @@ export async function guideMe(req, res) {
       isGuide: Boolean(req.guide.isGuide),
       canHorses: Boolean(req.guide.canHorses),
       canAssignHorses: Boolean(req.guide.canAssignHorses),
+      canMail: Boolean(req.guide.canMail),
     },
   });
 }

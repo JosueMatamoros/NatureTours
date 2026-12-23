@@ -25,6 +25,7 @@ import pushRoutes from "./routes/push.routes.js";
 import gastosRoutes from "./gastos/routes.js";
 import financeRoutes from "./routes/finance.routes.js";
 import horsesRoutes from "./routes/horses.routes.js";
+import mailRoutes from "./routes/mail.routes.js";
 import { migrarGastos } from "./gastos/esquema.js";
 import { iniciarAvisosProgramados } from "./gastos/programados.js";
 import { pool } from "./db.js";
@@ -87,6 +88,7 @@ app.use("/api/push", pushRoutes);
 app.use("/api/gastos", gastosRoutes);
 app.use("/api/finance", financeRoutes);
 app.use("/api/horses", horsesRoutes);
+app.use("/api/mail", mailRoutes);
 
 const port = process.env.PORT || 4000;
 
@@ -241,6 +243,44 @@ const startupMigrations = [
      external_ref text NOT NULL,
      created_at timestamptz NOT NULL DEFAULT now()
    )`,
+  // Mensajes: correo propio de cada reserva (manual/OTA) y quién usa la bandeja.
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS manual_email text`,
+  `ALTER TABLE guides ADD COLUMN IF NOT EXISTS can_mail boolean NOT NULL DEFAULT false`,
+  // Bandeja de mensajes: conversaciones por correo con los clientes.
+  `CREATE TABLE IF NOT EXISTS mail_threads (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     subject text,
+     contact_email text NOT NULL,
+     contact_name text,
+     booking_id uuid REFERENCES bookings(id) ON DELETE SET NULL,
+     last_at timestamptz NOT NULL DEFAULT now(),
+     last_snippet text,
+     last_direction text,
+     unread integer NOT NULL DEFAULT 0,
+     created_at timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS mail_threads_last_idx ON mail_threads (last_at DESC)`,
+  // Hilos de Gmail que caen en cada conversación (GYG abre un hilo por mensaje).
+  `CREATE TABLE IF NOT EXISTS mail_gmail_threads (
+     gmail_thread_id text PRIMARY KEY,
+     thread_id uuid NOT NULL REFERENCES mail_threads(id) ON DELETE CASCADE
+   )`,
+  `CREATE INDEX IF NOT EXISTS mail_threads_email_idx ON mail_threads (lower(contact_email))`,
+  `CREATE TABLE IF NOT EXISTS mail_messages (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     thread_id uuid NOT NULL REFERENCES mail_threads(id) ON DELETE CASCADE,
+     rfc_id text UNIQUE,
+     gmail_id text UNIQUE,
+     direction text NOT NULL CHECK (direction IN ('in','out')),
+     from_email text, from_name text, to_email text,
+     subject text,
+     body text NOT NULL DEFAULT '',
+     attachments integer NOT NULL DEFAULT 0,
+     sent_by text,
+     sent_at timestamptz NOT NULL DEFAULT now(),
+     created_at timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS mail_messages_thread_idx ON mail_messages (thread_id, sent_at)`,
   // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
   `CREATE TABLE IF NOT EXISTS viator_payout_lines (
      pay_date date NOT NULL,
