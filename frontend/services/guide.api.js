@@ -184,8 +184,8 @@ export function guideSearch(q) {
 export const mailUnread = () => guideRequest("/api/mail/unread");
 export const mailThreads = (q = "") => guideRequest(`/api/mail/threads?q=${encodeURIComponent(q)}`);
 export const mailThread = (id) => guideRequest(`/api/mail/threads/${id}`);
-export const mailReply = (id, body) =>
-  guideRequest(`/api/mail/threads/${id}/reply`, { method: "POST", body: JSON.stringify({ body }) });
+export const mailReply = (id, body, images = []) =>
+  guideRequest(`/api/mail/threads/${id}/reply`, { method: "POST", body: JSON.stringify({ body, images }) });
 export const mailCompose = (payload) =>
   guideRequest("/api/mail/compose", { method: "POST", body: JSON.stringify(payload) });
 export const mailContact = (bookingId) => guideRequest(`/api/mail/contact/${bookingId}`);

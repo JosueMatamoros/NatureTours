@@ -3,12 +3,35 @@
 // ?c=<id> abre una conversación; "Nuevo" escribe a cualquier correo.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FiArrowLeft, FiEdit, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar } from "react-icons/fi";
+import { FiArrowLeft, FiEdit, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX } from "react-icons/fi";
 import SourceChip from "../components/SourceChip";
 import { guideMe, mailCompose, mailReply, mailThread, mailThreads } from "../../services/guide.api";
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
 const dayLabel = (ymd) => { const [, m, d] = ymd.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
+const clock = (hhmm) => { const [h, m] = String(hhmm || "").split(":").map(Number); return Number.isNaN(h) ? "" : `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+
+// Achica una foto en el teléfono: la grande (para el correo) y una miniatura
+// (para verla en el chat). JPEG para que pese poco.
+function shrink(file, max, quality) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("No se pudo leer la foto")); };
+    img.src = url;
+  });
+}
+async function toPhoto(file) {
+  return { data: await shrink(file, 1600, 0.82), thumb: await shrink(file, 480, 0.7) };
+}
 
 // "14:05" hoy, "ayer", "21 dic" este año, "21 dic 2025" otros años.
 function whenShort(iso) {
@@ -109,12 +132,20 @@ function Inbox({ onOpen, onNew, onBack }) {
                   <span className={`min-w-0 flex-1 truncate ${t.unread ? "font-black text-slate-900" : "font-semibold text-slate-800"}`}>{t.name || t.email}</span>
                   <span className={`shrink-0 text-xs ${t.unread ? "font-bold text-emerald-700" : "text-slate-400"}`}>{whenShort(t.lastAt)}</span>
                 </span>
-                <span className="mt-0.5 flex items-center gap-1.5">
-                  {t.booking ? <SourceChip source={t.booking.source} /> : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Sin reserva</span>}
-                  {t.booking?.date && <span className="text-[11px] font-semibold text-slate-500">{dayLabel(t.booking.date)}</span>}
-                  {t.subject && <span className="min-w-0 truncate text-xs text-slate-500">{t.subject}</span>}
+                <span className="mt-1 flex items-center gap-1.5 whitespace-nowrap">
+                  {t.booking ? (
+                    <>
+                      <SourceChip source={t.booking.source} />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
+                        <FiCalendar className="h-3 w-3 text-slate-400" />
+                        {dayLabel(t.booking.date)}{t.booking.time ? ` · ${clock(t.booking.time)}` : ""}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Sin reserva</span>
+                  )}
                 </span>
-                <span className={`mt-0.5 line-clamp-2 text-sm ${t.unread ? "text-slate-700" : "text-slate-400"}`}>
+                <span className={`mt-1 line-clamp-1 text-sm ${t.unread ? "text-slate-700" : "text-slate-400"}`}>
                   {t.lastDirection === "out" && <span className="font-semibold text-slate-500">Tú: </span>}
                   {t.snippet || "—"}
                 </span>
@@ -133,8 +164,20 @@ function Conversation({ id, onBack, onGoBooking }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
+  const [photos, setPhotos] = useState([]);
   const [sending, setSending] = useState(false);
   const endRef = useRef(null);
+  const fileRef = useRef(null);
+
+  async function addPhotos(files) {
+    setError("");
+    try {
+      const list = [...files].slice(0, 6 - photos.length);
+      const out = [];
+      for (const f of list) out.push(await toPhoto(f));
+      setPhotos((p) => [...p, ...out].slice(0, 6));
+    } catch (e) { setError(e.message); }
+  }
 
   const load = useCallback(() => mailThread(id).then(setData).catch((e) => setError(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
@@ -142,11 +185,12 @@ function Conversation({ id, onBack, onGoBooking }) {
 
   async function send() {
     const body = text.trim();
-    if (!body || sending) return;
+    if ((!body && !photos.length) || sending) return;
     setSending(true); setError("");
     try {
-      await mailReply(id, body);
+      await mailReply(id, body, photos);
       setText("");
+      setPhotos([]);
       await load();
     } catch (e) { setError(e.message); } finally { setSending(false); }
   }
@@ -170,7 +214,7 @@ function Conversation({ id, onBack, onGoBooking }) {
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><FiCalendar className="h-4 w-4" /></span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold text-slate-800">{b.tourName}</span><SourceChip source={b.source} /></span>
-            <span className="block text-xs text-slate-500">{dayLabel(b.date)} · {b.time} · {b.pax} persona{b.pax === 1 ? "" : "s"}{b.cancelled ? " · Cancelada" : ""}</span>
+            <span className="block text-xs text-slate-500">{dayLabel(b.date)} · {clock(b.time)} · {b.pax} persona{b.pax === 1 ? "" : "s"}{b.cancelled ? " · Cancelada" : ""}</span>
           </span>
           <span className="text-xs font-semibold text-emerald-700">Ver</span>
         </button>
@@ -184,10 +228,21 @@ function Conversation({ id, onBack, onGoBooking }) {
           return (
             <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm ${out ? "rounded-br-md bg-emerald-600 text-white" : "rounded-bl-md bg-white text-slate-800 ring-1 ring-slate-200"}`}>
-                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.body || <span className="italic opacity-70">(sin texto)</span>}</p>
-                {m.attachments > 0 && (
+                {m.images?.length > 0 && (
+                  <div className={`mb-1.5 grid gap-1 ${m.images.length > 1 ? "grid-cols-2" : ""}`}>
+                    {m.images.map((src, i) => (
+                      <a key={i} href={src} target="_blank" rel="noreferrer">
+                        <img src={src} alt={`Foto ${i + 1}`} loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+                {(m.body || !m.images?.length) && (
+                  <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.body || <span className="italic opacity-70">(sin texto)</span>}</p>
+                )}
+                {m.attachments > (m.images?.length || 0) && (
                   <p className={`mt-1.5 inline-flex items-center gap-1 text-xs ${out ? "text-emerald-100" : "text-slate-500"}`}>
-                    <FiPaperclip className="h-3 w-3" /> {m.attachments} adjunto{m.attachments === 1 ? "" : "s"} · ábrelo en Gmail
+                    <FiPaperclip className="h-3 w-3" /> {m.attachments - (m.images?.length || 0)} adjunto{m.attachments - (m.images?.length || 0) === 1 ? "" : "s"} · ábrelo en Gmail
                   </p>
                 )}
                 <p className={`mt-1 text-[11px] ${out ? "text-emerald-100" : "text-slate-400"}`}>
@@ -202,11 +257,30 @@ function Conversation({ id, onBack, onGoBooking }) {
 
       <div className="sticky bottom-0 -mx-4 border-t border-slate-200 bg-slate-50/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         {error && <p role="alert" className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {photos.length > 0 && (
+          <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
+            {photos.map((p, i) => (
+              <div key={i} className="relative shrink-0">
+                <img src={p.thumb} alt={`Foto ${i + 1}`} className="h-16 w-16 rounded-xl object-cover ring-1 ring-slate-200" />
+                <button type="button" onClick={() => setPhotos((l) => l.filter((_, j) => j !== i))} aria-label="Quitar foto"
+                  className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-slate-900 text-white shadow cursor-pointer">
+                  <FiX className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="flex items-end gap-2">
+          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
+            onChange={(e) => { addPhotos(e.target.files || []); e.target.value = ""; }} />
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={photos.length >= 6} aria-label="Agregar fotos"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 disabled:opacity-40 cursor-pointer">
+            <FiImage className="h-5 w-5" />
+          </button>
           <textarea rows={Math.min(6, Math.max(1, text.split("\n").length))} value={text} onChange={(e) => setText(e.target.value)}
             placeholder="Escribe una respuesta…" aria-label="Respuesta"
             className="max-h-40 min-h-11 flex-1 resize-none rounded-2xl bg-white px-3.5 py-2.5 text-base text-slate-800 shadow-sm ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <button type="button" onClick={send} disabled={!text.trim() || sending} aria-label="Enviar"
+          <button type="button" onClick={send} disabled={(!text.trim() && !photos.length) || sending} aria-label="Enviar"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
             {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <FiSend className="h-4 w-4" />}
           </button>

@@ -291,6 +291,7 @@ export async function listThreads(req, res) {
       `SELECT t.id, t.subject, t.contact_email, t.contact_name, t.booking_id, t.last_at,
               t.last_snippet, t.last_direction, t.unread,
               b.source, b.external_ref, to_char(b.tour_date,'YYYY-MM-DD') AS tour_date,
+              to_char(b.start_time,'HH24:MI') AS tour_time,
               CASE WHEN b.source = 'web' THEN pc.name ELSE b.manual_name END AS booking_name
        FROM mail_threads t
        LEFT JOIN bookings b ON b.id = t.booking_id
@@ -311,7 +312,7 @@ export async function listThreads(req, res) {
         id: t.id, subject: t.subject, email: t.contact_email,
         name: t.booking_name || t.contact_name || null,
         lastAt: t.last_at, snippet: t.last_snippet, lastDirection: t.last_direction, unread: t.unread,
-        booking: t.booking_id ? { id: t.booking_id, source: t.source, externalRef: t.external_ref, date: t.tour_date } : null,
+        booking: t.booking_id ? { id: t.booking_id, source: t.source, externalRef: t.external_ref, date: t.tour_date, time: t.tour_time } : null,
       })),
     });
   } catch (err) {
@@ -337,7 +338,7 @@ export async function getThread(req, res) {
     const t = await threadSummary(req.params.id);
     if (!t) return res.status(404).json({ ok: false, message: "No existe" });
     const m = await pool.query(
-      `SELECT id, direction, from_email, from_name, subject, body, attachments, sent_by, sent_at
+      `SELECT id, direction, from_email, from_name, subject, body, attachments, images, sent_by, sent_at
        FROM mail_messages WHERE thread_id = $1 ORDER BY sent_at, created_at`,
       [t.id],
     );
@@ -348,7 +349,7 @@ export async function getThread(req, res) {
       thread: { id: t.id, subject: t.subject, email: t.contact_email, name: booking?.name || t.contact_name || null, booking },
       messages: m.rows.map((x) => ({
         id: x.id, direction: x.direction, fromEmail: x.from_email, fromName: x.from_name,
-        subject: x.subject, body: x.body, attachments: x.attachments, sentBy: x.sent_by, sentAt: x.sent_at,
+        subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at,
       })),
     });
   } catch (err) {
@@ -361,7 +362,26 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-async function sendAndStore({ threadId, to, subject, body, inReplyTo, references, sentBy }) {
+// Fotos: [{ data: "data:image/jpeg;base64,…", thumb: "data:image/jpeg;base64,…" }]
+// (el teléfono las achica antes de mandarlas). Van como adjuntos del correo.
+const IMG_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
+export function parseImages(list) {
+  if (list == null) return [];
+  if (!Array.isArray(list) || list.length > 6) throw new Error("Máximo 6 fotos por mensaje");
+  return list.map((img, i) => {
+    const m = IMG_RE.exec(String(img?.data || ""));
+    const t = IMG_RE.exec(String(img?.thumb || ""));
+    if (!m) throw new Error("Foto no válida");
+    const buf = Buffer.from(m[2], "base64");
+    if (buf.length > 4 * 1024 * 1024) throw new Error("Una foto es muy pesada");
+    return {
+      attachment: { filename: `foto-${i + 1}.${m[1] === "jpeg" ? "jpg" : m[1]}`, content: buf, contentType: `image/${m[1]}` },
+      thumb: t && t[2].length < 200000 ? t[0] : null,
+    };
+  });
+}
+
+async function sendAndStore({ threadId, to, subject, body, inReplyTo, references, sentBy, images = [] }) {
   const info = await transporter.sendMail({
     from: `"Nature Tours La Fortuna" <${process.env.EMAIL_USER}>`,
     to,
@@ -369,21 +389,24 @@ async function sendAndStore({ threadId, to, subject, body, inReplyTo, references
     text: body,
     html: `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#1f2937">${escapeHtml(body).replace(/\n/g, "<br>")}</div>`,
     ...(inReplyTo ? { inReplyTo, references } : {}),
+    ...(images.length ? { attachments: images.map((x) => x.attachment) } : {}),
   });
   const now = new Date();
+  const thumbs = images.map((x) => x.thumb).filter(Boolean);
   await pool.query(
-    `INSERT INTO mail_messages (thread_id, rfc_id, direction, from_email, to_email, subject, body, sent_by, sent_at)
-     VALUES ($1, $2, 'out', $3, $4, $5, $6, $7, $8) ON CONFLICT (rfc_id) DO NOTHING`,
-    [threadId, info.messageId || null, OWN(), to, subject, body, sentBy, now],
+    `INSERT INTO mail_messages (thread_id, rfc_id, direction, from_email, to_email, subject, body, attachments, images, sent_by, sent_at)
+     VALUES ($1, $2, 'out', $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING`,
+    [threadId, info.messageId || null, OWN(), to, subject, body, images.length, thumbs.length ? JSON.stringify(thumbs) : null, sentBy, now],
   );
+  const preview = snippet(body) || `📷 ${images.length} foto${images.length === 1 ? "" : "s"}`;
   await pool.query(
     `UPDATE mail_threads SET last_at = $2, last_snippet = $3, last_direction = 'out', unread = 0 WHERE id = $1`,
-    [threadId, now, snippet(body)],
+    [threadId, now, preview],
   );
 }
 
 // Responde en el mismo hilo (Re: asunto, In-Reply-To / References).
-async function replyTo(t, body, sentBy) {
+async function replyTo(t, body, sentBy, images = []) {
   const refs = await pool.query(
     `SELECT rfc_id FROM mail_messages WHERE thread_id = $1 AND rfc_id IS NOT NULL ORDER BY sent_at`,
     [t.id],
@@ -392,19 +415,21 @@ async function replyTo(t, body, sentBy) {
   const base = String(t.subject || "Nature Tours La Fortuna").replace(/^\s*((re|fwd?|rv)\s*:\s*)+/i, "");
   await sendAndStore({
     threadId: t.id, to: t.contact_email, subject: `Re: ${base}`, body,
-    inReplyTo: ids[ids.length - 1], references: ids.slice(-10).join(" "), sentBy,
+    inReplyTo: ids[ids.length - 1], references: ids.slice(-10).join(" "), sentBy, images,
   });
 }
 
 // POST /api/mail/threads/:id/reply  { body }
 export async function replyThread(req, res) {
   const body = String(req.body?.body || "").trim();
-  if (!body) return res.status(400).json({ ok: false, message: "Escribe el mensaje" });
+  let images;
+  try { images = parseImages(req.body?.images); } catch (e) { return res.status(400).json({ ok: false, message: e.message }); }
+  if (!body && !images.length) return res.status(400).json({ ok: false, message: "Escribe el mensaje" });
   if (body.length > 10000) return res.status(400).json({ ok: false, message: "Mensaje muy largo" });
   try {
     const t = await threadSummary(req.params.id);
     if (!t) return res.status(404).json({ ok: false, message: "No existe" });
-    await replyTo(t, body, req.guide.name);
+    await replyTo(t, body, req.guide.name, images);
     return res.json({ ok: true });
   } catch (err) {
     console.error("replyThread error:", err);
@@ -417,7 +442,9 @@ export async function replyThread(req, res) {
 export async function composeMail(req, res) {
   const body = String(req.body?.body || "").trim();
   const subject = String(req.body?.subject || "").trim().slice(0, 300) || "Nature Tours La Fortuna";
-  if (!body) return res.status(400).json({ ok: false, message: "Escribe el mensaje" });
+  let images;
+  try { images = parseImages(req.body?.images); } catch (e) { return res.status(400).json({ ok: false, message: e.message }); }
+  if (!body && !images.length) return res.status(400).json({ ok: false, message: "Escribe el mensaje" });
   try {
     let bookingId = req.body?.bookingId || null;
     let to = parseAddress(req.body?.to || "").email;
@@ -440,7 +467,7 @@ export async function composeMail(req, res) {
     if (threadId) {
       // Ya hay conversación con este correo: se responde ahí mismo.
       if (bookingId) await pool.query(`UPDATE mail_threads SET booking_id = COALESCE(booking_id, $2) WHERE id = $1`, [threadId, bookingId]);
-      await replyTo(await threadSummary(threadId), body, req.guide.name);
+      await replyTo(await threadSummary(threadId), body, req.guide.name, images);
       return res.json({ ok: true, threadId });
     }
     threadId = (
@@ -450,7 +477,7 @@ export async function composeMail(req, res) {
         [subject, to, name, bookingId],
       )
     ).rows[0].id;
-    await sendAndStore({ threadId, to, subject, body, sentBy: req.guide.name });
+    await sendAndStore({ threadId, to, subject, body, sentBy: req.guide.name, images });
     return res.json({ ok: true, threadId });
   } catch (err) {
     console.error("composeMail error:", err);

@@ -39,6 +39,8 @@ app.set("trust proxy", 1);
 
 app.use(helmet());
 app.use(cookieParser());
+// Mensajes: lotes de correos desde Gmail y fotos adjuntas (más que los 100 KB por defecto).
+app.use("/api/mail", express.json({ limit: "20mb" }));
 app.use(express.json());
 
 // CORS
@@ -276,10 +278,13 @@ const startupMigrations = [
      subject text,
      body text NOT NULL DEFAULT '',
      attachments integer NOT NULL DEFAULT 0,
+     images jsonb,
      sent_by text,
      sent_at timestamptz NOT NULL DEFAULT now(),
      created_at timestamptz NOT NULL DEFAULT now()
    )`,
+  // Miniaturas de las fotos enviadas desde la app (para verlas en el chat).
+  `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS images jsonb`,
   `CREATE INDEX IF NOT EXISTS mail_messages_thread_idx ON mail_messages (thread_id, sent_at)`,
   // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
   `CREATE TABLE IF NOT EXISTS viator_payout_lines (

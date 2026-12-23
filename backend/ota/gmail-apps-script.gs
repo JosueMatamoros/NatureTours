@@ -124,18 +124,21 @@ function rellenarPrecios() {
  * descarta lo automático y no repite nada (dedup por Message-ID).
  *
  * Disparadores (reloj) → agregá un trigger de tiempo: `sincronizarMensajes`
- * cada 5 min. La primera vez trae los últimos 14 días.
+ * cada 1 minuto (así el aviso al celular llega ~1 min después del correo).
+ * Solo busca lo nuevo desde la última corrida, así que casi siempre termina en
+ * menos de un segundo. La primera vez trae los últimos 14 días.
  */
 function sincronizarMensajes() {
   var props = PropertiesService.getScriptProperties();
   var since = Number(props.getProperty("MAIL_SINCE") || 0) || (Date.now() - 14 * 24 * 3600 * 1000);
   var startedAt = Date.now();
-  var days = Math.max(1, Math.ceil((startedAt - since) / (24 * 3600 * 1000)) + 1);
+  // after:<segundos> = solo lo que llegó desde la última corrida (con 10 min de margen).
+  var afterSec = Math.floor((since - 10 * 60 * 1000) / 1000);
   var url = BACKEND_URL.replace(/\/api\/ota\/inbound$/, "/api/mail/inbound");
 
   // Sin reservas/pagos de las OTAs (ya los lee procesarOTA), sin promociones ni redes.
   var query =
-    "newer_than:" + days + "d -in:spam -in:trash -category:promotions -category:social " +
+    "after:" + afterSec + " -in:spam -in:trash -category:promotions -category:social " +
     "-from:notification.getyourguide.com -from:t1.viator.com -from:finance@viator.com " +
     "-from:chargebacks@viator.com";
 
