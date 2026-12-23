@@ -8,6 +8,7 @@
 // tomar un tour pasado.
 import { DateTime } from "luxon";
 import { pool } from "../db.js";
+import { purgeExpiredAlbums } from "../controllers/albums.controller.js";
 
 // Una vez al día, a las 12:05 am de Costa Rica (solo cierra días anteriores, así
 // que correrlo más seguido no hace nada nuevo y no deja dormir a Neon).
@@ -34,6 +35,8 @@ export async function closePastSlots() {
         AND coalesce((SELECT max(sent_at) FROM mail_messages mm WHERE mm.thread_id = t.id), t.last_at) < now() - interval '30 days'`,
   );
   if (m.rowCount) console.log(`[mensajes] ${m.rowCount} conversación(es) de hace más de 30 días borrada(s)`);
+  // Fotos del tour: se borran a los 3 días (archivos en R2 y filas).
+  await purgeExpiredAlbums().catch((e) => console.error("[fotos]", e.message));
   return { confirmed: c.rowCount, offersClosed: o.rowCount, mailDeleted: m.rowCount };
 }
 

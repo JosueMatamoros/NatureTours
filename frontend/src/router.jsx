@@ -37,6 +37,7 @@ const SpecialLinksAdminPage = lazy(() => import("./pages/SpecialLinksAdminPage")
 const FinanzasPage = lazy(() => import("./pages/FinanzasPage"));
 const CaballosPage = lazy(() => import("./pages/CaballosPage"));
 const MensajesPage = lazy(() => import("./pages/MensajesPage"));
+const FotosPage = lazy(() => import("./pages/FotosPage"));
 
 function PageLoader() {
   return (
@@ -235,6 +236,9 @@ const router = createBrowserRouter([
           </LazyPage>
         ),
       },
+
+      // Fotos del tour: álbum de un horario (QR del guía / link del correo).
+      { path: "/fotos/:token", element: <LazyPage><FotosPage /></LazyPage> },
 
       // Mensajes: bandeja de correo con clientes (solo con permiso).
       {

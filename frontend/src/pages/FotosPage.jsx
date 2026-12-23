@@ -1,0 +1,331 @@
+// Fotos del tour (/fotos/:token): la abren los clientes con el QR del guía o
+// con el link del correo. Escogen su grupo, ven, suben, guardan y borran fotos.
+// Se borra todo a los 3 días.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+import { FiCamera, FiCheck, FiChevronLeft, FiChevronRight, FiDownload, FiLock, FiTrash2, FiUsers, FiX } from "react-icons/fi";
+import { deleteAlbumPhoto, getAlbum, uploadAlbumPhotos } from "../../services/albums.api";
+import { getGuideToken } from "../../services/guide.api";
+
+const ES = typeof navigator !== "undefined" && /^es\b/i.test(navigator.language || "");
+const L = ES ? {
+  title: "Fotos de tu tour", privacy: "Solo las ven las personas de este tour. Se borran el", who: "¿De qué grupo eres?",
+  whoNote: "Así sabemos quién subió cada foto.", skip: "Prefiero no decir", guide: "Soy el guía",
+  add: "Subir fotos", uploading: (d, t) => `Subiendo ${d} de ${t}…`, empty: "Todavía no hay fotos",
+  emptyNote: "Toca «Subir fotos» para compartir las tuyas con el grupo.", saveAll: (n) => `Guardar todas (${n})`,
+  preparing: (d, t) => `Preparando ${d} de ${t}…`, ready: (n) => `Guardar ${n} fotos`, save: "Guardar",
+  del: "Borrar", delAsk: "¿Borrar esta foto para todos?", yes: "Sí, borrar", no: "Cancelar", by: "Subida por",
+  gone: "Este álbum ya se borró", goneNote: "Las fotos se guardan solo 3 días después del tour.",
+  notFound: "No encontramos este álbum", failed: (n) => `${n} foto(s) no se pudieron subir`, change: "Cambiar",
+  locale: "es-CR", people: (n) => `${n} persona${n === 1 ? "" : "s"}`,
+} : {
+  title: "Your tour photos", privacy: "Only people on this tour can see them. They're deleted on", who: "Which group are you with?",
+  whoNote: "So we know who shared each photo.", skip: "Rather not say", guide: "I'm the guide",
+  add: "Add photos", uploading: (d, t) => `Uploading ${d} of ${t}…`, empty: "No photos yet",
+  emptyNote: "Tap “Add photos” to share yours with the group.", saveAll: (n) => `Save all (${n})`,
+  preparing: (d, t) => `Preparing ${d} of ${t}…`, ready: (n) => `Save ${n} photos`, save: "Save",
+  del: "Delete", delAsk: "Delete this photo for everyone?", yes: "Yes, delete", no: "Cancel", by: "Shared by",
+  gone: "This album has been deleted", goneNote: "Photos are kept for 3 days after the tour.",
+  notFound: "We couldn't find this album", failed: (n) => `${n} photo(s) couldn't be uploaded`, change: "Change",
+  locale: "en-US", people: (n) => `${n} ${n === 1 ? "person" : "people"}`,
+};
+
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
+};
+const fmtDay = (ymd) => new Date(`${ymd}T12:00:00`).toLocaleDateString(L.locale, { weekday: "long", day: "numeric", month: "long" });
+const fmtTime = (hm) => new Date(`2000-01-01T${hm}:00`).toLocaleTimeString(L.locale, { hour: "numeric", minute: "2-digit" });
+
+// Descarga las fotos como archivos; en el celular se guardan con "Compartir"
+// (la hoja del sistema permite "Guardar imagen" en la galería).
+async function toFiles(photos, onStep) {
+  const out = [];
+  for (let i = 0; i < photos.length; i++) {
+    const b = await (await fetch(photos[i].download, { cache: "no-store" })).blob();
+    out.push(new File([b], `nature-tours-${String(i + 1).padStart(3, "0")}.jpg`, { type: "image/jpeg" }));
+    onStep?.(i + 1, photos.length);
+  }
+  return out;
+}
+async function saveFiles(files, photos) {
+  if (navigator.canShare?.({ files })) {
+    try { await navigator.share({ files }); return; } catch (e) { if (e?.name === "AbortError") return; }
+  }
+  photos.forEach((p, i) => setTimeout(() => {
+    const a = document.createElement("a");
+    a.href = p.download; a.rel = "noreferrer"; document.body.appendChild(a); a.click(); a.remove();
+  }, i * 400));
+}
+
+export default function FotosPage() {
+  const { token } = useParams();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const isGuide = !!getGuideToken();
+  const byKey = `nt_album_by_${token}`;
+  const [by, setBy] = useState(() => store.get(byKey) ?? (isGuide ? "Guía" : null));
+  const [up, setUp] = useState(null); // { done, total }
+  const [notice, setNotice] = useState("");
+  const [viewer, setViewer] = useState(null); // índice abierto
+  const [bulk, setBulk] = useState(null); // { done, total, files }
+  const fileRef = useRef(null);
+
+  const load = useCallback(() => getAlbum(token).then(setData).catch((e) => setError(e)), [token]);
+  useEffect(() => { load(); }, [load]);
+  // Se refresca cada 20 s (fotos que van subiendo los demás).
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === "visible" && !up) load(); }, 20000);
+    return () => clearInterval(t);
+  }, [load, up]);
+
+  const photos = useMemo(() => data?.photos || [], [data]);
+  const a = data?.album;
+
+  function pickGroup(name) {
+    store.set(byKey, name);
+    setBy(name);
+  }
+
+  async function onFiles(list) {
+    if (!list.length) return;
+    setNotice("");
+    try {
+      const r = await uploadAlbumPhotos(token, list, by || null, (done, total) => setUp({ done, total }));
+      if (r.failed) setNotice(L.failed(r.failed));
+    } catch (e) { setNotice(e.message); }
+    setUp(null);
+    load();
+  }
+
+  async function prepareAll() {
+    setBulk({ done: 0, total: photos.length, files: null });
+    try {
+      const files = await toFiles(photos, (done, total) => setBulk((b) => ({ ...b, done, total })));
+      setBulk({ done: files.length, total: files.length, files });
+    } catch { setBulk(null); setNotice("Error"); }
+  }
+
+  if (error) {
+    const gone = error.status === 410;
+    return (
+      <Screen>
+        <div className="mt-24 text-center">
+          <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-slate-100 text-slate-400"><FiCamera className="h-7 w-7" /></span>
+          <p className="mt-4 text-lg font-black text-slate-800">{gone ? L.gone : L.notFound}</p>
+          {gone && <p className="mt-1 text-sm text-slate-500">{L.goneNote}</p>}
+        </div>
+      </Screen>
+    );
+  }
+
+  if (a?.expired) {
+    return (
+      <Screen>
+        <div className="mt-24 text-center">
+          <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-slate-100 text-slate-400"><FiCamera className="h-7 w-7" /></span>
+          <p className="mt-4 text-lg font-black text-slate-800">{L.gone}</p>
+          <p className="mt-1 text-sm text-slate-500">{L.goneNote}</p>
+        </div>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <header className="pt-6 pb-4">
+        {isGuide && (
+          <button type="button" onClick={() => window.history.back()}
+            className="mb-3 inline-flex h-10 items-center gap-1 rounded-xl bg-white px-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 cursor-pointer">
+            <FiChevronLeft className="h-4 w-4" /> Volver
+          </button>
+        )}
+        <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Nature Tours La Fortuna</p>
+        <h1 className="mt-1 text-2xl font-black text-slate-900">{L.title}</h1>
+        {a ? (
+          <p className="mt-0.5 text-sm font-semibold capitalize text-slate-500">{a.tourName} · {fmtDay(a.date)} · {fmtTime(a.time)}</p>
+        ) : <div className="mt-1.5 h-4 w-56 animate-pulse rounded bg-slate-200" />}
+        {a && (
+          <p className="mt-3 flex items-start gap-2 rounded-2xl bg-emerald-50 px-3 py-2.5 text-xs leading-relaxed text-emerald-900">
+            <FiLock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{L.privacy} {new Date(a.expiresAt).toLocaleDateString(L.locale, { day: "numeric", month: "long" })}.</span>
+          </p>
+        )}
+      </header>
+
+      {/* ¿De qué grupo eres? (una sola vez) */}
+      {data && by == null && (
+        <section className="mb-5 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <p className="flex items-center gap-2 font-black text-slate-800"><FiUsers className="h-4 w-4 text-emerald-600" /> {L.who}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{L.whoNote}</p>
+          <div className="mt-3 grid gap-2">
+            {data.groups.map((g) => (
+              <button key={g.id} type="button" onClick={() => pickGroup(g.name)}
+                className="flex min-h-12 items-center justify-between rounded-2xl bg-slate-50 px-4 py-2.5 text-left ring-1 ring-slate-200 transition hover:bg-emerald-50 hover:ring-emerald-300 active:scale-[0.99] cursor-pointer">
+                <span className="font-bold text-slate-800">{g.name}</span>
+                <span className="text-xs font-semibold text-slate-500">{L.people(g.pax)}</span>
+              </button>
+            ))}
+            <button type="button" onClick={() => pickGroup("")}
+              className="min-h-11 rounded-2xl px-4 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50 cursor-pointer">{L.skip}</button>
+          </div>
+        </section>
+      )}
+      {by && (
+        <p className="-mt-1 mb-3 flex items-center gap-2 text-xs text-slate-500">
+          <FiCheck className="h-3.5 w-3.5 text-emerald-600" /> {by}
+          <button type="button" onClick={() => setBy(null)} className="font-semibold text-emerald-700 underline-offset-2 hover:underline cursor-pointer">{L.change}</button>
+        </p>
+      )}
+
+      {notice && <p role="alert" className="mb-3 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{notice}</p>}
+
+      {/* Galería */}
+      {!data ? (
+        <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 9 }, (_, i) => <div key={i} className="aspect-square animate-pulse rounded-xl bg-slate-200" />)}</div>
+      ) : photos.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+          <FiCamera className="mx-auto h-8 w-8 text-slate-300" />
+          <p className="mt-3 font-black text-slate-700">{L.empty}</p>
+          <p className="mt-1 text-sm text-slate-400">{L.emptyNote}</p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-1.5">
+            {photos.map((p, i) => (
+              <button key={p.id} type="button" onClick={() => setViewer(i)} aria-label={`Foto ${i + 1}`}
+                className="relative aspect-square overflow-hidden rounded-xl bg-slate-200 cursor-pointer">
+                <img src={p.thumb} alt="" loading="lazy" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+          <div className="mt-4">
+            {bulk?.files ? (
+              <button type="button" onClick={() => { saveFiles(bulk.files, photos); setBulk(null); }}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 font-bold text-white cursor-pointer">
+                <FiDownload className="h-5 w-5" /> {L.ready(bulk.files.length)}
+              </button>
+            ) : (
+              <button type="button" onClick={prepareAll} disabled={!!bulk}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white font-bold text-slate-800 ring-1 ring-slate-200 disabled:opacity-70 cursor-pointer">
+                <FiDownload className="h-5 w-5" /> {bulk ? L.preparing(bulk.done, bulk.total) : L.saveAll(photos.length)}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Subir fotos (abajo, siempre a mano) */}
+      {data && (
+        <div className="sticky bottom-0 -mx-4 mt-6 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
+          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
+            onChange={(e) => { onFiles([...(e.target.files || [])]); e.target.value = ""; }} />
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={!!up}
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-base font-black text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700 disabled:opacity-80 cursor-pointer">
+            {up ? (
+              <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> {L.uploading(up.done, up.total)}</>
+            ) : (
+              <><FiCamera className="h-5 w-5" /> {L.add}</>
+            )}
+          </button>
+        </div>
+      )}
+
+      {viewer != null && photos[viewer] && (
+        <Viewer key={photos[viewer].id} photos={photos} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)}
+          onDelete={async (p) => {
+            await deleteAlbumPhoto(token, p.id, by || null).catch((e) => setNotice(e.message));
+            setViewer(null);
+            load();
+          }} />
+      )}
+    </Screen>
+  );
+}
+
+function Screen({ children }) {
+  return (
+    <div className="min-h-dvh bg-slate-50 pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto max-w-2xl px-4">{children}</div>
+    </div>
+  );
+}
+
+// Foto en grande: deslizar con flechas, guardar y borrar.
+function Viewer({ photos, index, onIndex, onClose, onDelete }) {
+  const p = photos[index];
+  const [file, setFile] = useState(null);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const touch = useRef(null);
+
+  // Se descarga al abrir, así "Guardar" abre la hoja del sistema al instante.
+  useEffect(() => {
+    let alive = true;
+    fetch(p.download, { cache: "no-store" }).then((r) => r.blob()).then((b) => {
+      if (alive) setFile(new File([b], `nature-tours-${String(index + 1).padStart(3, "0")}.jpg`, { type: "image/jpeg" }));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [p.download, index]);
+
+  useEffect(() => {
+    const k = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight" && index < photos.length - 1) onIndex(index + 1);
+      if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [index, photos.length, onIndex, onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-modal="true">
+      <div className="flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 text-white">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full hover:bg-white/10 cursor-pointer"><FiX className="h-6 w-6" /></button>
+        <span className="text-sm font-semibold tabular-nums text-white/80">{index + 1} / {photos.length}</span>
+        <span className="w-11" />
+      </div>
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden"
+        onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => {
+          const dx = e.changedTouches[0].clientX - (touch.current ?? 0);
+          if (dx < -50 && index < photos.length - 1) onIndex(index + 1);
+          if (dx > 50 && index > 0) onIndex(index - 1);
+        }}>
+        <img src={p.full} alt={`Foto ${index + 1}`} className="max-h-full max-w-full object-contain" />
+        {index > 0 && (
+          <button type="button" onClick={() => onIndex(index - 1)} aria-label="Anterior"
+            className="absolute left-2 hidden h-11 w-11 place-items-center rounded-full bg-black/40 text-white sm:grid cursor-pointer"><FiChevronLeft className="h-6 w-6" /></button>
+        )}
+        {index < photos.length - 1 && (
+          <button type="button" onClick={() => onIndex(index + 1)} aria-label="Siguiente"
+            className="absolute right-2 hidden h-11 w-11 place-items-center rounded-full bg-black/40 text-white sm:grid cursor-pointer"><FiChevronRight className="h-6 w-6" /></button>
+        )}
+      </div>
+      <div className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+        {p.by && <p className="mb-2 text-center text-xs text-white/60">{L.by} {p.by}</p>}
+        {ask ? (
+          <div className="rounded-2xl bg-white/10 p-3 text-center">
+            <p className="mb-3 text-sm font-semibold text-white">{L.delAsk}</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setAsk(false)} className="h-12 flex-1 rounded-xl bg-white/15 font-bold text-white cursor-pointer">{L.no}</button>
+              <button type="button" disabled={busy} onClick={async () => { setBusy(true); await onDelete(p); }}
+                className="h-12 flex-1 rounded-xl bg-red-600 font-bold text-white disabled:opacity-60 cursor-pointer">{L.yes}</button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <button type="button" onClick={() => file && saveFiles([file], [p])} disabled={!file}
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white font-bold text-slate-900 disabled:opacity-60 cursor-pointer">
+              <FiDownload className="h-5 w-5" /> {L.save}
+            </button>
+            <button type="button" onClick={() => setAsk(true)} aria-label={L.del}
+              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-4 font-bold text-white cursor-pointer">
+              <FiTrash2 className="h-5 w-5" /> {L.del}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -198,3 +198,8 @@ export const mailAssist = (text, threadId) =>
 export const mailContact = (bookingId) => guideRequest(`/api/mail/contact/${bookingId}`);
 export const mailSaveContact = (bookingId, payload) =>
   guideRequest(`/api/mail/contact/${bookingId}`, { method: "PATCH", body: JSON.stringify(payload) });
+
+// Fotos del tour (álbum por horario).
+export const albumForSlot = (tourId, date, time) =>
+  guideRequest("/api/albums/slot", { method: "POST", body: JSON.stringify({ tourId, date, time }) });
+export const albumRestore = (token) => guideRequest(`/api/albums/${token}/restore`, { method: "POST" });

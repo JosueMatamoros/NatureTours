@@ -26,6 +26,7 @@ import gastosRoutes from "./gastos/routes.js";
 import financeRoutes from "./routes/finance.routes.js";
 import horsesRoutes from "./routes/horses.routes.js";
 import mailRoutes from "./routes/mail.routes.js";
+import albumsRoutes from "./routes/albums.routes.js";
 import { migrarGastos } from "./gastos/esquema.js";
 import { iniciarAvisosProgramados } from "./gastos/programados.js";
 import { pool } from "./db.js";
@@ -91,6 +92,7 @@ app.use("/api/gastos", gastosRoutes);
 app.use("/api/finance", financeRoutes);
 app.use("/api/horses", horsesRoutes);
 app.use("/api/mail", mailRoutes);
+app.use("/api/albums", albumsRoutes);
 
 const port = process.env.PORT || 4000;
 
@@ -293,6 +295,31 @@ const startupMigrations = [
   // Correos automáticos (recordatorio, reseña, confirmación…): en el chat solo una línea.
   `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS auto text`,
   `CREATE INDEX IF NOT EXISTS mail_messages_thread_idx ON mail_messages (thread_id, sent_at)`,
+  // Fotos del tour: un álbum por horario (QR en el teléfono del guía); las
+  // fotos viven en Cloudflare R2 y se borran a los 3 días.
+  `CREATE TABLE IF NOT EXISTS tour_albums (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     token text NOT NULL UNIQUE,
+     tour_id integer NOT NULL,
+     tour_date date NOT NULL,
+     start_time time NOT NULL,
+     expires_at timestamptz NOT NULL,
+     created_at timestamptz NOT NULL DEFAULT now(),
+     UNIQUE (tour_id, tour_date, start_time)
+   )`,
+  `CREATE TABLE IF NOT EXISTS album_photos (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     album_id uuid NOT NULL REFERENCES tour_albums(id) ON DELETE CASCADE,
+     key text NOT NULL UNIQUE,
+     thumb_key text NOT NULL,
+     width integer, height integer,
+     bytes bigint NOT NULL DEFAULT 0,
+     uploaded_by text,
+     deleted_at timestamptz,
+     deleted_by text,
+     created_at timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS album_photos_album_idx ON album_photos (album_id, created_at)`,
   // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
   `CREATE TABLE IF NOT EXISTS viator_payout_lines (
      pay_date date NOT NULL,

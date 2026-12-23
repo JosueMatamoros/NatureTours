@@ -55,6 +55,7 @@ import {
   mailUnread,
 } from "../../services/guide.api";
 import ContactSheet from "../components/mail/ContactSheet";
+import AlbumSheet, { PhotosBar } from "../components/albums/AlbumSheet";
 import { GuideAssignSheet, GuideChip } from "../components/guides/GuideAssign";
 
 const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -724,6 +725,7 @@ function GuideDay({ guide }) {
   // Mensajes (solo con permiso): conversaciones sin leer + hoja de contacto.
   const [mailCount, setMailCount] = useState(0);
   const [contactId, setContactId] = useState(null);
+  const [albumSlot, setAlbumSlot] = useState(null); // horario con la hoja de fotos abierta
   useEffect(() => {
     if (!guide.canMail) return undefined;
     const load = () => mailUnread().then((r) => setMailCount(r.unread || 0)).catch(() => {});
@@ -1146,7 +1148,12 @@ function GuideDay({ guide }) {
                 }
                 onReply={(accept) => handleReply(slot, accept)}
                 badge={<SlotReviewButton slot={slot} onReview={handleReview} readOnly={guide.isViewer} />}
-                footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
+                footer={(horseSlotOf(slot) || !guide.isViewer) ? (
+                  <>
+                    {horseSlotOf(slot) && <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} />}
+                    {!guide.isViewer && <PhotosBar onOpen={() => setAlbumSlot(slot)} />}
+                  </>
+                ) : null}
                 renderRow={(r) => (
                   <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} onContact={!guide.isViewer ? (x) => setContactId(x.id) : undefined} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
                 )}
@@ -1159,6 +1166,10 @@ function GuideDay({ guide }) {
         <SlotHorsesSheet slot={openHorseSlot} horses={horseDay.horses} onPick={openPick} onClose={() => setHorseSlotKey(null)} />
       )}
       {horsePicker}
+      {albumSlot && (
+        <AlbumSheet tourId={albumSlot.tourId} date={date} time={String(albumSlot.startTime).slice(0, 5)}
+          label={`${albumSlot.tourName} · ${formatClock(albumSlot.startTime)} · ${navLabel(date)}`} onClose={() => setAlbumSlot(null)} />
+      )}
       {contactId && <ContactSheet bookingId={contactId} canMail={guide.canMail} onClose={() => setContactId(null)} />}
     </div>
   );
