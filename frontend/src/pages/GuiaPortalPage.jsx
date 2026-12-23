@@ -283,6 +283,12 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, onConta
             {r.customer?.name || "Sin nombre"}
           </p>
           <SourceChip source={r.source} />
+          {onContact && (
+            <button type="button" onClick={() => onContact(r)}
+              className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-bold text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-100 cursor-pointer">
+              <FiMessageSquare className="h-3 w-3" /> Contactar
+            </button>
+          )}
           {r.tourLanguage === "es" && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-700">Español</span>}
           {flash && (
             <span className="nt-pop rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
@@ -296,12 +302,6 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, onConta
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500">{bookingId}</span>
           <PayChip r={r} />
-          {onContact && (
-            <button type="button" onClick={() => onContact(r)}
-              className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-bold text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-100 cursor-pointer">
-              <FiMessageSquare className="h-3 w-3" /> Contactar
-            </button>
-          )}
         </div>
         {r.customer?.phone && (
           <a href={`tel:${r.customer.phone}`} className="mt-0.5 block text-sm font-medium text-blue-600">
