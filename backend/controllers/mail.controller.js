@@ -66,6 +66,74 @@ export async function findBookingFor(email) {
   return q.rows[0]?.id || null;
 }
 
+// ─── Unir chats sin reserva cuando la reserva llega después ─────────────────
+// Ej.: alguien pregunta por correo y luego reserva (web o GetYourGuide/Viator).
+// Se busca la reserva por el correo o, si no, por el nombre exacto (una sola
+// coincidencia, reservada después del primer mensaje). Si esa reserva ya tiene
+// su propio chat, se juntan en uno.
+async function bookingByName(name, since) {
+  const n = String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (n.split(" ").length < 2) return null; // con solo un nombre es muy fácil equivocarse
+  const q = await pool.query(
+    `SELECT b.id FROM bookings b
+     LEFT JOIN LATERAL (
+       SELECT c.name FROM payments p JOIN customers c ON c.id = p.customer_id
+       WHERE p.booking_id = b.id ORDER BY p.created_at DESC LIMIT 1
+     ) pc ON true
+     WHERE b.status = 'paid' AND b.created_at >= $2::timestamptz - interval '1 day'
+       AND lower(regexp_replace(trim(CASE WHEN b.source = 'web' THEN pc.name ELSE b.manual_name END), '\s+', ' ', 'g')) = $1
+     LIMIT 2`,
+    [n, since],
+  );
+  return q.rowCount === 1 ? q.rows[0].id : null;
+}
+
+async function mergeThreads(fromId, intoId) {
+  await pool.query(`UPDATE mail_messages SET thread_id = $2 WHERE thread_id = $1`, [fromId, intoId]);
+  await pool.query(`UPDATE mail_gmail_threads SET thread_id = $2 WHERE thread_id = $1`, [fromId, intoId]);
+  await pool.query(
+    `UPDATE mail_threads t SET
+       flagged = t.flagged OR f.flagged,
+       unread = GREATEST(t.unread, f.unread),
+       created_at = LEAST(t.created_at, f.created_at)
+     FROM mail_threads f WHERE t.id = $2 AND f.id = $1`,
+    [fromId, intoId],
+  );
+  // Último mensaje (sin contar automáticos) de la conversación unida.
+  await pool.query(
+    `UPDATE mail_threads t SET last_at = l.sent_at, last_direction = l.direction,
+       last_snippet = left(regexp_replace(coalesce(l.body, ''), '\s+', ' ', 'g'), 160)
+     FROM (SELECT sent_at, direction, body FROM mail_messages
+           WHERE thread_id = $1 AND auto IS NULL ORDER BY sent_at DESC LIMIT 1) l
+     WHERE t.id = $1`,
+    [intoId],
+  );
+  await pool.query(`DELETE FROM mail_threads WHERE id = $1`, [fromId]);
+}
+
+let lastLinkRun = 0;
+export async function linkOrphanThreads({ force = false } = {}) {
+  if (!force && Date.now() - lastLinkRun < 60 * 1000) return 0;
+  lastLinkRun = Date.now();
+  const r = await pool.query(
+    `SELECT id, contact_email, contact_name,
+            coalesce((SELECT min(sent_at) FROM mail_messages m WHERE m.thread_id = mail_threads.id), created_at) AS created_at
+     FROM mail_threads
+     WHERE booking_id IS NULL AND last_at > now() - interval '45 days' LIMIT 50`,
+  );
+  let linked = 0;
+  for (const t of r.rows) {
+    const bookingId = (await findBookingFor(t.contact_email)) || (await bookingByName(t.contact_name, t.created_at));
+    if (!bookingId) continue;
+    const other = await pool.query(`SELECT id FROM mail_threads WHERE booking_id = $1 AND id <> $2 ORDER BY last_at DESC LIMIT 1`, [bookingId, t.id]);
+    if (other.rowCount) await mergeThreads(t.id, other.rows[0].id);
+    else await pool.query(`UPDATE mail_threads SET booking_id = $2 WHERE id = $1`, [t.id, bookingId]);
+    linked++;
+  }
+  if (linked) console.log(`[mensajes] ${linked} chat(s) sin reserva unido(s) a su reserva`);
+  return linked;
+}
+
 // Contacto de una reserva (nombre, correo, teléfono), sea web, manual u OTA.
 async function bookingContact(bookingId) {
   const q = await pool.query(
@@ -284,6 +352,7 @@ export async function mailInbound(req, res) {
       result.skipped++;
     }
   }
+  linkOrphanThreads({ force: true }).catch((e) => console.error("linkOrphanThreads:", e.message));
   return res.json({ ok: true, ...result });
 }
 
@@ -305,6 +374,8 @@ export function autoKind(subject) {
 // GET /api/mail/threads?q=
 export async function listThreads(req, res) {
   const q = String(req.query.q || "").trim();
+  // Une chats sin reserva (como mucho una vez por minuto; no frena la lista).
+  linkOrphanThreads().catch((e) => console.error("linkOrphanThreads:", e.message));
   try {
     const r = await pool.query(
       `SELECT t.id, t.subject, t.contact_email, t.contact_name, t.booking_id, t.last_at,

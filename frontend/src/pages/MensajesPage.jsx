@@ -77,20 +77,30 @@ function BackButton({ onClick }) {
 }
 
 // ─── Lista ────────────────────────────────────────────────────────────────────
+// Lo último que se cargó: al volver de un chat la lista sale al instante y se
+// actualiza por detrás (sin pantalla de carga).
+const cache = { inbox: null, threads: new Map() };
+
 function Inbox({ onOpen, onNew, onBack }) {
   const [q, setQ] = useState("");
-  const [state, setState] = useState({ term: null, threads: [] });
+  const [state, setState] = useState(() => cache.inbox || { term: null, threads: [] });
   const term = q.trim();
 
   useEffect(() => {
     let alive = true;
     const t = setTimeout(() => {
       mailThreads(term)
-        .then((r) => { if (alive) setState({ term, threads: r.threads || [] }); })
-        .catch(() => { if (alive) setState({ term, threads: [] }); });
+        .then((r) => {
+          if (!alive) return;
+          const next = { term, threads: r.threads || [] };
+          if (!term) cache.inbox = next;
+          setState(next);
+        })
+        .catch(() => { if (alive) setState((s) => (s.term === term ? s : { term, threads: [] })); });
     }, term ? 250 : 0);
     return () => { alive = false; clearTimeout(t); };
   }, [term]);
+  useEffect(() => { if (!term && state.term === "") cache.inbox = state; }, [state, term]);
 
   const loading = state.term !== term;
   const [hint, setHint] = useState("");
@@ -195,7 +205,7 @@ function Inbox({ onOpen, onNew, onBack }) {
 // Con `id`: conversación existente. Con `bookingId` (desde "Contactar" en una
 // reserva sin conversación): chat vacío; el primer mensaje la crea.
 function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => (id && cache.threads.get(id)) || null);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const [photos, setPhotos] = useState([]);
@@ -214,7 +224,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   }
 
   const load = useCallback(() => {
-    if (id) return mailThread(id).then(setData).catch((e) => setError(e.message));
+    if (id) return mailThread(id).then((r) => { cache.threads.set(id, r); setData(r); }).catch((e) => setError(e.message));
     return mailContact(bookingId)
       .then((r) => {
         if (r.threadId) { onOpened(r.threadId); return; }
