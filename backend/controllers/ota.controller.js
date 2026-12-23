@@ -77,7 +77,7 @@ export async function otaInbound(req, res) {
       const delta = parsed.added - parsed.removed;
       // Al quitar personas, primero adultos (dejando al menos 1) y luego niños.
       // Deja un comentario en la reserva con lo que había antes, p. ej.
-      // "✏️ Cambio: 8:00 AM → 12:00 PM" / "✏️ Cambio: 6 → 2 personas".
+      // "✏️ Cambio: 24 dic 8:00 AM → 24 dic 12:00 PM" / "✏️ Cambio: 6 → 2 personas".
       // En el SET, b.* son los valores viejos: sirven para armar la nota.
       const MES = `(ARRAY['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'])`;
       const DIA = (d) => `extract(day FROM ${d})::int || ' ' || ${MES}[extract(month FROM ${d})::int]`;
@@ -93,10 +93,10 @@ export async function otaInbound(req, res) {
            -- (solo corre en UPDATE OF tour_id, guests).
            guests = GREATEST(b.adults + b.children + $4, 1),
            guest_notes = concat_ws(E'\\n', NULLIF(b.guest_notes, ''), '✏️ Cambio: ' || NULLIF(concat_ws(', ',
-             CASE WHEN COALESCE($2::date, b.tour_date) <> b.tour_date
-                  THEN ${DIA('b.tour_date')} || ' → ' || ${DIA('$2::date')} END,
-             CASE WHEN COALESCE($3::time, b.start_time) <> b.start_time
-                  THEN ${HORA('b.start_time')} || ' → ' || ${HORA('$3::time')} END,
+             -- Día y hora juntos: "24 dic 8:00 AM → 25 dic 3:00 PM".
+             CASE WHEN COALESCE($2::date, b.tour_date) <> b.tour_date OR COALESCE($3::time, b.start_time) <> b.start_time
+                  THEN ${DIA('b.tour_date')} || ' ' || ${HORA('b.start_time')} || ' → '
+                    || ${DIA('COALESCE($2::date, b.tour_date)')} || ' ' || ${HORA('COALESCE($3::time, b.start_time)')} END,
              CASE WHEN $4 <> 0 THEN (b.adults + b.children) || ' → '
                   || GREATEST(b.adults + b.children + $4, 1) || ' personas' END), '')),
            updated_at = now()
