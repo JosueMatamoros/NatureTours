@@ -1150,7 +1150,7 @@ function GuideDay({ guide }) {
                 footer={
                   <SlotActions horseSlot={horseSlotOf(slot)} onHorses={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)}
                     slot={slot} onReview={handleReview} readOnly={guide.isViewer}
-                    onPhotos={!guide.isViewer ? () => setAlbumSlot(slot) : null} />
+                    onPhotos={!guide.isViewer ? () => setAlbumSlot(slot) : null} date={date} today={today} />
                 }
                 renderRow={(r) => (
                   <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} onContact={!guide.isViewer ? (x) => setContactId(x.id) : undefined} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />

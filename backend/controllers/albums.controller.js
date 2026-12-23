@@ -108,6 +108,14 @@ export async function openSlotAlbum(req, res) {
     return res.status(400).json({ ok: false, message: "Falta el horario" });
   }
   try {
+    // Solo tours de hoy hacia atrás y mientras el álbum siga vivo (hasta 3 días después).
+    const w = await pool.query(
+      `SELECT $1::date > (now() AT TIME ZONE 'America/Costa_Rica')::date AS future,
+              ($1::date + $2::time + interval '${KEEP_DAYS} days') <= (now() AT TIME ZONE 'America/Costa_Rica') AS gone`,
+      [date, time.slice(0, 5)],
+    );
+    if (w.rows[0].future) return res.status(400).json({ ok: false, message: "El álbum se abre el día del tour" });
+    if (w.rows[0].gone) return res.status(410).json({ ok: false, message: "El álbum de este tour ya no está activo" });
     const a = await albumForSlot(tourId, date, time.slice(0, 5));
     const c = await pool.query(
       `SELECT count(*) FILTER (WHERE deleted_at IS NULL)::int AS photos, count(*) FILTER (WHERE deleted_at IS NOT NULL)::int AS deleted

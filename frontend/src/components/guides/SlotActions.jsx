@@ -12,11 +12,12 @@ function Tile({ onClick, icon, label, sub, tone, disabled = false, active = fals
     horseDone: { ic: "bg-emerald-600", soft: "text-emerald-700" },
     review: { ic: active ? "bg-amber-400" : "bg-slate-200", soft: active ? "text-amber-700" : "text-slate-500" },
     photos: { ic: "bg-sky-500", soft: "text-sky-700" },
+    photosOff: { ic: "bg-slate-200", soft: "text-slate-400" },
   }[tone];
   const inner = (
     <>
       <span className={`grid h-9 w-9 place-items-center rounded-2xl text-white shadow-sm ${T.ic}`}>
-        {React.createElement(icon, { className: `h-[18px] w-[18px] ${tone === "review" && !active ? "text-slate-500" : ""} ${tone === "review" && active ? "fill-white" : ""}` })}
+        {React.createElement(icon, { className: `h-[18px] w-[18px] ${(tone === "review" && !active) || tone === "photosOff" ? "text-slate-400" : ""} ${tone === "review" && active ? "fill-white" : ""}` })}
       </span>
       <span className="mt-1.5 text-[13px] font-black leading-tight text-slate-800">{label}</span>
       <span className={`text-[11px] font-bold leading-tight ${T.soft}`}>{sub}</span>
@@ -83,7 +84,7 @@ function ReviewSheet({ rows, onReview, onClose }) {
   );
 }
 
-export function SlotActions({ horseSlot, onHorses, slot, onReview, readOnly, onPhotos }) {
+export function SlotActions({ horseSlot, onHorses, slot, onReview, readOnly, onPhotos, date, today }) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const tiles = [];
   if (horseSlot) {
@@ -106,7 +107,17 @@ export function SlotActions({ horseSlot, onHorses, slot, onReview, readOnly, onP
         onClick={() => setReviewOpen(true)} />,
     );
   }
-  if (onPhotos) tiles.push(<Tile key="f" onClick={onPhotos} icon={FiCamera} label="Fotos" sub="QR" tone="photos" />);
+  if (onPhotos) {
+    // Futuro: aún no se abre (evita equivocaciones). Viejo: el álbum dura hasta 3 días
+    // después del tour; del 4.º día en adelante sale inactivo.
+    const daysAgo = date && today ? Math.round((Date.parse(today) - Date.parse(date)) / 86400000) : 0;
+    const future = daysAgo < 0;
+    const gone = daysAgo > 3 || (daysAgo === 3 && `${today}T${new Date().toTimeString().slice(0, 5)}` >= `${today}T${String(slot.startTime).slice(0, 5)}`);
+    tiles.push(
+      <Tile key="f" onClick={onPhotos} icon={FiCamera} label="Fotos" tone={future || gone ? "photosOff" : "photos"}
+        sub={future ? "El día del tour" : gone ? "Inactivo" : "QR"} disabled={future || gone} />,
+    );
+  }
   if (!tiles.length) return null;
   return (
     <>
