@@ -10,8 +10,8 @@ import { albumForSlot, albumRestore } from "../../../services/guide.api";
 export function PhotosChip({ onOpen }) {
   return (
     <button type="button" onClick={onOpen} aria-label="Fotos del tour (QR)"
-      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-sky-50 px-3 text-sm font-bold text-sky-700 ring-1 ring-sky-200 transition hover:bg-sky-100 active:scale-95 cursor-pointer">
-      <FiCamera className="h-4 w-4" /> Fotos
+      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 ring-1 ring-sky-200 transition hover:bg-sky-100 active:scale-95 cursor-pointer">
+      <FiCamera className="h-3.5 w-3.5" /> Fotos
     </button>
   );
 }
