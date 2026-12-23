@@ -3,17 +3,15 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
-import { FiCamera, FiChevronRight, FiCopy, FiRotateCcw, FiShare2, FiX } from "react-icons/fi";
+import { FiCamera, FiCopy, FiRotateCcw, FiShare2, FiX } from "react-icons/fi";
 import { albumForSlot, albumRestore } from "../../../services/guide.api";
 
-export function PhotosBar({ onOpen }) {
+// Versión chica, en la línea del guía (a la derecha).
+export function PhotosChip({ onOpen }) {
   return (
-    <button type="button" onClick={onOpen}
-      className="flex w-full items-center gap-3 border-t border-sky-100 bg-sky-50 px-4 py-3 text-left transition hover:bg-sky-100 cursor-pointer">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-sky-600 text-white"><FiCamera className="h-5 w-5" /></span>
-      <span className="flex-1 text-sm font-black text-slate-800">Fotos del tour</span>
-      <span className="text-xs font-semibold text-sky-700">QR</span>
-      <FiChevronRight className="h-5 w-5 text-slate-400" />
+    <button type="button" onClick={onOpen} aria-label="Fotos del tour (QR)"
+      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-sky-50 px-3 text-sm font-bold text-sky-700 ring-1 ring-sky-200 transition hover:bg-sky-100 active:scale-95 cursor-pointer">
+      <FiCamera className="h-4 w-4" /> Fotos
     </button>
   );
 }

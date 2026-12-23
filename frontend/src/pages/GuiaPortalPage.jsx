@@ -55,7 +55,7 @@ import {
   mailUnread,
 } from "../../services/guide.api";
 import ContactSheet from "../components/mail/ContactSheet";
-import AlbumSheet, { PhotosBar } from "../components/albums/AlbumSheet";
+import AlbumSheet, { PhotosChip } from "../components/albums/AlbumSheet";
 import { GuideAssignSheet, GuideChip } from "../components/guides/GuideAssign";
 
 const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -1138,22 +1138,21 @@ function GuideDay({ guide }) {
                 slot={slot}
                 guide={guide}
                 header={
-                  <>
-                    {guide.isSupervisor ? (
-                      <SlotGuidePicker slot={slot} date={date} allGuides={allGuides} onChanged={(gid, on) => patchSlotGuides(slot, gid, on)} onReload={() => loadDay(date, true)} />
-                    ) : slot.guides && slot.guides.length > 0 ? (
-                      <GuideChip guides={[]} assigned={slot.guides} offer={null} onClick={() => {}} />
-                    ) : null}
-                  </>
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      {guide.isSupervisor ? (
+                        <SlotGuidePicker slot={slot} date={date} allGuides={allGuides} onChanged={(gid, on) => patchSlotGuides(slot, gid, on)} onReload={() => loadDay(date, true)} />
+                      ) : slot.guides && slot.guides.length > 0 ? (
+                        <GuideChip guides={[]} assigned={slot.guides} offer={null} onClick={() => {}} />
+                      ) : null}
+                    </div>
+                    {/* Fotos del tour (QR), a la derecha del guía */}
+                    {!guide.isViewer && <PhotosChip onOpen={() => setAlbumSlot(slot)} />}
+                  </div>
                 }
                 onReply={(accept) => handleReply(slot, accept)}
                 badge={<SlotReviewButton slot={slot} onReview={handleReview} readOnly={guide.isViewer} />}
-                footer={(horseSlotOf(slot) || !guide.isViewer) ? (
-                  <>
-                    {horseSlotOf(slot) && <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} />}
-                    {!guide.isViewer && <PhotosBar onOpen={() => setAlbumSlot(slot)} />}
-                  </>
-                ) : null}
+                footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
                 renderRow={(r) => (
                   <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} onContact={!guide.isViewer ? (x) => setContactId(x.id) : undefined} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
                 )}
