@@ -5,7 +5,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiArrowLeft, FiEdit, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX } from "react-icons/fi";
 import SourceChip from "../components/SourceChip";
-import { guideMe, mailCompose, mailReply, mailThread, mailThreads } from "../../services/guide.api";
+import { guideMe, mailCompose, mailContact, mailReply, mailThread, mailThreads } from "../../services/guide.api";
+
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
 const dayLabel = (ymd) => { const [, m, d] = ymd.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
@@ -160,7 +162,9 @@ function Inbox({ onOpen, onNew, onBack }) {
 }
 
 // ─── Conversación ─────────────────────────────────────────────────────────────
-function Conversation({ id, onBack, onGoBooking }) {
+// Con `id`: conversación existente. Con `bookingId` (desde "Contactar" en una
+// reserva sin conversación): chat vacío; el primer mensaje la crea.
+function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
@@ -179,7 +183,17 @@ function Conversation({ id, onBack, onGoBooking }) {
     } catch (e) { setError(e.message); }
   }
 
-  const load = useCallback(() => mailThread(id).then(setData).catch((e) => setError(e.message)), [id]);
+  const load = useCallback(() => {
+    if (id) return mailThread(id).then(setData).catch((e) => setError(e.message));
+    return mailContact(bookingId)
+      .then((r) => {
+        if (r.threadId) { onOpened(r.threadId); return; }
+        const c = r.contact;
+        if (!c.email) { setError("Este cliente no tiene correo. Agrégalo en \"Contactar\" de su reserva."); }
+        setData({ thread: { name: c.name, email: c.email, booking: c }, messages: [] });
+      })
+      .catch((e) => setError(e.message));
+  }, [id, bookingId, onOpened]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [data]);
 
@@ -188,6 +202,14 @@ function Conversation({ id, onBack, onGoBooking }) {
     if ((!body && !photos.length) || sending) return;
     setSending(true); setError("");
     try {
+      if (!id) {
+        const b = data?.thread?.booking;
+        const [, mo, d] = String(b?.date || "").split("-").map(Number);
+        const subject = b?.date ? `Your tour with Nature Tours La Fortuna – ${MONTHS_EN[mo - 1]} ${d}` : "Nature Tours La Fortuna";
+        const r = await mailCompose({ bookingId, subject, body, images: photos });
+        onOpened(r.threadId);
+        return;
+      }
       await mailReply(id, body, photos);
       setText("");
       setPhotos([]);
@@ -223,6 +245,13 @@ function Conversation({ id, onBack, onGoBooking }) {
 
       <div className="flex-1 space-y-3 py-4">
         {!data && !error && [0, 1].map((i) => <div key={i} className={`h-20 w-3/4 animate-pulse rounded-2xl bg-slate-200/70 ${i ? "ml-auto" : ""}`} />)}
+        {data && data.messages.length === 0 && data.thread.email && (
+          <div className="px-6 py-10 text-center">
+            <span className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-600"><FiMail className="h-6 w-6" /></span>
+            <p className="font-semibold text-slate-700">Escríbele a {data.thread.name || "este cliente"}</p>
+            <p className="mt-1 text-sm text-slate-400">Le llega como correo{data.thread.booking?.relay ? ` y lo ve en la app de ${data.thread.booking.source === "gyg" ? "GetYourGuide" : "Viator"}` : ""}.</p>
+          </div>
+        )}
         {data?.messages.map((m) => {
           const out = m.direction === "out";
           return (
@@ -336,6 +365,8 @@ export default function MensajesPage() {
   const [params, setParams] = useSearchParams();
   const [ok, setOk] = useState(false);
   const openId = params.get("c");
+  const bookingParam = params.get("reserva");
+  const openThread = useCallback((tid) => setParams({ c: tid }, { replace: true }), [setParams]);
   const isNew = params.get("nuevo") === "1";
 
   useEffect(() => {
@@ -356,8 +387,8 @@ export default function MensajesPage() {
 
   return (
     <Shell>
-      {openId ? (
-        <Conversation key={openId} id={openId} onBack={toList}
+      {openId || bookingParam ? (
+        <Conversation key={openId || `b-${bookingParam}`} id={openId} bookingId={bookingParam} onBack={!openId ? () => navigate(-1) : toList} onOpened={openThread}
           onGoBooking={(b) => navigate(`/asistencia?fecha=${b.date}&reserva=${b.id}`)} />
       ) : isNew ? (
         <NewMessage onBack={toList} onSent={(id) => setParams({ c: id }, { replace: true })} />

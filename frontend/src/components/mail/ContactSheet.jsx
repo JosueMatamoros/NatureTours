@@ -2,15 +2,13 @@
 // correo (en la app), y guardar/corregir el teléfono y el correo.
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiEdit2, FiMail, FiMessageCircle, FiPhone, FiSend, FiX } from "react-icons/fi";
+import { FiEdit2, FiMail, FiMessageCircle, FiPhone, FiX } from "react-icons/fi";
 import SourceChip from "../SourceChip";
-import { mailCompose, mailContact, mailSaveContact } from "../../../services/guide.api";
+import { mailContact, mailSaveContact } from "../../../services/guide.api";
 import { toWhatsAppE164 } from "../../utils/phone";
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
-const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dayLabel = (ymd) => { const [, m, d] = ymd.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
-const dayLabelEn = (ymd) => { const [, m, d] = ymd.split("-").map(Number); return `${MONTHS_EN[m - 1]} ${d}`; };
 const inputCls = "h-11 w-full rounded-xl bg-slate-50 px-3 text-base text-slate-800 ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 
 function Action({ href, onClick, icon, label, tone }) {
@@ -25,9 +23,8 @@ export default function ContactSheet({ bookingId, onClose }) {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
-  const [mode, setMode] = useState("view"); // view | edit | write
+  const [mode, setMode] = useState("view"); // view | edit
   const [form, setForm] = useState({ phone: "", email: "" });
-  const [msg, setMsg] = useState({ subject: "", body: "" });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -44,10 +41,9 @@ export default function ContactSheet({ bookingId, onClose }) {
     setForm({ phone: c.phone || "", email: c.relay ? "" : c.email || "" });
     setMode("edit");
   }
+  // Abre el chat de este cliente (el que ya existe o uno vacío).
   function startWrite() {
-    if (data.threadId) { navigate(`/asistencia/mensajes?c=${data.threadId}`); return; }
-    setMsg({ subject: `Your tour with Nature Tours La Fortuna – ${dayLabelEn(c.date)}`, body: "" });
-    setMode("write");
+    navigate(data.threadId ? `/asistencia/mensajes?c=${data.threadId}` : `/asistencia/mensajes?reserva=${bookingId}`);
   }
 
   async function save() {
@@ -57,15 +53,6 @@ export default function ContactSheet({ bookingId, onClose }) {
       setData((d) => ({ ...d, contact: r.contact }));
       setMode("view");
     } catch (e) { setError(e.message); } finally { setBusy(false); }
-  }
-
-  async function send() {
-    if (!msg.body.trim()) return setError("Escribe el mensaje");
-    setBusy(true); setError("");
-    try {
-      const r = await mailCompose({ bookingId, subject: msg.subject.trim(), body: msg.body.trim() });
-      navigate(`/asistencia/mensajes?c=${r.threadId}`);
-    } catch (e) { setError(e.message); setBusy(false); }
   }
 
   return (
@@ -105,7 +92,7 @@ export default function ContactSheet({ bookingId, onClose }) {
             <div className="flex gap-2">
               {c.phone && <Action href={`tel:${c.phone}`} icon={FiPhone} label="Llamar" tone="bg-sky-50 text-sky-700 hover:bg-sky-100" />}
               {c.phone && <Action href={`https://wa.me/${toWhatsAppE164(c.phone, "")}`} icon={FiMessageCircle} label="WhatsApp" tone="bg-emerald-50 text-emerald-700 hover:bg-emerald-100" />}
-              {c.email && <Action onClick={startWrite} icon={FiMail} label={data.threadId ? "Ver correos" : "Correo"} tone="bg-violet-50 text-violet-700 hover:bg-violet-100" />}
+              {c.email && <Action onClick={startWrite} icon={FiMail} label="Correo" tone="bg-violet-50 text-violet-700 hover:bg-violet-100" />}
             </div>
             {!c.phone && !c.email && (
               <p className="rounded-2xl bg-amber-50 px-3 py-3 text-sm text-amber-800">Este cliente no tiene teléfono ni correo guardado.</p>
@@ -153,25 +140,6 @@ export default function ContactSheet({ bookingId, onClose }) {
               <button type="button" onClick={save} disabled={busy}
                 className="flex-1 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer">
                 {busy ? "Guardando…" : "Guardar"}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {c && mode === "write" && (
-          <div className="space-y-3">
-            <p className="truncate text-xs text-slate-500">Para: <span className="font-semibold text-slate-700">{c.email}</span></p>
-            <input className={inputCls} placeholder="Asunto" value={msg.subject}
-              onChange={(e) => setMsg((m) => ({ ...m, subject: e.target.value }))} />
-            <textarea autoFocus rows={6} placeholder="Escribe el mensaje…" value={msg.body}
-              onChange={(e) => setMsg((m) => ({ ...m, body: e.target.value }))}
-              className="w-full resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-base text-slate-800 ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setMode("view")}
-                className="flex-1 rounded-xl py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 cursor-pointer">Cancelar</button>
-              <button type="button" onClick={send} disabled={busy}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer">
-                <FiSend className="h-4 w-4" /> {busy ? "Enviando…" : "Enviar"}
               </button>
             </div>
           </div>
