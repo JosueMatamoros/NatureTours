@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import NotificationsBell from "../components/ui/NotificationsBell";
-import { HorsesBar, SlotHorsesSheet } from "../components/horses/SlotHorses";
+import { SlotHorsesSheet } from "../components/horses/SlotHorses";
 import { AttendanceButton, PayChip } from "../components/attendance/NoShowButton";
 import { PAY_BAR, payState } from "../components/attendance/payState";
 import { useHorseAssign } from "../components/horses/useHorseAssign";
@@ -55,7 +55,8 @@ import {
   mailUnread,
 } from "../../services/guide.api";
 import ContactSheet from "../components/mail/ContactSheet";
-import AlbumSheet, { PhotosChip } from "../components/albums/AlbumSheet";
+import AlbumSheet from "../components/albums/AlbumSheet";
+import { SlotActions } from "../components/guides/SlotActions";
 import { GuideAssignSheet, GuideChip } from "../components/guides/GuideAssign";
 
 const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -599,15 +600,16 @@ function SlotCard({ slot, guide, header, onReply, renderRow, footer, badge }) {
               <FiUsers className="h-3.5 w-3.5" /> <span className="blur-[3px] select-none">00</span>
             </span>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
               {badge}
+              {header}
               <span className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700 tabular-nums ${reveal ? "nt-pop" : ""}`}>
                 <FiUsers className="h-3.5 w-3.5" /> {slot.totalGuests}
               </span>
             </div>
           )}
         </div>
-        {header && !(declined && !guide.isSupervisor) && <div className={`mt-2.5 ${pending && !guide.isSupervisor ? "blur-[3px] select-none pointer-events-none" : ""}`}>{header}</div>}
+        {header && (declined || pending) && !(declined && !guide.isSupervisor) && <div className={`mt-2.5 ${pending && !guide.isSupervisor ? "blur-[3px] select-none pointer-events-none" : ""}`}>{header}</div>}
       </div>
 
       {declined ? (
@@ -1138,21 +1140,18 @@ function GuideDay({ guide }) {
                 slot={slot}
                 guide={guide}
                 header={
-                  <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      {guide.isSupervisor ? (
-                        <SlotGuidePicker slot={slot} date={date} allGuides={allGuides} onChanged={(gid, on) => patchSlotGuides(slot, gid, on)} onReload={() => loadDay(date, true)} />
-                      ) : slot.guides && slot.guides.length > 0 ? (
-                        <GuideChip guides={[]} assigned={slot.guides} offer={null} onClick={() => {}} />
-                      ) : null}
-                    </div>
-                    {/* Fotos del tour (QR), a la derecha del guía */}
-                    {!guide.isViewer && <PhotosChip onOpen={() => setAlbumSlot(slot)} />}
-                  </div>
+                  guide.isSupervisor ? (
+                    <SlotGuidePicker slot={slot} date={date} allGuides={allGuides} onChanged={(gid, on) => patchSlotGuides(slot, gid, on)} onReload={() => loadDay(date, true)} />
+                  ) : slot.guides && slot.guides.length > 0 ? (
+                    <GuideChip guides={[]} assigned={slot.guides} offer={null} onClick={() => {}} />
+                  ) : null
                 }
                 onReply={(accept) => handleReply(slot, accept)}
-                badge={<SlotReviewButton slot={slot} onReview={handleReview} readOnly={guide.isViewer} />}
-                footer={horseSlotOf(slot) ? <HorsesBar slot={horseSlotOf(slot)} onOpen={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)} /> : null}
+                footer={
+                  <SlotActions horseSlot={horseSlotOf(slot)} onHorses={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)}
+                    slot={slot} onReview={handleReview} readOnly={guide.isViewer}
+                    onPhotos={!guide.isViewer ? () => setAlbumSlot(slot) : null} />
+                }
                 renderRow={(r) => (
                   <ReservationRow key={r.id} r={r} onToggle={handleToggleArrived} onNoShow={handleNoShow} onCollect={handleCollect} onUncollect={handleUncollect} onContact={!guide.isViewer ? (x) => setContactId(x.id) : undefined} showPay={guide.isAdmin} busy={busyId === r.id} readOnly={guide.isViewer} flash={flashId != null && String(r.id) === flashId} />
                 )}

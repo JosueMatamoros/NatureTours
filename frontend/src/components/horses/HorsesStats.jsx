@@ -100,7 +100,8 @@ function StreakBadge({ h }) {
 const HORSE_WORDS = { one: "salida", many: "salidas", top: "Los que más salen", today: "salió hoy", when: "¿A qué hora sale?", days: "¿Qué días sale más?", last: "Últimas salidas" };
 
 // `load(from, to)` → { today, horses: [...] }; `Avatar` pinta a cada uno.
-export default function HorsesStats({ today, toast, load = horsesStats, Avatar = HorseAvatar, words = HORSE_WORDS }) {
+// rest=false (guías): solo por mes, sin aviso de días seguidos ni chips de seguidos/descansando.
+export default function HorsesStats({ today, toast, load = horsesStats, Avatar = HorseAvatar, words = HORSE_WORDS, rest = true }) {
   const [mode, setMode] = useState("month");
   const [anchor, setAnchor] = useState(today);
   const [time, setTime] = useState("all");
@@ -154,7 +155,8 @@ export default function HorsesStats({ today, toast, load = horsesStats, Avatar =
     <div className="space-y-4">
       {/* Período */}
       <div className="space-y-2 rounded-3xl bg-white p-2 ring-1 ring-slate-200">
-        <Segmented value={mode} onChange={(v) => { setMode(v); setAnchor(today); }} options={[["month", "Mes"], ["week", "Semana"]]} />
+        {/* Guías: solo por mes (sin "Semana"). */}
+        {rest && <Segmented value={mode} onChange={(v) => { setMode(v); setAnchor(today); }} options={[["month", "Mes"], ["week", "Semana"]]} />}
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => move(-1)} aria-label="Anterior" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700 cursor-pointer active:scale-95">
             <FiChevronLeft className="h-6 w-6" />
@@ -188,7 +190,7 @@ export default function HorsesStats({ today, toast, load = horsesStats, Avatar =
         <p className="rounded-2xl bg-white p-6 text-center font-bold text-slate-400 ring-1 ring-slate-200">Este período todavía no ha pasado.</p>
       ) : (
         <>
-          {tired.length > 0 && (
+          {rest && tired.length > 0 && (
             <div className="rounded-2xl bg-red-50 p-3 ring-1 ring-red-200">
               <div className="mb-2 flex items-center gap-2 text-sm font-black text-red-700">
                 <FiAlertTriangle className="h-4 w-4" /> Muchos días seguidos trabajando
@@ -235,7 +237,7 @@ export default function HorsesStats({ today, toast, load = horsesStats, Avatar =
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-xs font-semibold text-slate-500">{h.days} {h.days === 1 ? "día" : "días"}</span>
-                      <StreakBadge h={h} />
+                      {rest && <StreakBadge h={h} />}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">

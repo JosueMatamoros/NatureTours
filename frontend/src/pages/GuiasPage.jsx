@@ -336,7 +336,7 @@ export default function GuiasPage() {
       {view === "stats" ? (
         <>
           {notice && <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{notice}</p>}
-          <HorsesStats today={toYmd(new Date())} toast={statsToast} load={getGuidesStats} words={GUIDE_WORDS} />
+          <HorsesStats today={toYmd(new Date())} toast={statsToast} load={getGuidesStats} words={GUIDE_WORDS} rest={false} />
         </>
       ) : (<>
       {loading && <p className="py-16 text-center text-sm text-gray-400">Cargando...</p>}
