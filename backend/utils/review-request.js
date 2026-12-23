@@ -426,8 +426,8 @@ export async function runCustomerEmails() {
   ).rows;
   for (const r of otas) {
     try {
-      const photosUrl = await albumLinkForBooking(r.id).catch(() => null);
-      const m = otaReviewMessage({ name: r.manual_name, lang: r.tour_language, ref: r.external_ref, photosUrl });
+      // Sin link de fotos por ahora: Viator/GYG limitan los links externos (probar antes).
+      const m = otaReviewMessage({ name: r.manual_name, lang: r.tour_language, ref: r.external_ref });
       await transporter.sendMail({ from: `"Nature Tours La Fortuna" <${process.env.EMAIL_USER}>`, to: r.ota_email, subject: m.subject, text: m.text });
       await pool.query(`UPDATE bookings SET review_requested_at = now() WHERE id = $1`, [r.id]);
       reviews += 1;
