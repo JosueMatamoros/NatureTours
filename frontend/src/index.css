@@ -3,6 +3,8 @@ html, body, #root {
   width: 100vw;
   max-width: 100vw;
   overflow-x: hidden;
+  /* clip (no hidden) para que funcionen los encabezados sticky en el celular */
+  overflow-x: clip;
 }
 
 @media (min-width: 640px) {
