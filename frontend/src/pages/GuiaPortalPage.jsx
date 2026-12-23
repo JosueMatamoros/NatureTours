@@ -1168,7 +1168,7 @@ function GuideDay({ guide }) {
       {horsePicker}
       {albumSlot && (
         <AlbumSheet tourId={albumSlot.tourId} date={date} time={String(albumSlot.startTime).slice(0, 5)}
-          label={`${albumSlot.tourName} · ${formatClock(albumSlot.startTime)} · ${navLabel(date)}`} onClose={() => setAlbumSlot(null)} />
+          label={`${formatClock(albumSlot.startTime)} · ${navLabel(date)}`} onClose={() => setAlbumSlot(null)} />
       )}
       {contactId && <ContactSheet bookingId={contactId} canMail={guide.canMail} onClose={() => setContactId(null)} />}
     </div>
