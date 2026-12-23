@@ -434,7 +434,8 @@ export async function getThread(req, res) {
        FROM mail_messages WHERE thread_id = $1 ORDER BY sent_at, created_at`,
       [t.id],
     );
-    // Abrirla no la quita de pendientes: solo responder o "Marcar como respondido".
+    // Abrirla la quita de pendientes (punto verde).
+    if (t.unread) await pool.query(`UPDATE mail_threads SET unread = 0 WHERE id = $1`, [t.id]);
     const booking = t.booking_id ? mapBooking(await bookingContact(t.booking_id)) : null;
     return res.json({
       ok: true,

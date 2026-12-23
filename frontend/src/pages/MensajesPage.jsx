@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiAlertCircle, FiArrowLeft, FiCheck, FiEdit, FiGlobe, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX } from "react-icons/fi";
 import SourceChip from "../components/SourceChip";
-import { guideMe, mailCompose, mailAssist, mailContact, mailFlag, mailMarkDone, mailTranslate, mailReply, mailThread, mailThreads } from "../../services/guide.api";
+import { guideMe, mailCompose, mailAssist, mailContact, mailFlag, mailTranslate, mailReply, mailThread, mailThreads } from "../../services/guide.api";
 
 // Correos que manda el sistema solo: en el chat se ven como una línea.
 const AUTO_LABEL = {
@@ -146,7 +146,6 @@ function Inbox({ onOpen, onNew, onBack }) {
           <FiEdit className="h-4 w-4" /> Nuevo
         </button>
       </header>
-      <p className="-mt-2 mb-3 flex items-center gap-1 text-xs text-slate-400"><FiAlertCircle className="h-3.5 w-3.5 text-amber-600" /> hay que hacer algo</p>
       {hint && <div role="status" className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] z-50 mx-auto w-max rounded-full bg-slate-900 px-4 py-2 text-sm font-bold text-white shadow-lg">{hint}</div>}
 
       <div className="relative mb-3">
@@ -173,7 +172,12 @@ function Inbox({ onOpen, onNew, onBack }) {
         ) : (
           state.threads.map((t) => (
             <button key={t.id} type="button"
-              onClick={() => { if (press.current.fired) { press.current.fired = false; return; } onOpen(t.id); }}
+              onClick={() => {
+                if (press.current.fired) { press.current.fired = false; return; }
+                // Al abrirlo se quita el punto verde (también en la lista guardada).
+                setState((s) => ({ ...s, threads: s.threads.map((x) => (x.id === t.id ? { ...x, unread: 0 } : x)) }));
+                onOpen(t.id);
+              }}
               onPointerDown={() => pressStart(t)} onPointerUp={pressEnd} onPointerLeave={pressEnd} onPointerCancel={pressEnd}
               onContextMenu={(e) => e.preventDefault()}
               style={{ WebkitTouchCallout: "none" }}
@@ -326,13 +330,6 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
             {b ? `${dayLabel(b.date)} · ${clock(b.time)} · ${b.pax} persona${b.pax === 1 ? "" : "s"}${b.cancelled ? " · Cancelada" : ""}` : t ? "Sin reserva" : ""}
           </span>
         </button>
-        {id && t?.pending && (
-          <button type="button"
-            onClick={() => mailMarkDone(id).then(() => setData((d) => ({ ...d, thread: { ...d.thread, pending: false } }))).catch((e) => setError(e.message))}
-            className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 cursor-pointer active:scale-95">
-            <FiCheck className="h-4 w-4" /> Respondido
-          </button>
-        )}
       </header>
 
       {/* Mensajes sobre fondo de chat */}
