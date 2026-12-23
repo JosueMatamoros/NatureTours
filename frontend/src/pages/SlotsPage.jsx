@@ -16,7 +16,7 @@ import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
 import { getDayBlocks, blockDay, unblockDay } from "../../services/availability.blocks.api";
 import { getSlotOverrides, upsertSlotOverride, deleteSlotOverride } from "../../services/slot-overrides.api";
-import { getPayments } from "../../services/payments.api";
+import { getAttendance } from "../../services/attendance.api";
 
 const TOUR_ID = 2;
 const TOUR2_CAPACITY = 16;
@@ -49,12 +49,6 @@ function navLabel(ymd) {
   const d = new Date(`${ymd}T00:00:00`);
   const mon = MONTHS[d.getMonth()];
   return `${WEEKDAYS_SHORT[d.getDay()]}, ${d.getDate()} ${mon.charAt(0).toUpperCase()}${mon.slice(1)} ${d.getFullYear()}`;
-}
-
-function parseFecha(raw) {
-  if (!raw) return "";
-  if (raw instanceof Date) return raw.toISOString().slice(0, 10);
-  return String(raw).slice(0, 10);
 }
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
@@ -259,12 +253,26 @@ export default function SlotsPage() {
   const fetchDay = useCallback(async (day) => {
     setLoading(true);
     try {
-      const [blocks, pays] = await Promise.all([
+      // Todas las reservas del día, de cualquier canal (web, manual, Viator,
+      // GYG), con la misma forma que usaba la lista de pagos.
+      const [blocks, att] = await Promise.all([
         getDayBlocks({ tourId: TOUR_ID, from: day, to: day }),
-        getPayments(),
+        getAttendance(day),
       ]);
       setDayBlocksData(blocks?.blocks || []);
-      setPayments(pays?.payments || []);
+      setPayments(
+        (att?.reservations || [])
+          .filter((r) => Number(r.tourId) === TOUR_ID)
+          .map((r) => ({
+            id: r.id,
+            customer: r.customer,
+            booking: {
+              fecha: r.tourDate, hora: r.startTime, source: r.source,
+              seats: r.adults + r.children, personas: r.adults + r.children,
+              adults: r.adults, children: r.children, babies: r.babies,
+            },
+          })),
+      );
 
       try {
         const ovr = await getSlotOverrides({ tourId: TOUR_ID, from: day, to: day });
@@ -295,7 +303,7 @@ export default function SlotsPage() {
   }, [overrides, selectedDay]);
 
   const dayPayments = useMemo(
-    () => payments.filter((p) => parseFecha(p?.booking?.fecha) === selectedDay),
+    () => payments.filter((p) => p?.booking?.fecha === selectedDay),
     [payments, selectedDay]
   );
 
