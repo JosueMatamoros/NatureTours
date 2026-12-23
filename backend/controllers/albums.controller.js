@@ -10,7 +10,7 @@ import { pool } from "../db.js";
 import { r2Ready, uploadUrl, viewUrl, removeObject, objectSize } from "../utils/r2.js";
 
 const KEEP_DAYS = 3;
-const MAX_TOTAL_BYTES = 8 * 1024 ** 3; // tope: 8 GB (R2 gratis llega a 10 GB)
+const MAX_TOTAL_BYTES = 9.5 * 1024 ** 3; // 9.5 GB (R2 gratis = 10 GB)
 const MAX_PHOTO_BYTES = 8 * 1024 ** 2; // por foto ya achicada
 const MAX_PER_ALBUM = 600;
 const SITE = process.env.PUBLIC_SITE_URL || "https://naturetourslafortuna.com";
