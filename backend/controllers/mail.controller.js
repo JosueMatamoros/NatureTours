@@ -621,7 +621,7 @@ export async function payLink(req, res) {
     const [y, mo, d] = c.date.split("-").map(Number);
     const when = es ? `${d} ${MES_ES[mo - 1]} ${clock12(c.time)}` : `${MES_EN[mo - 1]} ${d}, ${clock12(c.time)}`;
     const desc = `${es ? "Saldo" : "Balance"} · ${c.tour_name} · ${when}${c.name ? ` · ${c.name}` : ""}`;
-    const url = `${SITE}${es ? "/es/servicio" : "/service"}?${new URLSearchParams({ description: desc, amount: due.toFixed(2), ...(withFee ? { fee: "1" } : {}) })}`;
+    const url = `${SITE}${es ? "/es/servicio" : "/service"}?${new URLSearchParams({ description: desc, amount: due.toFixed(2), ...(withFee ? { fee: "1" } : {}), b: bookingId })}`;
     const total = withFee ? Math.round(due * 1.054 * 100) / 100 : due;
     const first = (c.name || "").split(/\s+/)[0] || "";
     const fname = first ? first[0].toUpperCase() + first.slice(1).toLowerCase() : "";

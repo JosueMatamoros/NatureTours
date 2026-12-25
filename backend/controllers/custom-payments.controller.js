@@ -12,8 +12,10 @@ const INTERNAL_EMAIL = "naturetourslafortuna@gmail.com";
 const idSchema = z.object({ id: z.string().uuid() });
 
 const createSchema = z.object({
-  name: z.string().trim().min(3).max(120),
-  email: z.string().trim().email().max(200),
+  // Link de saldo de una reserva (?b=): nombre y correo salen de la reserva.
+  bookingId: z.string().uuid().optional(),
+  name: z.string().trim().max(120).optional(),
+  email: z.string().trim().max(200).optional(),
   phone: z.preprocess(
     (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
     z.string().trim().min(8).max(20).optional()
@@ -193,6 +195,26 @@ export async function createCustomPayment(req, res) {
     return res.status(400).json({ ok: false, error: parsed.error.flatten() });
   }
   const d = parsed.data;
+  let booking = null;
+  if (d.bookingId) {
+    booking = (await pool.query(
+      `SELECT b.id, b.source, b.subtotal,
+              CASE WHEN b.source = 'web' THEN pc.name ELSE b.manual_name END AS name,
+              CASE WHEN b.source = 'web' THEN pc.email ELSE COALESCE(NULLIF(b.manual_email,''), b.ota_email) END AS email,
+              CASE WHEN b.source = 'web' THEN pc.phone ELSE b.manual_phone END AS phone
+       FROM bookings b
+       LEFT JOIN LATERAL (SELECT c.name, c.email, c.phone FROM payments p JOIN customers c ON c.id = p.customer_id
+                          WHERE p.booking_id = b.id ORDER BY p.created_at DESC LIMIT 1) pc ON true
+       WHERE b.id = $1`, [d.bookingId])).rows[0] || null;
+    if (booking) {
+      d.name = d.name || booking.name || "Cliente";
+      d.email = d.email || booking.email || process.env.EMAIL_USER;
+      d.phone = d.phone || booking.phone || undefined;
+    }
+  }
+  if (!d.name || d.name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email || "")) {
+    return res.status(400).json({ ok: false, message: "Faltan nombre o correo" });
+  }
 
   if (String(d.status).toLowerCase() !== "completed") {
     return res.status(400).json({
@@ -243,6 +265,19 @@ export async function createCustomPayment(req, res) {
       ]
     );
     const id = q.rows[0].id;
+
+    // Link de saldo: la reserva queda pagada sola (el monto sin la comisión cubre lo que debía).
+    if (booking) {
+      const paidBase = Math.round((d.amount - (d.fee || 0)) * 100) / 100;
+      await pool.query(
+        booking.source === "manual"
+          ? `UPDATE bookings SET manual_paid = LEAST(subtotal, COALESCE(manual_paid, 0) + $2), updated_at = now() WHERE id = $1`
+          : `UPDATE bookings SET paid_override = LEAST(subtotal, COALESCE(paid_override,
+               (SELECT p.amount FROM payments p WHERE p.booking_id = bookings.id AND p.status = 'completed' ORDER BY p.created_at DESC LIMIT 1),
+               deposit_amount, 0) + $2), updated_at = now() WHERE id = $1`,
+        [booking.id, paidBase],
+      ).catch((e) => console.error("saldo: no se pudo marcar la reserva", e.message));
+    }
 
     sendCustomPaymentMails(id).catch((e) =>
       console.error(`sendCustomPaymentMails(${id}) error:`, e)

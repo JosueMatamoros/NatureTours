@@ -10,6 +10,7 @@ import { horsesDay } from "../../services/horses.api";
 import { useDateParam } from "../hooks/useDateParam";
 import BookingSearchBar from "../components/attendance/BookingSearchBar";
 import {
+  FiHeart,
   FiCalendar,
   FiChevronLeft,
   FiChevronRight,
@@ -58,6 +59,7 @@ import {
 import ContactSheet from "../components/mail/ContactSheet";
 import AlbumSheet from "../components/albums/AlbumSheet";
 import { SlotActions } from "../components/guides/SlotActions";
+import TipSheet from "../components/guides/TipSheet";
 import { GuideAssignSheet, GuideChip } from "../components/guides/GuideAssign";
 
 const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -731,6 +733,7 @@ function GuideDay({ guide }) {
   const [mailCount, setMailCount] = useState(0);
   const [contactId, setContactId] = useState(null);
   const [albumSlot, setAlbumSlot] = useState(null); // horario con la hoja de fotos abierta
+  const [tipOpen, setTipOpen] = useState(false); // QR de propina (PayPal)
   useEffect(() => {
     if (!guide.canMail) return undefined;
     const load = () => mailUnread().then((r) => setMailCount(r.unread || 0)).catch(() => {});
@@ -1008,6 +1011,13 @@ function GuideDay({ guide }) {
                   )}
                 </button>
               )}
+              {/* Propina por PayPal (QR fijo): el guía se lo muestra al cliente */}
+              {!guide.isViewer && (
+                <button type="button" onClick={() => setTipOpen(true)} title="Propina por PayPal" aria-label="Propina por PayPal"
+                  className="grid h-10 w-10 place-items-center rounded-xl bg-[#0070ba] text-white shadow-sm shadow-[#0070ba]/30 transition hover:brightness-95 active:scale-95 cursor-pointer">
+                  <FiHeart className="h-[18px] w-[18px]" />
+                </button>
+              )}
               <NotificationsBell />
               {guide.isAdmin && (
                 <button
@@ -1023,6 +1033,7 @@ function GuideDay({ guide }) {
           </div>
         </div>
 
+        {tipOpen && <TipSheet onClose={() => setTipOpen(false)} />}
         <NotificationsCard isAdmin={guide.isAdmin} isViewer={guide.isViewer} className="mb-4" />
 
         <OffersButton offers={offers} onTake={handleTakeOffer} onGo={(d) => setDate(d)} />

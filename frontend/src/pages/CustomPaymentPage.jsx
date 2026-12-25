@@ -202,8 +202,10 @@ export default function CustomPaymentPage({ kind = "custom" }) {
   // En un link de servicio la comisión la decide el admin al crearlo (?fee=1).
   const withFee = locked ? params.get("fee") === "1" : Boolean(cfg.fee);
   const kindKey = locked ? (withFee ? "custom_fee" : "custom") : effKind;
+  // Link de saldo de una reserva (?b=<id>): ya tenemos sus datos, se va directo a pagar.
+  const bookingRef = locked && /^[0-9a-f-]{36}$/i.test(params.get("b") || "") ? params.get("b") : null;
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(bookingRef ? 1 : 0);
   const [amount, setAmount] = useState(() => params.get("amount") ?? "");
   const [description, setDescription] = useState(() => params.get("description") ?? "");
   const [name, setName] = useState("");
@@ -239,8 +241,8 @@ export default function CustomPaymentPage({ kind = "custom" }) {
     if (!(amountNum >= 1)) e.amount = ui.errAmount;
     else if (amountNum > MAX_AMOUNT) e.amount = ui.errMax(money(MAX_AMOUNT));
     if (cfg.descRequired && description.trim().length < 3) e.description = ui.errDesc;
-    if (!NAME_RE.test(name.trim())) e.name = ui.errName;
-    if (!EMAIL_RE.test(email.trim())) e.email = ui.errEmail;
+    if (!bookingRef && !NAME_RE.test(name.trim())) e.name = ui.errName;
+    if (!bookingRef && !EMAIL_RE.test(email.trim())) e.email = ui.errEmail;
     if (phone.trim() && !PHONE_RE.test(phone.trim())) e.phone = ui.errPhone;
     return e;
   }, [amountNum, description, name, email, phone, ui]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -279,7 +281,7 @@ export default function CustomPaymentPage({ kind = "custom" }) {
 
       <section className="px-4 pb-16">
         <div className="mx-auto max-w-lg">
-          <StepDots step={step} />
+          {!bookingRef && <StepDots step={step} />}
 
           {/* Paso 1: datos */}
           {step === 0 && (
@@ -439,7 +441,7 @@ export default function CustomPaymentPage({ kind = "custom" }) {
                   </p>
                 </div>
 
-                <dl className="grid gap-3 rounded-2xl bg-gray-50 px-4 py-4 text-sm">
+                {!bookingRef && <dl className="grid gap-3 rounded-2xl bg-gray-50 px-4 py-4 text-sm">
                   <div className="flex justify-between gap-4">
                     <dt className="text-gray-500">{ui.nameShort}</dt>
                     <dd className="text-right font-medium text-gray-900">{name.trim()}</dd>
@@ -454,9 +456,9 @@ export default function CustomPaymentPage({ kind = "custom" }) {
                       <dd className="text-right font-medium text-gray-900">{phone.trim()}</dd>
                     </div>
                   )}
-                </dl>
+                </dl>}
 
-                {!processing && (
+                {!processing && !bookingRef && (
                   <button
                     type="button"
                     onClick={() => setStep(0)}
@@ -497,9 +499,7 @@ export default function CustomPaymentPage({ kind = "custom" }) {
                             details = await actions.order.capture();
                             capture = details?.purchase_units?.[0]?.payments?.captures?.[0] ?? null;
                             const res = await createCustomPayment({
-                              name: name.trim(),
-                              email: email.trim(),
-                              phone: phone.trim(),
+                              ...(bookingRef ? { bookingId: bookingRef } : { name: name.trim(), email: email.trim(), phone: phone.trim() }),
                               description: finalDescription,
                               amount: capture?.amount?.value ? Number(capture.amount.value) : totalNum,
                               kind: kindKey,
