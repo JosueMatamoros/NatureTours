@@ -8,7 +8,7 @@
 // verde listo, rojo no llegó.
 // Nada se marca solo: llegó, no llegó y cobrado son siempre a mano.
 import { useRef, useState } from "react";
-import { FiCheck, FiDollarSign, FiRotateCcw, FiUserX, FiX } from "react-icons/fi";
+import { FiCheck, FiDollarSign, FiLink, FiRotateCcw, FiUserX, FiX } from "react-icons/fi";
 import { payState } from "./payState";
 
 const LONG_MS = 450;
