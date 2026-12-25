@@ -9,7 +9,7 @@ import { revenueBetween } from "../utils/revenue.js";
 import { login, requiereUsuario } from "./auth.js";
 import { categorizar, claveDe, normalizar } from "./categorizar.js";
 import { S, ZONAS, sembrarCategorias } from "./esquema.js";
-import { recordarZona, zonaDeComercio, zonaDePunto } from "./zonas.js";
+import { recordarZona } from "./zonas.js";
 import { avisarGastosNuevos, avisarUsuario } from "./push.js";
 import { hoyCR, listaProgramados, nombreDelPago, revisarAvisos } from "./programados.js";
 
@@ -122,10 +122,6 @@ router.post("/ingesta", h(async (req, res) => {
       [usuarioId, g.ref, fecha, g.banco || null, g.tipo || null, g.comercio, g.textoCategoria || null, g.monto,
         g.moneda || "CRC", g.montoOriginal ?? g.monto, categoriaId, Boolean(g.manual), Boolean(g.eliminado)]
     );
-    if (r.rowCount && !g.eliminado) { // zona según dónde queda el comercio
-      const zona = await zonaDeComercio(pool, usuarioId, g.comercio);
-      if (zona) await pool.query(`UPDATE ${S}.movimientos SET zona = $2 WHERE id = $1`, [r.rows[0].id, zona]);
-    }
     if (r.rowCount && !g.eliminado) {
       const n = r.rows[0];
       n.categoria_nombre = cats.rows.find((c) => c.id === n.categoria_id)?.nombre;
@@ -417,10 +413,9 @@ router.post("/movimientos", h(async (req, res) => {
   }
   const c = await enColones(b.monto, b.moneda, fecha);
   await pool.query(
-    `INSERT INTO ${S}.movimientos (usuario_id, grupo_id, origen, fecha, tipo, comercio, monto, moneda, monto_original, categoria_id, manual, nota, caja, zona)
-     VALUES ($1, $2, 'manual', $3, 'Manual', $4, $5, $9, $10, $6, true, $7, $8, $11)`,
-    [dueño, b.grupoId || null, fecha, b.comercio, c.monto, b.categoriaId || null, b.nota || null, caja, c.moneda, c.original,
-      !b.grupoId && b.lat != null && b.lng != null ? zonaDePunto({ lat: b.lat, lng: b.lng }) : null]
+    `INSERT INTO ${S}.movimientos (usuario_id, grupo_id, origen, fecha, tipo, comercio, monto, moneda, monto_original, categoria_id, manual, nota, caja)
+     VALUES ($1, $2, 'manual', $3, 'Manual', $4, $5, $9, $10, $6, true, $7, $8)`,
+    [dueño, b.grupoId || null, fecha, b.comercio, c.monto, b.categoriaId || null, b.nota || null, caja, c.moneda, c.original]
   );
   res.json({ ok: true, ...(await datos(uid)) });
 }));
