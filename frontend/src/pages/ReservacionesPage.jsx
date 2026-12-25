@@ -15,6 +15,13 @@ import {
 } from "react-icons/fi";
 import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
+import ChoiceChips from "../components/ui/ChoiceChips";
+
+// Horarios como botones: "8:00 AM", "12:00 PM"…
+const slotOptions = (slots) => slots.map((s) => {
+  const [h, m] = s.split(":").map(Number);
+  return { value: s, label: `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}`, sub: h < 12 ? "AM" : "PM" };
+});
 import {
   listReservations,
   createReservation,
@@ -144,9 +151,7 @@ function CreateModal({ date, slot, onClose, onDone, showToast }) {
         <p className="text-sm text-slate-500">{TOUR.name} · {shortDate(date)}</p>
         <div>
           <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Horario</label>
-          <select value={form.startTime} onChange={(e) => set("startTime", e.target.value)} className={inputCls}>
-            {SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          <ChoiceChips value={form.startTime} onChange={(v) => set("startTime", v)} options={slotOptions(SLOTS)} />
         </div>
         <input className={inputCls} placeholder="Nombre del cliente" value={form.name} onChange={(e) => set("name", e.target.value)} />
         <input className={inputCls} type="tel" placeholder="Teléfono (opcional)" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
@@ -320,9 +325,7 @@ function MoveModal({ r, onClose, onDone, showToast }) {
         </div>
         <div>
           <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Nuevo horario</label>
-          <select value={dstSlot} onChange={(e) => setDstSlot(e.target.value)} className={inputCls}>
-            {SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          <ChoiceChips value={dstSlot} onChange={setDstSlot} options={slotOptions(SLOTS)} tone="blue" />
         </div>
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer">
           {saving ? "Moviendo…" : "Mover reserva"}

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import NotificationsBell from "../components/ui/NotificationsBell";
 import { SlotHorsesSheet } from "../components/horses/SlotHorses";
 import { AttendanceButton, PayChip } from "../components/attendance/NoShowButton";
+import PayLinkSheet from "../components/attendance/PayLinkSheet";
 import { PAY_BAR, payState } from "../components/attendance/payState";
 import { useHorseAssign } from "../components/horses/useHorseAssign";
 import { horsesDay } from "../../services/horses.api";
@@ -271,6 +272,7 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, onConta
   if (r.babies) parts.push(`${r.babies} bebé${r.babies === 1 ? "" : "s"}`);
 
   const bookingId = r.externalRef || `#${String(r.id).slice(0, 6).toUpperCase()}`;
+  const [payOpen, setPayOpen] = useState(false);
 
   return (
     <div
@@ -303,7 +305,8 @@ function ReservationRow({ r, onToggle, onNoShow, onCollect, onUncollect, onConta
         {/* Debajo de la cantidad de personas: booking id y, solo si debe, el saldo */}
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500">{bookingId}</span>
-          <PayChip r={r} />
+          <PayChip r={r} onClick={!readOnly ? () => setPayOpen(true) : undefined} />
+          {payOpen && <PayLinkSheet r={r} onClose={() => setPayOpen(false)} />}
         </div>
         {r.customer?.phone && (
           <a href={`tel:${r.customer.phone}`} className="mt-0.5 block text-sm font-medium text-blue-600">

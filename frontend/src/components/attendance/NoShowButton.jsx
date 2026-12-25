@@ -225,11 +225,14 @@ export function AttendanceButton({ r, busy, onToggle, onNoShow, onCollect, onUnc
 }
 
 // Etiqueta de pago: solo sale cuando la reserva debe.
-export function PayChip({ r }) {
+// Con onClick: al tocarla se abre el panel para mandar el link del saldo.
+export function PayChip({ r, onClick }) {
   if (payState(r) !== "owes") return null;
+  const cls = "inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-orange-700 ring-1 ring-orange-200";
+  if (!onClick) return <span className={cls}>Debe {fmt(r.balanceDue)}</span>;
   return (
-    <span className="inline-flex items-center rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-orange-700 ring-1 ring-orange-200">
-      Debe {fmt(r.balanceDue)}
-    </span>
+    <button type="button" onClick={onClick} className={`${cls} hover:bg-orange-100 active:scale-95 cursor-pointer`}>
+      Debe {fmt(r.balanceDue)} <FiLink className="h-3 w-3" />
+    </button>
   );
 }

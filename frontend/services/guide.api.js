@@ -195,6 +195,9 @@ export const mailFlag = (id, flagged) =>
 export const mailTranslate = (id) => guideRequest(`/api/mail/threads/${id}/translate`, { method: "POST" });
 export const mailAssist = (text, threadId) =>
   guideRequest("/api/mail/assist", { method: "POST", body: JSON.stringify({ text, threadId: threadId || null }) });
+// Link para pagar el saldo (send=true lo manda por correo y queda en Mensajes).
+export const payLink = (bookingId, withFee, send = false) =>
+  guideRequest("/api/mail/pay-link", { method: "POST", body: JSON.stringify({ bookingId, withFee, send }) });
 export const mailContact = (bookingId) => guideRequest(`/api/mail/contact/${bookingId}`);
 export const mailSaveContact = (bookingId, payload) =>
   guideRequest(`/api/mail/contact/${bookingId}`, { method: "PATCH", body: JSON.stringify(payload) });

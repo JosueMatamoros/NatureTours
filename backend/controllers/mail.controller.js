@@ -12,6 +12,7 @@ import { aiReady, prepareReply, readMessage } from "../utils/ai.js";
 import { transporter } from "./email.controller.js";
 import { parseOtaEmail } from "../ota/ota-parser.js";
 import { pushToMailUsers } from "../utils/push.js";
+import { computeBalanceDue } from "../utils/balance.js";
 
 const OWN = () => String(process.env.EMAIL_USER || "").toLowerCase();
 
@@ -553,6 +554,18 @@ export async function composeMail(req, res) {
       return res.status(400).json({ ok: false, message: "Este cliente no tiene un correo válido" });
     }
     bookingId = bookingId || (await findBookingFor(to));
+    const threadId = await deliver({ to, name, subject, body, bookingId, sentBy: req.guide.name, images });
+    return res.json({ ok: true, threadId });
+  } catch (err) {
+    console.error("composeMail error:", err);
+    return res.status(500).json({ ok: false, message: "No se pudo enviar el correo" });
+  }
+}
+
+// Manda un correo nuevo al cliente y lo deja en su conversación (si ya hay una
+// con ese correo, se responde ahí). Josué y Andrés lo ven en Mensajes.
+async function deliver({ to, name, subject, body, bookingId, sentBy, images = [] }) {
+  {
     const existing = await pool.query(
       `SELECT id FROM mail_threads WHERE lower(contact_email) = $1 ORDER BY last_at DESC LIMIT 1`,
       [to],
@@ -561,8 +574,8 @@ export async function composeMail(req, res) {
     if (threadId) {
       // Ya hay conversación con este correo: se responde ahí mismo.
       if (bookingId) await pool.query(`UPDATE mail_threads SET booking_id = COALESCE(booking_id, $2) WHERE id = $1`, [threadId, bookingId]);
-      await replyTo(await threadSummary(threadId), body, req.guide.name, images);
-      return res.json({ ok: true, threadId });
+      await replyTo(await threadSummary(threadId), body, sentBy, images);
+      return threadId;
     }
     threadId = (
       await pool.query(
@@ -571,11 +584,66 @@ export async function composeMail(req, res) {
         [subject, to, name, bookingId],
       )
     ).rows[0].id;
-    await sendAndStore({ threadId, to, subject, body, sentBy: req.guide.name, images });
-    return res.json({ ok: true, threadId });
+    await sendAndStore({ threadId, to, subject, body, sentBy, images });
+    return threadId;
+  }
+}
+
+// POST /api/mail/pay-link { bookingId, withFee, send }
+// Link para pagar el saldo (monto fijo, calculado aquí). Todos menos solo lectura:
+// guías y Mario solo pueden mandarlo; la conversación la ven solo Josué y Andrés.
+const SITE = process.env.PUBLIC_SITE_URL || "https://naturetourslafortuna.com";
+const MES_ES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const MES_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function clock12(t) {
+  const [h, m] = t.split(":").map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+export async function payLink(req, res) {
+  const bookingId = String(req.body?.bookingId || "");
+  const withFee = !!req.body?.withFee;
+  try {
+    const q = await pool.query(
+      `SELECT b.source, b.subtotal, b.deposit_amount, b.manual_paid, b.paid_override, b.cash_collected_at,
+              b.tour_language, pay.mode AS pay_mode, pay.amount AS pay_amount
+       FROM bookings b
+       LEFT JOIN LATERAL (SELECT p.mode, p.amount FROM payments p WHERE p.booking_id = b.id AND p.status = 'completed'
+                          ORDER BY p.created_at DESC LIMIT 1) pay ON true
+       WHERE b.id = $1 AND b.status <> 'cancelled'`,
+      [bookingId],
+    );
+    const row = q.rows[0];
+    const c = row && (await bookingContact(bookingId));
+    if (!row || !c) return res.status(404).json({ ok: false, message: "Reserva no encontrada" });
+    const due = computeBalanceDue(row);
+    if (due <= 0) return res.status(400).json({ ok: false, message: "Esta reserva no debe nada" });
+    const es = row.tour_language === "es";
+    const [y, mo, d] = c.date.split("-").map(Number);
+    const when = es ? `${d} ${MES_ES[mo - 1]} ${clock12(c.time)}` : `${MES_EN[mo - 1]} ${d}, ${clock12(c.time)}`;
+    const desc = `${es ? "Saldo" : "Balance"} · ${c.tour_name} · ${when}${c.name ? ` · ${c.name}` : ""}`;
+    const url = `${SITE}${es ? "/es/servicio" : "/service"}?${new URLSearchParams({ description: desc, amount: due.toFixed(2), ...(withFee ? { fee: "1" } : {}) })}`;
+    const total = withFee ? Math.round(due * 1.054 * 100) / 100 : due;
+    const first = (c.name || "").split(/\s+/)[0] || "";
+    const fname = first ? first[0].toUpperCase() + first.slice(1).toLowerCase() : "";
+    if (!req.body?.send) {
+      // Texto para WhatsApp (en el idioma de la reserva).
+      const text = es
+        ? `Hola${fname ? ` ${fname}` : ""}, aquí está el link para pagar el saldo de tu tour (${when}): ${url}`
+        : `Hi${fname ? ` ${fname}` : ""}, here is the link to pay the remaining balance of your tour (${when}): ${url}`;
+      return res.json({ ok: true, url, text, due, total, email: c.email || null, phone: c.phone || null, name: c.name || null });
+    }
+
+    const to = (c.email || "").toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return res.status(400).json({ ok: false, message: "Este cliente no tiene un correo válido" });
+    const subject = es ? "Pago del saldo de tu tour – Nature Tours" : "Your tour balance – Nature Tours";
+    const body = es
+      ? `Hola${fname ? ` ${fname}` : ""},\n\nAquí está el link para pagar el saldo de tu tour (${when}):\n${url}\n\nMonto: $${total.toFixed(2)}${withFee ? " (incluye la comisión de PayPal)" : ""}.\n\n¡Gracias!\nNature Tours La Fortuna`
+      : `Hi${fname ? ` ${fname}` : ""},\n\nHere is the link to pay the remaining balance of your tour (${when}):\n${url}\n\nAmount: $${total.toFixed(2)}${withFee ? " (includes the PayPal fee)" : ""}.\n\nThank you!\nNature Tours La Fortuna`;
+    await deliver({ to, name: c.name || null, subject, body, bookingId, sentBy: req.guide.name });
+    return res.json({ ok: true, url, sent: true });
   } catch (err) {
-    console.error("composeMail error:", err);
-    return res.status(500).json({ ok: false, message: "No se pudo enviar el correo" });
+    console.error("payLink error:", err);
+    return res.status(500).json({ ok: false, message: "No se pudo crear el link" });
   }
 }
 

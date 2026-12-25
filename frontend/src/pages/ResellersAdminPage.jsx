@@ -2,6 +2,7 @@
 // Panel admin de resellers: crear/editar, ver saldos pendientes por reseller
 // y marcar cada comisión como pagada o no-show (apartados).
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ChoiceChips from "../components/ui/ChoiceChips";
 import { BsQrCode } from "react-icons/bs";
 import { flyerPng, qrPng, resellerUrl, slugify } from "../utils/resellerFlyer";
 import { useNavigate } from "react-router-dom";
@@ -496,32 +497,20 @@ function ResellerModal({ open, initial, onClose, onSaved, onCreated, showToast }
                 <label className="text-xs font-semibold text-gray-600">
                   Tipo de cuenta
                 </label>
-                <select
-                  value={accountCurrency}
-                  onChange={(e) => setAccountCurrency(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/30"
-                >
-                  <option value="">Sin definir</option>
-                  <option value="USD">Dólares (USD)</option>
-                  <option value="CRC">Colones (CRC)</option>
-                </select>
+                <div className="mt-1">
+                  <ChoiceChips value={accountCurrency} onChange={setAccountCurrency} tone="violet" cols={3}
+                    options={[{ value: "", label: "Sin definir" }, { value: "USD", label: "Dólares", sub: "USD" }, { value: "CRC", label: "Colones", sub: "CRC" }]} />
+                </div>
               </div>
 
               <div>
                 <label className="text-xs font-semibold text-gray-600">
                   Frecuencia de pago preferida
                 </label>
-                <select
-                  value={paymentFrequency}
-                  onChange={(e) => setPaymentFrequency(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/30"
-                >
-                  <option value="">Sin definir</option>
-                  <option value="daily">Diaria</option>
-                  <option value="weekly">Semanal</option>
-                  <option value="biweekly">Quincenal</option>
-                  <option value="monthly">Mensual</option>
-                </select>
+                <div className="mt-1">
+                  <ChoiceChips value={paymentFrequency} onChange={setPaymentFrequency} tone="violet" cols={3}
+                    options={[{ value: "", label: "Sin definir" }, { value: "daily", label: "Diaria" }, { value: "weekly", label: "Semanal" }, { value: "biweekly", label: "Quincenal" }, { value: "monthly", label: "Mensual" }]} />
+                </div>
               </div>
             </div>
           </div>
