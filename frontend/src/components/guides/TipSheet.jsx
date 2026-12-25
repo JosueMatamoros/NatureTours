@@ -1,10 +1,10 @@
-// Propina por PayPal: QR fijo de paypal.me/naturetour (singular; "naturetours"
-// con s es de OTRA cuenta). El guía se lo muestra al cliente para que lo escanee.
+// Propina: QR fijo a la página /tip (monto, mensaje y PayPal o tarjeta, sin
+// pedir datos). El guía se lo muestra al cliente para que lo escanee.
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { FiCheck, FiCopy, FiShare2, FiX } from "react-icons/fi";
 
-export const TIP_URL = "https://paypal.me/naturetour";
+export const TIP_URL = "https://naturetourslafortuna.com/tip";
 
 export default function TipSheet({ onClose }) {
   const [qr, setQr] = useState(null);
@@ -23,7 +23,7 @@ export default function TipSheet({ onClose }) {
       <div className="w-full max-w-md rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Propina por PayPal</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Propina · PayPal o tarjeta</p>
             <h2 className="text-lg font-black text-slate-900">Tip for your guide</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"><FiX className="h-5 w-5" /></button>
@@ -31,7 +31,7 @@ export default function TipSheet({ onClose }) {
         <div className="mx-auto mt-2 w-full max-w-[280px] rounded-3xl bg-white p-3 ring-1 ring-slate-200 shadow-sm">
           {qr ? <img src={qr} alt="QR PayPal" className="aspect-square w-full" /> : <div className="aspect-square w-full animate-pulse rounded-2xl bg-slate-100" />}
         </div>
-        <p className="mt-3 text-center text-sm font-bold text-[#003087]">paypal.me/naturetour</p>
+        <p className="mt-3 text-center text-sm font-bold text-[#003087]">naturetourslafortuna.com/tip</p>
         <p className="text-center text-xs text-slate-500">Scan with your phone camera · Escanea con la cámara</p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button type="button" onClick={copy}
