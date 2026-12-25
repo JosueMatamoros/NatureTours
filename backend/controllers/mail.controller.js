@@ -601,7 +601,7 @@ function clock12(t) {
 }
 export async function payLink(req, res) {
   const bookingId = String(req.body?.bookingId || "");
-  const withFee = !!req.body?.withFee;
+  const withFee = true; // el saldo siempre lleva la comisión de PayPal (pedido 25 dic)
   try {
     const q = await pool.query(
       `SELECT b.source, b.subtotal, b.deposit_amount, b.manual_paid, b.paid_override, b.cash_collected_at,
