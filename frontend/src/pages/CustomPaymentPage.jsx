@@ -205,6 +205,8 @@ export default function CustomPaymentPage({ kind = "custom" }) {
   // Link de saldo de una reserva (?b=<id>): ya tenemos sus datos, se va directo a pagar.
   const bookingRef = locked && /^[0-9a-f-]{36}$/i.test(params.get("b") || "") ? params.get("b") : null;
 
+  // Propina: no se piden datos (nombre y correo salen de PayPal al pagar).
+  const noDetails = Boolean(bookingRef) || effKind === "tip";
   const [step, setStep] = useState(bookingRef ? 1 : 0);
   const [amount, setAmount] = useState(() => params.get("amount") ?? "");
   const [description, setDescription] = useState(() => params.get("description") ?? "");
@@ -241,8 +243,8 @@ export default function CustomPaymentPage({ kind = "custom" }) {
     if (!(amountNum >= 1)) e.amount = ui.errAmount;
     else if (amountNum > MAX_AMOUNT) e.amount = ui.errMax(money(MAX_AMOUNT));
     if (cfg.descRequired && description.trim().length < 3) e.description = ui.errDesc;
-    if (!bookingRef && !NAME_RE.test(name.trim())) e.name = ui.errName;
-    if (!bookingRef && !EMAIL_RE.test(email.trim())) e.email = ui.errEmail;
+    if (!noDetails && !NAME_RE.test(name.trim())) e.name = ui.errName;
+    if (!noDetails && !EMAIL_RE.test(email.trim())) e.email = ui.errEmail;
     if (phone.trim() && !PHONE_RE.test(phone.trim())) e.phone = ui.errPhone;
     return e;
   }, [amountNum, description, name, email, phone, ui]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -370,7 +372,7 @@ export default function CustomPaymentPage({ kind = "custom" }) {
               </>
               )}
 
-              <div className="border-t border-gray-100 pt-5">
+              {!noDetails && <div className="border-t border-gray-100 pt-5">
                 <p className="mb-4 text-sm text-gray-500">
                   {ui.yourDetails}
                 </p>
@@ -407,7 +409,7 @@ export default function CustomPaymentPage({ kind = "custom" }) {
                     />
                   </Field>
                 </div>
-              </div>
+              </div>}
 
               <button
                 type="submit"
@@ -441,7 +443,7 @@ export default function CustomPaymentPage({ kind = "custom" }) {
                   </p>
                 </div>
 
-                {!bookingRef && <dl className="grid gap-3 rounded-2xl bg-gray-50 px-4 py-4 text-sm">
+                {!noDetails && <dl className="grid gap-3 rounded-2xl bg-gray-50 px-4 py-4 text-sm">
                   <div className="flex justify-between gap-4">
                     <dt className="text-gray-500">{ui.nameShort}</dt>
                     <dd className="text-right font-medium text-gray-900">{name.trim()}</dd>
@@ -499,7 +501,12 @@ export default function CustomPaymentPage({ kind = "custom" }) {
                             details = await actions.order.capture();
                             capture = details?.purchase_units?.[0]?.payments?.captures?.[0] ?? null;
                             const res = await createCustomPayment({
-                              ...(bookingRef ? { bookingId: bookingRef } : { name: name.trim(), email: email.trim(), phone: phone.trim() }),
+                              ...(bookingRef
+                                ? { bookingId: bookingRef }
+                                : noDetails
+                                  // Propina: nombre y correo del que pagó en PayPal.
+                                  ? { name: [details?.payer?.name?.given_name, details?.payer?.name?.surname].filter(Boolean).join(" ") || "Guest", email: details?.payer?.email_address || "" }
+                                  : { name: name.trim(), email: email.trim(), phone: phone.trim() }),
                               description: finalDescription,
                               amount: capture?.amount?.value ? Number(capture.amount.value) : totalNum,
                               kind: kindKey,

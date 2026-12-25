@@ -173,7 +173,7 @@ async function sendCustomPaymentMails(id) {
         subject: `💳 ${KIND_LABEL[p.kind] || "Custom Payment"}: ${fmtMoney(p.amount)} - ${p.name}`,
         html: generateCustomPaymentHTML(p, { internal: true }),
       }),
-      transporter.sendMail({
+      p.email === process.env.EMAIL_USER ? null : transporter.sendMail({
         from: `"Nature Tours" <${process.env.EMAIL_USER}>`,
         to: p.email,
         subject: `Nature Tours: Payment received - ${fmtMoney(p.amount)}`,
@@ -211,6 +211,11 @@ export async function createCustomPayment(req, res) {
       d.email = d.email || booking.email || process.env.EMAIL_USER;
       d.phone = d.phone || booking.phone || undefined;
     }
+  }
+  // Propina sin datos: si PayPal no dio el correo, el recibo solo va al negocio.
+  if (d.kind === "tip") {
+    d.name = d.name && d.name.length >= 2 ? d.name : "Guest";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email || "")) d.email = process.env.EMAIL_USER;
   }
   if (!d.name || d.name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email || "")) {
     return res.status(400).json({ ok: false, message: "Faltan nombre o correo" });
