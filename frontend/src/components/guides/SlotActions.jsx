@@ -2,7 +2,8 @@
 // Cada quien ve solo las que le tocan (Marlon solo Caballos; guías Reseña y
 // Fotos; Andy las tres) y se reparten el ancho por igual.
 import React, { useState } from "react";
-import { FiCamera, FiCheck, FiStar, FiX } from "react-icons/fi";
+import { FiCamera, FiCheck, FiHeart, FiStar, FiX } from "react-icons/fi";
+import TipSheet from "./TipSheet";
 import { GiHorseHead } from "react-icons/gi";
 import { slotProgress } from "../horses/horsesUtil";
 
@@ -12,6 +13,7 @@ function Tile({ onClick, icon, label, sub, tone, disabled = false, active = fals
     horseDone: { ic: "bg-emerald-600", soft: "text-emerald-700" },
     review: { ic: active ? "bg-amber-400" : "bg-slate-200", soft: active ? "text-amber-700" : "text-slate-500" },
     photos: { ic: "bg-sky-500", soft: "text-sky-700" },
+    tip: { ic: "bg-[#0070ba]", soft: "text-[#003087]" },
     photosOff: { ic: "bg-slate-200", soft: "text-slate-400" },
   }[tone];
   const inner = (
@@ -86,6 +88,7 @@ function ReviewSheet({ rows, onReview, onClose }) {
 
 export function SlotActions({ horseSlot, onHorses, slot, onReview, readOnly, onPhotos, date, today }) {
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [tipOpen, setTipOpen] = useState(false);
   const tiles = [];
   if (horseSlot) {
     const { done, need } = slotProgress(horseSlot);
@@ -118,12 +121,17 @@ export function SlotActions({ horseSlot, onHorses, slot, onReview, readOnly, onP
         sub={future ? "El día del tour" : gone ? "Inactivo" : "QR"} disabled={future || gone} />,
     );
   }
+  // Propina por PayPal (QR fijo): para los guías en los tours de hoy.
+  if (onPhotos && date === today) {
+    tiles.push(<Tile key="t" onClick={() => setTipOpen(true)} icon={FiHeart} label="Propina" sub="PayPal" tone="tip" />);
+  }
   if (!tiles.length) return null;
   return (
     <>
       <div className="flex divide-x divide-slate-100 border-t border-slate-100 bg-white">
         {tiles}
       </div>
+      {tipOpen && <TipSheet onClose={() => setTipOpen(false)} />}
       {reviewOpen && (
         <ReviewSheet rows={slot.reservations.filter((r) => r.canReview && !r.noShow)} onReview={onReview} onClose={() => setReviewOpen(false)} />
       )}
