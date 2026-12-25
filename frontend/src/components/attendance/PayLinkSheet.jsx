@@ -2,6 +2,7 @@
 // de PayPal (5.4 %); se crea y lo copias, lo mandas por WhatsApp o por correo. El correo queda
 // en la conversación del cliente (la ven Josué y Andrés; los demás solo envían).
 import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { FiCheck, FiCopy, FiMail, FiX } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import { payLink } from "../../../services/guide.api";
@@ -10,6 +11,7 @@ const money = (n) => `$${Number(n).toFixed(2)}`;
 
 export default function PayLinkSheet({ r, onClose }) {
   const [cur, setCur] = useState(null);
+  const [qr, setQr] = useState(null); // QR del link para que el cliente lo escanee ahí mismo
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
   const [mail, setMail] = useState("idle"); // idle | sending | sent
@@ -17,7 +19,12 @@ export default function PayLinkSheet({ r, onClose }) {
   useEffect(() => {
     let alive = true;
     payLink(r.id, true)
-      .then((d) => alive && setCur(d))
+      .then(async (d) => {
+        if (!alive) return;
+        setCur(d);
+        const img = await QRCode.toDataURL(d.url, { errorCorrectionLevel: "M", margin: 1, width: 520, color: { dark: "#064e3b", light: "#ffffff" } });
+        if (alive) setQr(img);
+      })
       .catch((e) => alive && setErr(e.message || "No se pudo crear el link"));
     return () => { alive = false; };
   }, [r.id]);
@@ -52,9 +59,11 @@ export default function PayLinkSheet({ r, onClose }) {
           <p className="mt-0.5 text-xs text-slate-500">Saldo {money(due)} + 5.4 % de comisión PayPal</p>
         </div>
 
-        <div className="mt-4 rounded-2xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200">
-          <p className="truncate font-mono text-[11px] text-slate-500">{cur ? cur.url : err || "Creando link…"}</p>
+        <div className="mx-auto mt-4 w-full max-w-[220px] rounded-3xl bg-white p-2.5 ring-1 ring-slate-200 shadow-sm">
+          {qr ? <img src={qr} alt="QR para pagar el saldo" className="aspect-square w-full" />
+            : <div className="grid aspect-square w-full place-items-center rounded-2xl bg-slate-50 text-xs text-slate-400">{err || "Creando link…"}</div>}
         </div>
+        <p className="mt-2 text-center text-xs text-slate-500">El cliente lo escanea con la cámara y paga ahí mismo</p>
 
         <div className="mt-3 grid grid-cols-3 gap-2">
           <button type="button" disabled={!cur} onClick={copy}
