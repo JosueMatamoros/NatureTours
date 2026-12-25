@@ -1011,8 +1011,8 @@ function GuideDay({ guide }) {
                   )}
                 </button>
               )}
-              {/* Propina por PayPal (QR fijo): el guía se lo muestra al cliente */}
-              {!guide.isViewer && (
+              {/* Propina por PayPal (QR fijo): SOLO Andy (autorizado por Josué) */}
+              {(guide.name || "").trim().toLowerCase() === "andy" && (
                 <button type="button" onClick={() => setTipOpen(true)} title="Propina por PayPal" aria-label="Propina por PayPal"
                   className="grid h-10 w-10 place-items-center rounded-xl bg-[#0070ba] text-white shadow-sm shadow-[#0070ba]/30 transition hover:brightness-95 active:scale-95 cursor-pointer">
                   <FiHeart className="h-[18px] w-[18px]" />
