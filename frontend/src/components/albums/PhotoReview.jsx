@@ -1,8 +1,9 @@
 // Revisar las fotos que subió solo el iPhone del negocio antes de que el
-// cliente las vea. Vienen todas marcadas menos las movidas/parecidas; se toca
-// para quitar o poner, y «Publicar» deja ver las marcadas y borra las demás.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { FiCheck, FiChevronLeft, FiChevronRight, FiX } from "react-icons/fi";
+// cliente las vea. Cuadrícula tipo galería del iPhone: vienen todas marcadas
+// menos las movidas/parecidas; tocar marca o quita. «Publicar» es inmediato
+// (las fotos ya están subidas): deja ver las marcadas y borra las demás.
+import { useEffect, useMemo, useState } from "react";
+import { FiCheck, FiChevronLeft } from "react-icons/fi";
 import { albumPending, albumReview } from "../../../services/guide.api";
 
 const FLAG = { movida: "Movida", parecida: "Parecida" };
@@ -12,8 +13,6 @@ export default function PhotoReview({ token, onDone, onClose }) {
   const [sel, setSel] = useState(new Set());
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [zoom, setZoom] = useState(null); // índice de la foto en grande
-  const touchX = useRef(null);
 
   useEffect(() => {
     albumPending(token)
@@ -42,7 +41,7 @@ export default function PhotoReview({ token, onDone, onClose }) {
         <button type="button" onClick={onClose} aria-label="Volver" className="grid h-11 w-11 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 cursor-pointer"><FiChevronLeft className="h-6 w-6" /></button>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-black text-slate-900">Revisar fotos del iPhone</h2>
-          <p className="text-xs text-slate-500">Toca una foto para verla en grande; el círculo la marca o la quita.</p>
+          <p className="text-xs text-slate-500">Toca para quitar o marcar. El cliente solo ve las marcadas.</p>
         </div>
       </div>
 
@@ -62,24 +61,18 @@ export default function PhotoReview({ token, onDone, onClose }) {
                 {allOn ? "Quitar todas" : "Marcar todas"}
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {photos.map((p, i) => {
+            <div className="-mx-3 grid grid-cols-4 gap-0.5 sm:grid-cols-5">
+              {photos.map((p) => {
                 const on = sel.has(p.id);
                 return (
-                  <div key={p.id} className="relative aspect-square">
-                    {/* Tocar la foto = verla en grande; el círculo = marcar/quitar */}
-                    <button type="button" onClick={() => setZoom(i)} aria-label="Ver en grande"
-                      className={`h-full w-full overflow-hidden rounded-xl transition cursor-pointer ${on ? "ring-[3px] ring-emerald-500" : "opacity-45 grayscale"}`}>
-                      <img src={p.thumb} alt="" loading="lazy" className="h-full w-full object-cover" />
-                    </button>
-                    <button type="button" onClick={() => toggle(p.id)} aria-pressed={on} aria-label={on ? "Quitar foto" : "Marcar foto"}
-                      className="absolute left-0 top-0 grid h-11 w-11 place-items-center cursor-pointer">
-                      <span className={`grid h-7 w-7 place-items-center rounded-full shadow ${on ? "bg-emerald-500 text-white" : "bg-white/95 text-slate-400 ring-1 ring-slate-300"}`}>
-                        {on ? <FiCheck className="h-4 w-4" /> : <FiX className="h-4 w-4" />}
-                      </span>
-                    </button>
-                    {p.flag && <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black text-white">{FLAG[p.flag] || p.flag}</span>}
-                  </div>
+                  <button key={p.id} type="button" onClick={() => toggle(p.id)} aria-pressed={on} aria-label={on ? "Quitar foto" : "Marcar foto"}
+                    className="relative aspect-square overflow-hidden bg-slate-100 cursor-pointer">
+                    <img src={p.thumb} alt="" loading="lazy" className={`h-full w-full object-cover transition ${on ? "" : "opacity-40"}`} />
+                    {p.flag && <span className="pointer-events-none absolute left-1 top-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white">{FLAG[p.flag] || p.flag}</span>}
+                    <span className={`pointer-events-none absolute bottom-1 right-1 grid h-6 w-6 place-items-center rounded-full ring-2 ring-white shadow ${on ? "bg-sky-500 text-white" : "bg-black/20"}`}>
+                      {on && <FiCheck className="h-3.5 w-3.5" strokeWidth={3} />}
+                    </span>
+                  </button>
                 );
               })}
             </div>
@@ -100,34 +93,6 @@ export default function PhotoReview({ token, onDone, onClose }) {
         </div>
       )}
 
-      {zoom != null && photos?.[zoom] && (() => {
-        const p = photos[zoom];
-        const on = sel.has(p.id);
-        const go = (d) => setZoom((zoom + d + photos.length) % photos.length);
-        return (
-          <div className="fixed inset-0 z-[70] flex flex-col bg-black" role="dialog" aria-modal="true"
-            onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
-            onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touchX.current ?? 0); if (dx < -50) go(1); if (dx > 50) go(-1); }}>
-            <div className="flex items-center justify-between px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
-              <span className="text-sm font-bold">{zoom + 1} / {photos.length}{p.flag ? ` · ${FLAG[p.flag] || p.flag}` : ""}</span>
-              <button type="button" onClick={() => setZoom(null)} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-xl hover:bg-white/10 cursor-pointer"><FiX className="h-6 w-6" /></button>
-            </div>
-            <div className="relative flex min-h-0 flex-1 items-center justify-center px-2">
-              {/* La miniatura sale de una vez; la grande la reemplaza al cargar */}
-              <img key={p.id + "t"} src={p.thumb} alt="" className="absolute max-h-full max-w-full object-contain blur-[1px]" />
-              <img key={p.id} src={p.full} alt="" className="relative max-h-full max-w-full object-contain" />
-            </div>
-            <div className="flex items-center gap-3 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-              <button type="button" onClick={() => go(-1)} aria-label="Anterior" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-white cursor-pointer"><FiChevronLeft className="h-6 w-6" /></button>
-              <button type="button" onClick={() => toggle(p.id)}
-                className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl font-black cursor-pointer ${on ? "bg-emerald-500 text-white" : "bg-white text-slate-800"}`}>
-                {on ? <><FiCheck className="h-5 w-5" /> Marcada (tocar para quitar)</> : "Marcar esta"}
-              </button>
-              <button type="button" onClick={() => go(1)} aria-label="Siguiente" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-white cursor-pointer"><FiChevronRight className="h-6 w-6" /></button>
-            </div>
-          </div>
-        );
-      })()}
     </div>
   );
 }
