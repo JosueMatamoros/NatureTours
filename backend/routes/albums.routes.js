@@ -3,12 +3,13 @@ import {
   openSlotAlbum, restorePhotos, getAlbum, createUploads, savePhotos, deletePhoto,
 } from "../controllers/albums.controller.js";
 import { authenticateGuide } from "../middlewares/auth.middleware.js";
-import { deviceAuth, deviceKnown, devicePhoto, pendingPhotos, reviewPhotos } from "../controllers/device-photos.controller.js";
+import { deviceAuth, deviceKnown, deviceSummary, devicePhoto, pendingPhotos, reviewPhotos } from "../controllers/device-photos.controller.js";
 
 const router = Router();
 
 // iPhone del negocio (atajo): sube las fotos del día con su clave.
 router.get("/device/known", deviceAuth, deviceKnown);
+router.get("/device/summary", deviceAuth, deviceSummary);
 router.post("/device/photo", deviceAuth, express.raw({ type: () => true, limit: "40mb" }), devicePhoto);
 
 // Página pública del álbum (entra quien tiene el link / QR).

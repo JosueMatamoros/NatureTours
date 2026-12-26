@@ -39,6 +39,38 @@ export async function deviceKnown(req, res) {
   return res.type("text").send(r.rows.map((x) => x.ref).join("\n") || "-");
 }
 
+// GET /api/albums/device/summary?since=ISO → resumen de la vuelta para la
+// notificación del teléfono ("9 fotos nuevas del tour de las 8:00 AM…").
+export async function deviceSummary(req, res) {
+  try {
+    const raw = String(req.query.since || "");
+    const since = Number.isNaN(Date.parse(raw)) ? new Date(Date.now() - 20 * 60000) : new Date(raw);
+    const r = await pool.query(
+      `SELECT d.result, to_char(a.start_time, 'FMHH12:MI AM') AS slot
+       FROM device_uploads d
+       LEFT JOIN album_photos p ON p.id = d.photo_id
+       LEFT JOIN tour_albums a ON a.id = p.album_id
+       WHERE d.created_at >= $1::timestamptz - interval '1 minute'`,
+      [since.toISOString()],
+    );
+    const up = r.rows.filter((x) => x.slot);
+    const off = r.rows.filter((x) => !x.slot && x.result !== "sin-horario").length;
+    if (!up.length) {
+      return res.type("text").send(off ? `No hubo fotos nuevas que sirvan (${off} descartada${off === 1 ? "" : "s"}).` : "No había fotos nuevas del tour.");
+    }
+    const by = {};
+    for (const x of up) by[x.slot] = (by[x.slot] || 0) + 1;
+    const slots = Object.entries(by).map(([t, n]) => `${n} de las ${t}`).join(", ");
+    const n = up.length;
+    let msg = `${n} foto${n === 1 ? "" : "s"} nueva${n === 1 ? "" : "s"} para revisar en el portal (${slots}).`;
+    if (off) msg += ` ${off} descartada${off === 1 ? "" : "s"} (oscuras o repetidas).`;
+    return res.type("text").send(msg);
+  } catch (err) {
+    console.error("deviceSummary error:", err);
+    return res.type("text").send("Fotos enviadas.");
+  }
+}
+
 // Hash de diferencia 9×8 (64 bits) para detectar fotos casi iguales.
 async function dhash(buf) {
   const px = await sharp(buf).rotate().greyscale().resize(9, 8, { fit: "fill" }).raw().toBuffer();
