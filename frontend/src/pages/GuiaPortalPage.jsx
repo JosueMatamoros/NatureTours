@@ -987,9 +987,6 @@ function GuideDay({ guide }) {
         <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white shadow-sm shadow-emerald-600/30">
-                <FiCompass className="h-6 w-6" />
-              </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="text-xs font-medium text-slate-400">Hola,</p>
