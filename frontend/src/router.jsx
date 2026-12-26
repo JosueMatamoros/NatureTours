@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
+import RouteError from "./components/ui/RouteError";
 import {
   createBrowserRouter,
   Navigate,
@@ -73,6 +74,8 @@ function RootLayout() {
 const router = createBrowserRouter([
   {
     element: <RootLayout />,
+    // Pantalla de error propia (y recarga sola si es una versión vieja de la app).
+    errorElement: <RouteError />,
     children: [
       { path: "/", element: <Home /> },
 

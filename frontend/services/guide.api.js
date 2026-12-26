@@ -203,6 +203,8 @@ export const mailSaveContact = (bookingId, payload) =>
   guideRequest(`/api/mail/contact/${bookingId}`, { method: "PATCH", body: JSON.stringify(payload) });
 
 // Fotos del tour (álbum por horario).
+// QR del negocio (Google, Tripadvisor, GYG, Instagram, WiFi) para enseñar al cliente.
+export const guideQrCodes = () => guideRequest("/api/guide/qr-codes");
 export const albumForSlot = (tourId, date, time) =>
   guideRequest("/api/albums/slot", { method: "POST", body: JSON.stringify({ tourId, date, time }) });
 export const albumRestore = (token) => guideRequest(`/api/albums/${token}/restore`, { method: "POST" });

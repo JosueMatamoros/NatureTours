@@ -297,6 +297,8 @@ const startupMigrations = [
   `CREATE INDEX IF NOT EXISTS mail_messages_thread_idx ON mail_messages (thread_id, sent_at)`,
   // Fotos del tour: un álbum por horario (QR en el teléfono del guía); las
   // fotos viven en Cloudflare R2 y se borran a los 3 días.
+  // Ajustes del negocio que no van en el código (p. ej. el WiFi de los QR).
+  `CREATE TABLE IF NOT EXISTS app_settings (key text PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS tour_albums (
      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
      token text NOT NULL UNIQUE,

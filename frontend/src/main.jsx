@@ -3,6 +3,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'
 import './index.css'
 import router from './router.jsx'
+import { reloadForNewVersion } from './utils/staleBuild'
 import { PRERENDERED_PATHS } from './seo/seoData'
 import { initAdTracking } from './utils/adSource'
 
@@ -11,6 +12,12 @@ initAdTracking()
 
 // Android/Chrome: guardar el aviso de instalación de la app (PWA) para que el
 // botón "Instalar app" del portal lo pueda disparar cuando el usuario quiera.
+// Versión nueva subida con la app abierta: Vite avisa que no pudo cargar un
+// archivo viejo → se recarga para traer la versión nueva (una vez cada 30 s).
+window.addEventListener('vite:preloadError', (e) => {
+  if (reloadForNewVersion()) e.preventDefault()
+})
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault()
   window.__ntInstallPrompt = e

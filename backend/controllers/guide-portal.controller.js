@@ -589,3 +589,29 @@ export async function guideSearch(req, res) {
     return sendError(res, err, "guideSearch", "Error buscando");
   }
 }
+
+
+// GET /api/guide/qr-codes → QR del negocio para que el guía los enseñe.
+// El WiFi sale de app_settings (no va en el código público de la página).
+const BUSINESS_QRS = [
+  { id: "google", title: "Google", subtitle: "Leave us a review", data: "https://g.page/r/CaxFzX1u8nXfEBM/review" },
+  { id: "tripadvisor", title: "Tripadvisor", subtitle: "Review us", data: "https://www.tripadvisor.com/UserReviewEdit-g17484635-d34402371-Horseback_Riding_Adventure_in_La_Fortuna_with_River_Crossings-La_Fortuna_La_Fortuna_de_Sa.html" },
+  { id: "gyg", title: "GetYourGuide", subtitle: "Leave a review", data: "https://www.getyourguide.com/scan-review-qr?activity_id=1246580&utm_medium=offline&utm_source=qr_code&utm_campaign=supplier_review_qrcode&utm_content=1246580" },
+  { id: "instagram", title: "Instagram", subtitle: "@nature_tours_la_fortuna", data: "https://www.instagram.com/nature_tours_la_fortuna/" },
+];
+export async function guideQrCodes(req, res) {
+  if (req.guide?.isViewer) return res.status(403).json({ ok: false, message: "Sin acceso" });
+  try {
+    const r = await pool.query(`SELECT key, value FROM app_settings WHERE key IN ('wifi_ssid', 'wifi_password')`);
+    const kv = Object.fromEntries(r.rows.map((x) => [x.key, x.value]));
+    const esc = (v) => String(v).replace(/([\\;,:"])/g, "\\$1");
+    const list = [...BUSINESS_QRS];
+    if (kv.wifi_ssid) {
+      list.push({ id: "wifi", title: "WiFi", subtitle: kv.wifi_ssid,
+        data: `WIFI:S:${esc(kv.wifi_ssid)};T:WPA;P:${esc(kv.wifi_password || "")};;` });
+    }
+    return res.json({ ok: true, codes: list });
+  } catch (err) {
+    return sendError(res, err, "guideQrCodes", "No se pudieron cargar los QR");
+  }
+}

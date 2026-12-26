@@ -1,6 +1,7 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import {
+  guideQrCodes,
   guideLogin,
   guideLogout,
   guideMe,
@@ -40,6 +41,7 @@ router.get("/search", authenticateGuide, guideSearch);
 router.get("/all-guides", authenticateGuide, guideAllGuides);
 router.put("/assign", authenticateGuide, guideAssignSlot);
 router.get("/offers", authenticateGuide, guideOffers);
+router.get("/qr-codes", authenticateGuide, guideQrCodes);
 router.post("/offers", authenticateGuide, guidePublishOffer);
 router.post("/offers/:id/take", authenticateGuide, guideTakeOffer);
 router.delete("/offers/:id", authenticateGuide, guideCancelOffer);

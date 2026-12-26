@@ -60,6 +60,8 @@ import ContactSheet from "../components/mail/ContactSheet";
 import AlbumSheet from "../components/albums/AlbumSheet";
 import { SlotActions } from "../components/guides/SlotActions";
 import TipSheet from "../components/guides/TipSheet";
+import QrHubSheet from "../components/guides/QrHubSheet";
+import { BsQrCode } from "react-icons/bs";
 import { GuideAssignSheet, GuideChip } from "../components/guides/GuideAssign";
 
 const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -734,6 +736,7 @@ function GuideDay({ guide }) {
   const [contactId, setContactId] = useState(null);
   const [albumSlot, setAlbumSlot] = useState(null); // horario con la hoja de fotos abierta
   const [tipOpen, setTipOpen] = useState(false); // QR de propina (PayPal)
+  const [qrsOpen, setQrsOpen] = useState(false); // "Nuestros QR" (reseñas, Instagram, WiFi)
   useEffect(() => {
     if (!guide.canMail) return undefined;
     const load = () => mailUnread().then((r) => setMailCount(r.unread || 0)).catch(() => {});
@@ -1018,6 +1021,13 @@ function GuideDay({ guide }) {
                   <FiHeart className="h-[18px] w-[18px]" />
                 </button>
               )}
+              {/* Nuestros QR: reseñas, Instagram y WiFi para enseñar al cliente */}
+              {!guide.isViewer && (
+                <button type="button" onClick={() => setQrsOpen(true)} title="Nuestros QR" aria-label="Nuestros QR"
+                  className="grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-100 active:scale-95 cursor-pointer">
+                  <BsQrCode className="h-[18px] w-[18px]" />
+                </button>
+              )}
               <NotificationsBell />
               {guide.isAdmin && (
                 <button
@@ -1034,6 +1044,7 @@ function GuideDay({ guide }) {
         </div>
 
         {tipOpen && <TipSheet onClose={() => setTipOpen(false)} />}
+        {qrsOpen && <QrHubSheet onClose={() => setQrsOpen(false)} />}
         <NotificationsCard isAdmin={guide.isAdmin} isViewer={guide.isViewer} className="mb-4" />
 
         <OffersButton offers={offers} onTake={handleTakeOffer} onGo={(d) => setDate(d)} />
