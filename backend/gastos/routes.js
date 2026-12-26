@@ -132,6 +132,60 @@ router.post("/ingesta", h(async (req, res) => {
   res.json({ ok: true, nuevos: nuevos.length });
 }));
 
+// ───────────── Gasto rápido (atajo del iPhone) ─────────────
+// Cada persona tiene su clave de atajo; en app_settings solo va el hash
+// (key = "gastos_rapido:<usuario_id>"). El atajo pide el destino
+// ("Nature Tours · Gasolina"), el monto y la descripción.
+async function usuarioDelAtajo(req) {
+  const clave = String(req.get("x-gastos-key") || "");
+  if (clave.length < 20) throw err("Clave incorrecta", 401);
+  const hash = crypto.createHash("sha256").update(clave).digest("hex");
+  const r = await pool.query(`SELECT key FROM app_settings WHERE key LIKE 'gastos_rapido:%' AND value = $1`, [hash]);
+  if (!r.rows[0]) throw err("Clave incorrecta", 401);
+  return r.rows[0].key.split(":")[1];
+}
+async function opcionesRapidas(uid) {
+  const lista = [];
+  if (!(await soloGrupos(uid))) {
+    const c = await pool.query(`SELECT id, nombre FROM ${S}.categorias WHERE usuario_id = $1 ORDER BY orden, nombre`, [uid]);
+    for (const x of c.rows) lista.push({ texto: `Personal · ${x.nombre}`, grupoId: null, categoriaId: x.id });
+  }
+  const g = await pool.query(
+    `SELECT g.id, g.nombre FROM ${S}.grupos g JOIN ${S}.grupo_miembros m ON m.grupo_id = g.id AND m.usuario_id = $1 ORDER BY g.nombre`, [uid]);
+  for (const gr of g.rows) {
+    const c = await pool.query(`SELECT id, nombre FROM ${S}.categorias WHERE grupo_id = $1 ORDER BY orden, nombre`, [gr.id]);
+    for (const x of c.rows) lista.push({ texto: `${gr.nombre} · ${x.nombre}`, grupoId: gr.id, categoriaId: x.id });
+    lista.push({ texto: `${gr.nombre} · Sin categoría`, grupoId: gr.id, categoriaId: null });
+  }
+  return lista;
+}
+// GET /api/gastos/rapido/opciones → una opción por línea (para "Elegir de la lista")
+router.get("/rapido/opciones", h(async (req, res) => {
+  const uid = await usuarioDelAtajo(req);
+  res.type("text").send((await opcionesRapidas(uid)).map((o) => o.texto).join("\n"));
+}));
+// POST /api/gastos/rapido  { opcion, monto, descripcion, moneda? } → texto para la notificación
+router.post("/rapido", h(async (req, res) => {
+  const uid = await usuarioDelAtajo(req);
+  const b = validar(z.object({
+    opcion: z.string().trim().min(1, "Escoge dónde va el gasto"),
+    monto: z.coerce.number().positive("Escribe el monto").max(100000000),
+    descripcion: z.string().trim().max(120).optional().default(""),
+    moneda: z.enum(["CRC", "USD"]).optional().default("CRC"),
+  }), req.body);
+  const o = (await opcionesRapidas(uid)).find((x) => x.texto === b.opcion);
+  if (!o) throw err("Esa opción ya no existe");
+  const fecha = new Date();
+  const c = await enColones(b.monto, b.moneda, fecha);
+  const comercio = b.descripcion || o.texto.split(" · ")[1] || "Gasto";
+  await pool.query(
+    `INSERT INTO ${S}.movimientos (usuario_id, grupo_id, origen, fecha, tipo, comercio, monto, moneda, monto_original, categoria_id, manual, caja)
+     VALUES ($1, $2, 'manual', $3, 'Manual', $4, $5, $6, $7, $8, true, false)`,
+    [uid, o.grupoId, fecha, comercio, c.monto, c.moneda, c.original, o.categoriaId]);
+  const fmt = b.moneda === "USD" ? `$${b.monto}` : `₡${Math.round(b.monto).toLocaleString("es-CR")}`;
+  res.type("text").send(`${fmt} · ${comercio} → ${o.texto}`);
+}));
+
 // ───────────── Todo lo demás requiere sesión ─────────────
 
 router.use(requiereUsuario);
@@ -455,7 +509,7 @@ router.patch("/movimientos/:id/categoria", h(async (req, res) => {
 
 // Mandar un gasto a un grupo (o devolverlo a personal con grupoId = null).
 // Editar un gasto agregado a mano (incluye pagos de guías): descripción, monto y, en grupos, quién pagó.
-// Los de la tarjeta solo cambian quién pagó (dueño de la tarjeta ↔ caja chica).
+// Los de la tarjeta: monto y quién pagó (dueño de la tarjeta ↔ caja chica), no la descripción.
 router.patch("/movimientos/:id", h(async (req, res) => {
   const id = validar(uuid, req.params.id);
   const b = validar(z.object({
@@ -468,8 +522,9 @@ router.patch("/movimientos/:id", h(async (req, res) => {
   if (m.origen !== "manual") {
     // De la tarjeta solo se cambia quién pagó: la caja chica o de vuelta el dueño de la tarjeta
     // (el gasto sigue siendo de esa persona, así el correo del banco no lo duplica).
-    if (b.comercio !== undefined || b.monto !== undefined || b.moneda !== undefined)
-      throw err("Los gastos que vienen del banco no se pueden editar");
+    // El monto sí se puede corregir a mano (p. ej. el correo trajo otro monto);
+    // la descripción queda como la mandó el banco.
+    if (b.comercio !== undefined) throw err("La descripción de un gasto del banco no se puede cambiar");
     if (b.pagadoPor && b.pagadoPor !== CAJA && b.pagadoPor !== m.usuario_id)
       throw err("Un gasto de tarjeta solo lo pudo pagar el dueño de la tarjeta o la caja chica");
   }

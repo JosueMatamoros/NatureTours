@@ -27,6 +27,7 @@ import financeRoutes from "./routes/finance.routes.js";
 import horsesRoutes from "./routes/horses.routes.js";
 import mailRoutes from "./routes/mail.routes.js";
 import albumsRoutes from "./routes/albums.routes.js";
+import { widgetAuth, widgetToday } from "./controllers/widget.controller.js";
 import { migrarGastos } from "./gastos/esquema.js";
 import { iniciarAvisosProgramados } from "./gastos/programados.js";
 import { pool } from "./db.js";
@@ -93,6 +94,7 @@ app.use("/api/finance", financeRoutes);
 app.use("/api/horses", horsesRoutes);
 app.use("/api/mail", mailRoutes);
 app.use("/api/albums", albumsRoutes);
+app.get("/api/widget/today", widgetAuth, widgetToday);
 
 const port = process.env.PORT || 4000;
 
