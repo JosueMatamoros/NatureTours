@@ -1000,6 +1000,13 @@ function GuideDay({ guide }) {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {/* Nuestros QR: reseñas, Instagram y WiFi para enseñar al cliente */}
+              {!guide.isViewer && (
+                <button type="button" onClick={() => setQrsOpen(true)} title="Nuestros QR" aria-label="Nuestros QR"
+                  className="grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-100 active:scale-95 cursor-pointer">
+                  <BsQrCode className="h-[18px] w-[18px]" />
+                </button>
+              )}
               {guide.canMail && (
                 <button type="button" onClick={() => navigate("/asistencia/mensajes")} title="Mensajes" aria-label={`Mensajes${mailCount ? ` (${mailCount} por responder)` : ""}`}
                   className="relative grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-100 cursor-pointer">
@@ -1016,13 +1023,6 @@ function GuideDay({ guide }) {
                 <button type="button" onClick={() => setTipOpen(true)} title="Propina por PayPal" aria-label="Propina por PayPal"
                   className="grid h-10 w-10 place-items-center rounded-xl bg-[#0070ba] text-white shadow-sm shadow-[#0070ba]/30 transition hover:brightness-95 active:scale-95 cursor-pointer">
                   <FiHeart className="h-[18px] w-[18px]" />
-                </button>
-              )}
-              {/* Nuestros QR: reseñas, Instagram y WiFi para enseñar al cliente */}
-              {!guide.isViewer && (
-                <button type="button" onClick={() => setQrsOpen(true)} title="Nuestros QR" aria-label="Nuestros QR"
-                  className="grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-100 active:scale-95 cursor-pointer">
-                  <BsQrCode className="h-[18px] w-[18px]" />
                 </button>
               )}
               <NotificationsBell />
