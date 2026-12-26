@@ -6,7 +6,7 @@ import { FiCamera, FiCheck, FiStar, FiX } from "react-icons/fi";
 import { GiHorseHead } from "react-icons/gi";
 import { slotProgress } from "../horses/horsesUtil";
 
-function Tile({ onClick, icon, label, sub, tone, disabled = false, active = false }) {
+function Tile({ onClick, icon, label, sub, tone, disabled = false, active = false, badge = 0 }) {
   const T = {
     horse: { ic: "bg-amber-500", soft: "text-amber-700" },
     horseDone: { ic: "bg-emerald-600", soft: "text-emerald-700" },
@@ -16,7 +16,8 @@ function Tile({ onClick, icon, label, sub, tone, disabled = false, active = fals
   }[tone];
   const inner = (
     <>
-      <span className={`grid h-9 w-9 place-items-center rounded-2xl text-white shadow-sm ${T.ic}`}>
+      <span className={`relative grid h-9 w-9 place-items-center rounded-2xl text-white shadow-sm ${T.ic}`}>
+        {badge > 0 && <span className="absolute -right-2 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-black text-white ring-2 ring-white">{badge}</span>}
         {React.createElement(icon, { className: `h-[18px] w-[18px] ${(tone === "review" && !active) || tone === "photosOff" ? "text-slate-400" : ""} ${tone === "review" && active ? "fill-white" : ""}` })}
       </span>
       <span className="mt-1.5 text-[13px] font-black leading-tight text-slate-800">{label}</span>
@@ -115,7 +116,8 @@ export function SlotActions({ horseSlot, onHorses, slot, onReview, readOnly, onP
     const gone = daysAgo > 3 || (daysAgo === 3 && `${today}T${new Date().toTimeString().slice(0, 5)}` >= `${today}T${String(slot.startTime).slice(0, 5)}`);
     tiles.push(
       <Tile key="f" onClick={onPhotos} icon={FiCamera} label="Fotos" tone={future || gone ? "photosOff" : "photos"}
-        sub={future ? "El día del tour" : gone ? "Inactivo" : "QR"} disabled={future || gone} />,
+        badge={future || gone ? 0 : slot.pendingPhotos || 0}
+        sub={future ? "El día del tour" : gone ? "Inactivo" : slot.pendingPhotos ? "Por revisar" : "QR"} disabled={future || gone} />,
     );
   }
   if (!tiles.length) return null;

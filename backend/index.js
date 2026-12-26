@@ -322,6 +322,19 @@ const startupMigrations = [
      created_at timestamptz NOT NULL DEFAULT now()
    )`,
   `CREATE INDEX IF NOT EXISTS album_photos_album_idx ON album_photos (album_id, created_at)`,
+  // Fotos que sube solas el iPhone del negocio: entran "por revisar" (pending)
+  // hasta que un guía/owner las publique. device_uploads recuerda qué fotos del
+  // teléfono ya se procesaron (subidas o descartadas) para no repetirlas.
+  `ALTER TABLE album_photos ADD COLUMN IF NOT EXISTS pending boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE album_photos ADD COLUMN IF NOT EXISTS flag text`,
+  `ALTER TABLE album_photos ADD COLUMN IF NOT EXISTS phash text`,
+  `ALTER TABLE album_photos ADD COLUMN IF NOT EXISTS taken_at timestamptz`,
+  `CREATE TABLE IF NOT EXISTS device_uploads (
+     ref text PRIMARY KEY,
+     result text NOT NULL,
+     photo_id uuid,
+     created_at timestamptz NOT NULL DEFAULT now()
+   )`,
   // Líneas de cada pago semanal de Viator (para revisar qué pagó y qué no).
   `CREATE TABLE IF NOT EXISTS viator_payout_lines (
      pay_date date NOT NULL,

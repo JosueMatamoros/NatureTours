@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
-import { FiCamera, FiCopy, FiRotateCcw, FiShare2, FiX } from "react-icons/fi";
+import { FiCamera, FiCopy, FiRotateCcw, FiShare2, FiSmartphone, FiX } from "react-icons/fi";
+import PhotoReview from "./PhotoReview";
 import { albumForSlot, albumRestore } from "../../../services/guide.api";
 
 // Versión chica, en la línea del guía (a la derecha).
@@ -16,13 +17,15 @@ export function PhotosChip({ onOpen }) {
   );
 }
 
-export default function AlbumSheet({ tourId, date, time, label, onClose }) {
+export default function AlbumSheet({ tourId, date, time, label, onClose, onChanged }) {
   const navigate = useNavigate();
   const [a, setA] = useState(null);
   const [qr, setQr] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewMsg, setReviewMsg] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -68,6 +71,18 @@ export default function AlbumSheet({ tourId, date, time, label, onClose }) {
 
         {a && (
           <>
+            {a.pending > 0 && (
+              <button type="button" onClick={() => setReviewing(true)}
+                className="mb-4 flex w-full items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left ring-1 ring-amber-200 hover:bg-amber-100 cursor-pointer">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500 text-white"><FiSmartphone className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-black text-slate-900">{a.pending} foto{a.pending === 1 ? "" : "s"} del iPhone por revisar</span>
+                  <span className="block text-xs text-amber-800">El cliente no las ve hasta que las publiques.</span>
+                </span>
+                <span className="rounded-xl bg-amber-500 px-3 py-2 text-sm font-black text-white">Revisar</span>
+              </button>
+            )}
+            {reviewMsg && <p className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-center text-sm font-semibold text-emerald-800">{reviewMsg}</p>}
             <p className="mb-3 text-center text-sm text-slate-600">Al empezar, que los clientes escaneen este código para ver y subir fotos.</p>
             <div className="mx-auto w-full max-w-[280px] rounded-3xl bg-white p-3 ring-1 ring-slate-200">
               {qr ? <img src={qr} alt="Código QR del álbum" className="h-auto w-full" /> : <div className="aspect-square animate-pulse rounded-2xl bg-slate-100" />}
@@ -102,6 +117,15 @@ export default function AlbumSheet({ tourId, date, time, label, onClose }) {
           </>
         )}
       </div>
+      {reviewing && a && (
+        <PhotoReview token={a.token} onClose={() => setReviewing(false)}
+          onDone={(r) => {
+            setReviewing(false);
+            setA((x) => ({ ...x, pending: 0, photos: x.photos + r.published }));
+            setReviewMsg(`${r.published} publicada${r.published === 1 ? "" : "s"}${r.discarded ? ` · ${r.discarded} borrada${r.discarded === 1 ? "" : "s"}` : ""}`);
+            onChanged?.();
+          }} />
+      )}
     </div>
   );
 }

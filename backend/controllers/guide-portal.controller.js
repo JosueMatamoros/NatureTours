@@ -54,6 +54,18 @@ async function attachSlotGuides(slots, date) {
 }
 
 // Estado del guía en cada horario: confirmed / pending / declined / null.
+// Fotos del iPhone por revisar en cada horario (para el aviso en la tarjeta).
+async function attachPendingPhotos(slots, date) {
+  const r = await pool.query(
+    `SELECT a.tour_id, to_char(a.start_time,'HH24:MI') AS t, count(p.id)::int AS n
+     FROM tour_albums a JOIN album_photos p ON p.album_id = a.id AND p.pending AND p.deleted_at IS NULL
+     WHERE a.tour_date = $1::date GROUP BY 1, 2`,
+    [date],
+  );
+  const m = new Map(r.rows.map((x) => [`${x.tour_id}|${x.t}`, x.n]));
+  for (const s of slots) s.pendingPhotos = m.get(`${s.tourId}|${String(s.startTime).slice(0, 5)}`) || 0;
+}
+
 async function markMyStatus(slots, guideId, date) {
   const declined = await declinesForGuide(guideId, date);
   const declinedKeys = new Set(declined.map((d) => `${d.tourId}|${d.startTime}`));
@@ -279,6 +291,7 @@ export async function guideMyDay(req, res) {
         totalGuests: s.reservations.reduce((sum, r) => sum + r.guests, 0),
       }));
       await attachSlotGuides(supSlots, date);
+      await attachPendingPhotos(supSlots, date);
       await markMyStatus(supSlots, guideId, date);
       // El dinero del día SOLO lo ven supervisores (ni guías ni solo lectura).
       const revenue = req.guide.isSupervisor ? computeRevenue(q.rows) : undefined;
@@ -350,6 +363,7 @@ export async function guideMyDay(req, res) {
       totalGuests: pendingKeys.has(`${s.tourId}|${s.startTime}`) ? null : s.reservations.reduce((sum, r) => sum + r.guests, 0),
     }));
     await attachSlotGuides(slots, date);
+    await attachPendingPhotos(slots, date);
     const extra = await markMyStatus(slots, guideId, date);
     for (const d of extra) slots.push({ ...d, reservations: [], totalGuests: null, guides: [], offer: null, myStatus: "declined" });
     slots.sort((a, b) => a.startTime.localeCompare(b.startTime));

@@ -207,4 +207,7 @@ export const mailSaveContact = (bookingId, payload) =>
 export const guideQrCodes = () => guideRequest("/api/guide/qr-codes");
 export const albumForSlot = (tourId, date, time) =>
   guideRequest("/api/albums/slot", { method: "POST", body: JSON.stringify({ tourId, date, time }) });
+export const albumPending = (token) => guideRequest(`/api/albums/${token}/pending`);
+export const albumReview = (token, publish, discard) =>
+  guideRequest(`/api/albums/${token}/review`, { method: "POST", body: JSON.stringify({ publish, discard }) });
 export const albumRestore = (token) => guideRequest(`/api/albums/${token}/restore`, { method: "POST" });

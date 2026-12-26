@@ -25,5 +25,9 @@ export const viewUrl = (Key, download) =>
     ...(download ? { ResponseContentDisposition: `attachment; filename="${download}"` } : {}),
   }), { expiresIn: 6 * 3600 });
 
+// Subir desde el servidor (fotos que manda el iPhone del negocio).
+export const putObject = (Key, Body, contentType = "image/jpeg") =>
+  s3().send(new PutObjectCommand({ Bucket: Bucket(), Key, Body, ContentType: contentType }));
+
 export const removeObject = (Key) => s3().send(new DeleteObjectCommand({ Bucket: Bucket(), Key }));
 export const objectSize = async (Key) => (await s3().send(new HeadObjectCommand({ Bucket: Bucket(), Key }))).ContentLength || 0;

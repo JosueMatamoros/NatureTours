@@ -38,7 +38,7 @@ export async function albumLinkForBooking(bookingId) {
     `SELECT a.token FROM tour_albums a
      JOIN bookings b ON b.tour_id = a.tour_id AND b.tour_date = a.tour_date AND b.start_time = a.start_time
      WHERE b.id = $1 AND a.expires_at > now()
-       AND EXISTS (SELECT 1 FROM album_photos p WHERE p.album_id = a.id AND p.deleted_at IS NULL)`,
+       AND EXISTS (SELECT 1 FROM album_photos p WHERE p.album_id = a.id AND p.deleted_at IS NULL AND NOT p.pending)`,
     [bookingId],
   );
   return q.rows[0] ? albumUrl(q.rows[0].token) : null;
@@ -80,7 +80,7 @@ async function groupsFor(a) {
 async function photosOf(albumId, { withDeleted = false } = {}) {
   const q = await pool.query(
     `SELECT id, key, thumb_key, width, height, uploaded_by, deleted_at, deleted_by, created_at
-     FROM album_photos WHERE album_id = $1 ${withDeleted ? "" : "AND deleted_at IS NULL"}
+     FROM album_photos WHERE album_id = $1 AND NOT pending ${withDeleted ? "" : "AND deleted_at IS NULL"}
      ORDER BY created_at`,
     [albumId],
   );
@@ -118,7 +118,8 @@ export async function openSlotAlbum(req, res) {
     if (w.rows[0].gone) return res.status(410).json({ ok: false, message: "El álbum de este tour ya no está activo" });
     const a = await albumForSlot(tourId, date, time.slice(0, 5));
     const c = await pool.query(
-      `SELECT count(*) FILTER (WHERE deleted_at IS NULL)::int AS photos, count(*) FILTER (WHERE deleted_at IS NOT NULL)::int AS deleted
+      `SELECT count(*) FILTER (WHERE deleted_at IS NULL AND NOT pending)::int AS photos, count(*) FILTER (WHERE deleted_at IS NOT NULL)::int AS deleted,
+              count(*) FILTER (WHERE deleted_at IS NULL AND pending)::int AS pending
        FROM album_photos WHERE album_id = $1`,
       [a.id],
     );
@@ -254,6 +255,7 @@ export async function deletePhoto(req, res) {
 // ─── Limpieza (job diario) ────────────────────────────────────────────────────
 export async function purgeExpiredAlbums() {
   if (!r2Ready()) return 0;
+  await pool.query(`DELETE FROM device_uploads WHERE created_at < now() - interval '5 days'`);
   const exp = await pool.query(`SELECT id FROM tour_albums WHERE expires_at <= now()`);
   for (const { id } of exp.rows) {
     const ph = await pool.query(`SELECT key, thumb_key FROM album_photos WHERE album_id = $1`, [id]);
