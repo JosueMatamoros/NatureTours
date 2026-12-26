@@ -68,8 +68,10 @@ async function quality(buf) {
   return { mean: sum / data.length, sharp: s2 / n - m * m };
 }
 
-// Horario de la foto: el último que empezó antes de (hora + 20 min) y que no
-// haya empezado hace más de 3 h. Si empatan dos tours, gana la cabalgata.
+// Horario de la foto: desde 15 min antes de que empiece el tour hasta 40 min
+// después de que termina (los tours duran 2 h → hasta 2 h 40 min del inicio;
+// el atajo corre a los 20 y a los 40 min de terminar). Si empatan dos tours,
+// gana el que empezó más tarde y, a igual hora, la cabalgata.
 async function slotFor(takenAt) {
   const r = await pool.query(
     `WITH t AS (SELECT ($1::timestamptz AT TIME ZONE '${TZ}') AS ts)
@@ -77,8 +79,8 @@ async function slotFor(takenAt) {
      FROM bookings b, t
      WHERE b.status = 'paid'
        AND b.tour_date = t.ts::date
-       AND (b.tour_date + b.start_time) <= t.ts + interval '20 minutes'
-       AND (b.tour_date + b.start_time) >= t.ts - interval '3 hours'
+       AND (b.tour_date + b.start_time) <= t.ts + interval '15 minutes'
+       AND (b.tour_date + b.start_time) >= t.ts - interval '2 hours 40 minutes'
      GROUP BY b.tour_id, b.tour_date, b.start_time
      ORDER BY b.start_time DESC, (b.tour_id = 2) DESC
      LIMIT 1`,
