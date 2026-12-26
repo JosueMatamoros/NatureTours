@@ -120,7 +120,7 @@ export default function PhotoReview({ token, onDone, onClose }) {
             <div className="flex items-center gap-3 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
               <button type="button" onClick={() => go(-1)} aria-label="Anterior" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-white cursor-pointer"><FiChevronLeft className="h-6 w-6" /></button>
               <button type="button" onClick={() => toggle(p.id)}
-                className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl font-black cursor-pointer ${on ? "bg-sky-500 text-white" : "bg-white text-slate-800"}`}>
+                className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl font-black cursor-pointer ${on ? "bg-emerald-500 text-white" : "bg-slate-600 text-white"}`}>
                 {on ? <><FiCheck className="h-5 w-5" /> Marcada</> : "Marcar esta"}
               </button>
               <button type="button" onClick={() => go(1)} aria-label="Siguiente" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-white cursor-pointer"><FiChevronRight className="h-6 w-6" /></button>
