@@ -120,13 +120,60 @@ export async function revisarAvisos() {
   }
 }
 
+/** "Spotify P4AC24DC50" y "Spotify P496A4B2C5" son la misma suscripción. */
+const nombreSuscripcion = (c) => String(c || "").toUpperCase().split(/\s+/).filter((w) => !/\d/.test(w)).join(" ").trim() || String(c);
+
+/** Mismo día del mes siguiente (el 31 → último día del mes). */
+function mesSiguiente(fecha) {
+  const [y, m, d] = fecha.split("-").map(Number);
+  const periodo = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  return venceEl(periodo, d);
+}
+
+/**
+ * Suscripciones (categoría "Suscripciones"): con el último cobro de cada una se
+ * calcula el siguiente (mismo día del mes que viene) y se avisa el día antes
+ * a quien la paga. Solo las cobradas en los últimos 45 días (las canceladas
+ * dejan de avisar solas).
+ */
+export async function revisarSuscripciones() {
+  const { fecha: hoy, hora } = hoyCR();
+  if (hora < HORA_AVISOS) return;
+  const q = await pool.query(
+    `SELECT m.usuario_id, m.comercio, m.monto::float AS monto, m.moneda, m.monto_original::float AS original,
+            to_char(m.fecha AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS dia
+     FROM ${S}.movimientos m JOIN ${S}.categorias c ON c.id = m.categoria_id
+     WHERE c.nombre = 'Suscripciones' AND NOT m.eliminado AND m.fecha > now() - interval '45 days'
+     ORDER BY m.fecha`
+  );
+  const ultimo = new Map(); // usuario|suscripción → último cobro
+  for (const r of q.rows) ultimo.set(`${r.usuario_id}|${nombreSuscripcion(r.comercio)}`, r);
+  for (const [key, r] of ultimo) {
+    const proximo = mesSiguiente(r.dia);
+    if (diasEntre(hoy, proximo) !== 1) continue;
+    const nombre = key.split("|")[1];
+    const marca = await pool.query(
+      `INSERT INTO ${S}.suscripciones_avisos (usuario_id, comercio, fecha) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING 1`,
+      [r.usuario_id, nombre, proximo]
+    );
+    if (!marca.rowCount) continue;
+    const monto = r.moneda === "USD" && r.original ? `$${r.original.toFixed(2)}` : colones(r.monto);
+    await avisarUsuario(r.usuario_id, {
+      title: `📺 ${r.comercio.replace(/\s+\S*\d\S*/g, "").trim()} se cobra mañana`,
+      body: `${monto} · como el ${Number(r.dia.slice(8))} del mes pasado`,
+      url: "./",
+      tag: `suscripcion-${nombre}-${proximo}`,
+    });
+  }
+}
+
 let corriendo = false;
 /** Revisa los avisos cada 15 minutos mientras el servidor está despierto. */
 export function iniciarAvisosProgramados() {
   const correr = async () => {
     if (corriendo) return;
     corriendo = true;
-    try { await revisarAvisos(); } catch (e) { console.error("gastos programados avisos:", e.message); } finally { corriendo = false; }
+    try { await revisarAvisos(); await revisarSuscripciones(); } catch (e) { console.error("gastos programados avisos:", e.message); } finally { corriendo = false; }
   };
   setTimeout(correr, 30 * 1000);
   setInterval(correr, 15 * 60 * 1000);

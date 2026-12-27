@@ -11,7 +11,7 @@ import { categorizar, claveDe, normalizar } from "./categorizar.js";
 import { S, ZONAS, sembrarCategorias } from "./esquema.js";
 import { recordarZona } from "./zonas.js";
 import { avisarGastosNuevos, avisarUsuario } from "./push.js";
-import { hoyCR, listaProgramados, nombreDelPago, revisarAvisos } from "./programados.js";
+import { hoyCR, listaProgramados, nombreDelPago, revisarAvisos, revisarSuscripciones } from "./programados.js";
 
 const router = Router();
 const TZ = "America/Costa_Rica";
@@ -87,7 +87,7 @@ function tokenValido(recibido) {
 
 router.post("/ingesta", h(async (req, res) => {
   if (!tokenValido(req.headers["x-gastos-token"])) return res.status(401).json({ ok: false, error: "Token inválido" });
-  revisarAvisos().catch((e) => console.error("gastos programados avisos:", e.message)); // el script llama cada 15 min
+  revisarAvisos().then(revisarSuscripciones).catch((e) => console.error("gastos programados avisos:", e.message)); // el script llama cada 15 min
   const body = validar(ingestaSchema, req.body);
   const u = await pool.query(`SELECT id FROM ${S}.usuarios WHERE lower(correo) = lower($1) AND lee_correo`, [body.correo]);
   if (!u.rowCount) return res.status(404).json({ ok: false, error: "Ese correo no está conectado a ningún usuario" });

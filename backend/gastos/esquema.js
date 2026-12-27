@@ -246,6 +246,14 @@ export async function migrarGastos() {
        enviado timestamptz NOT NULL DEFAULT now(),
        PRIMARY KEY (programado_id, periodo, tipo)
      )`,
+    // Aviso "se cobra mañana" de cada suscripción (Netflix, Spotify…): una vez por cobro esperado.
+    `CREATE TABLE IF NOT EXISTS ${S}.suscripciones_avisos (
+       usuario_id uuid NOT NULL REFERENCES ${S}.usuarios(id) ON DELETE CASCADE,
+       comercio text NOT NULL,
+       fecha date NOT NULL,                -- día en que se espera el cobro
+       enviado timestamptz NOT NULL DEFAULT now(),
+       PRIMARY KEY (usuario_id, comercio, fecha)
+     )`,
   ];
   for (const q of sql) await pool.query(q);
 }
