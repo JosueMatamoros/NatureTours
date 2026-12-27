@@ -1170,7 +1170,8 @@ function GuideDay({ guide }) {
                 }
                 onReply={(accept) => handleReply(slot, accept)}
                 footer={
-                  <SlotActions horseSlot={horseSlotOf(slot)} onHorses={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)}
+                  // Solo lectura (Mami): solo ve cuántas personas vienen por grupo, sin Caballos/Reseña/Fotos.
+                  guide.isViewer ? null : <SlotActions horseSlot={horseSlotOf(slot)} onHorses={() => setHorseSlotKey(`${slot.tourId}|${slot.startTime}`)}
                     slot={slot} onReview={handleReview} readOnly={guide.isViewer}
                     onPhotos={!guide.isViewer ? () => setAlbumSlot(slot) : null} date={date} today={today} />
                 }
