@@ -17,7 +17,7 @@ export function PhotosChip({ onOpen }) {
   );
 }
 
-export default function AlbumSheet({ tourId, date, time, label, onClose, onChanged }) {
+export default function AlbumSheet({ tourId, date, time, label, onClose, onChanged, canReview = false }) {
   const navigate = useNavigate();
   const [a, setA] = useState(null);
   const [qr, setQr] = useState("");
@@ -71,7 +71,12 @@ export default function AlbumSheet({ tourId, date, time, label, onClose, onChang
 
         {a && (
           <>
-            {a.pending > 0 && (
+            {a.pending > 0 && !canReview && (
+              <p className="mb-4 rounded-2xl bg-amber-50 p-3 text-center text-sm font-semibold text-amber-800 ring-1 ring-amber-200">
+                {a.pending} foto{a.pending === 1 ? "" : "s"} del iPhone esperando que el guía del tour o un dueño las apruebe.
+              </p>
+            )}
+            {a.pending > 0 && canReview && (
               <button type="button" onClick={() => setReviewing(true)}
                 className="mb-4 flex w-full items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left ring-1 ring-amber-200 hover:bg-amber-100 cursor-pointer">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500 text-white"><FiSmartphone className="h-5 w-5" /></span>

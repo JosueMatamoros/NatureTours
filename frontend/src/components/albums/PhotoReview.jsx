@@ -2,9 +2,10 @@
 // cliente las vea. Cuadrícula tipo galería del iPhone: vienen todas marcadas
 // menos las movidas/parecidas; tocar marca o quita. «Publicar» es inmediato
 // (las fotos ya están subidas): deja ver las marcadas y borra las demás.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FiCheck, FiChevronLeft, FiChevronRight, FiX } from "react-icons/fi";
 import { albumPending, albumReview } from "../../../services/guide.api";
+import ZoomImage from "./ZoomImage";
 
 const FLAG = { movida: "Movida", parecida: "Parecida" };
 
@@ -14,7 +15,6 @@ export default function PhotoReview({ token, onDone, onClose }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [zoom, setZoom] = useState(null); // índice de la foto en grande
-  const touchX = useRef(null);
 
   useEffect(() => {
     albumPending(token)
@@ -105,17 +105,13 @@ export default function PhotoReview({ token, onDone, onClose }) {
         const on = sel.has(p.id);
         const go = (d) => setZoom((zoom + d + photos.length) % photos.length);
         return (
-          <div className="fixed inset-0 z-[70] flex flex-col bg-black" role="dialog" aria-modal="true"
-            onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
-            onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touchX.current ?? 0); if (dx < -50) go(1); if (dx > 50) go(-1); }}>
+          <div className="fixed inset-0 z-[70] flex flex-col bg-black" role="dialog" aria-modal="true">
             <div className="flex items-center justify-between px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
               <span className="text-sm font-bold">{zoom + 1} / {photos.length}{p.flag ? ` · ${FLAG[p.flag] || p.flag}` : ""}</span>
               <button type="button" onClick={() => setZoom(null)} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-xl hover:bg-white/10 cursor-pointer"><FiX className="h-6 w-6" /></button>
             </div>
-            <div className="relative flex min-h-0 flex-1 items-center justify-center px-2">
-              {/* La miniatura sale de una vez; la grande la tapa al cargar */}
-              <img key={p.id + "t"} src={p.thumb} alt="" className="absolute max-h-full max-w-full object-contain" />
-              <img key={p.id} src={p.full} alt="" className="relative max-h-full max-w-full object-contain" />
+            <div className="min-h-0 flex-1">
+              <ZoomImage key={p.full} src={p.full} thumb={p.thumb} onPrev={() => go(-1)} onNext={() => go(1)} />
             </div>
             <div className="flex items-center gap-3 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
               <button type="button" onClick={() => go(-1)} aria-label="Anterior" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-white cursor-pointer"><FiChevronLeft className="h-6 w-6" /></button>

@@ -184,11 +184,27 @@ async function albumIdByToken(token) {
   return r.rows[0]?.id || null;
 }
 
+// Aprueban las fotos del iPhone: owners (supervisor/admin) o el guía asignado a ese horario.
+async function mayReview(req, albumId) {
+  const g = req.guide || {};
+  if (g.isSupervisor || g.isAdmin) return true;
+  if (g.isViewer || !g.guideId) return false;
+  const r = await pool.query(
+    `SELECT 1 FROM tour_albums a JOIN slot_guides sg
+       ON sg.tour_id = a.tour_id AND sg.tour_date = a.tour_date AND sg.start_time = a.start_time
+     WHERE a.id = $1 AND sg.guide_id = $2 AND sg.status <> 'declined' LIMIT 1`,
+    [albumId, g.guideId],
+  );
+  return r.rowCount > 0;
+}
+const NO_REVIEW = { ok: false, message: "Solo el guía de este horario o los dueños pueden aprobar las fotos" };
+
 // GET /api/albums/:token/pending
 export async function pendingPhotos(req, res) {
   try {
     const id = await albumIdByToken(req.params.token);
     if (!id) return res.status(404).json({ ok: false, message: "Álbum no encontrado" });
+    if (!(await mayReview(req, id))) return res.status(403).json(NO_REVIEW);
     const r = await pool.query(
       `SELECT id, key, thumb_key, flag, taken_at FROM album_photos
        WHERE album_id = $1 AND pending AND deleted_at IS NULL ORDER BY coalesce(taken_at, created_at)`,
@@ -210,6 +226,7 @@ export async function reviewPhotos(req, res) {
   try {
     const id = await albumIdByToken(req.params.token);
     if (!id) return res.status(404).json({ ok: false, message: "Álbum no encontrado" });
+    if (!(await mayReview(req, id))) return res.status(403).json(NO_REVIEW);
     const ids = (v) => (Array.isArray(v) ? v.filter((x) => /^[0-9a-f-]{36}$/i.test(String(x))).slice(0, 1000) : []);
     const pub = await pool.query(
       `UPDATE album_photos SET pending = false WHERE album_id = $1 AND pending AND id = ANY($2::uuid[])`,

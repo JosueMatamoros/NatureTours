@@ -2,6 +2,7 @@
 // con el link del correo. Escogen su grupo, ven, suben, guardan y borran fotos.
 // Se borra todo a los 3 días.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ZoomImage from "../components/albums/ZoomImage";
 import { useParams } from "react-router-dom";
 import { FiCamera, FiCheck, FiChevronLeft, FiChevronRight, FiDownload, FiLock, FiTrash2, FiUsers, FiX } from "react-icons/fi";
 import { deleteAlbumPhoto, getAlbum, uploadAlbumPhotos } from "../../services/albums.api";
@@ -284,8 +285,6 @@ function Viewer({ photos, index, onIndex, onClose, onDelete, saved, onSaved }) {
   const [file, setFile] = useState(null);
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
-  const touch = useRef(null);
-
   // Se descarga al abrir, así "Guardar" abre la hoja del sistema al instante.
   useEffect(() => {
     let alive = true;
@@ -312,14 +311,10 @@ function Viewer({ photos, index, onIndex, onClose, onDelete, saved, onSaved }) {
         <span className="text-sm font-semibold tabular-nums text-white/80">{index + 1} / {photos.length}</span>
         <span className="w-11" />
       </div>
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden"
-        onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
-        onTouchEnd={(e) => {
-          const dx = e.changedTouches[0].clientX - (touch.current ?? 0);
-          if (dx < -50 && index < photos.length - 1) onIndex(index + 1);
-          if (dx > 50 && index > 0) onIndex(index - 1);
-        }}>
-        <img src={p.full} alt={`Foto ${index + 1}`} className="max-h-full max-w-full object-contain" />
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+        <ZoomImage key={p.full} src={p.full} thumb={p.thumb} alt={`Foto ${index + 1}`}
+          onPrev={index > 0 ? () => onIndex(index - 1) : undefined}
+          onNext={index < photos.length - 1 ? () => onIndex(index + 1) : undefined} />
         {index > 0 && (
           <button type="button" onClick={() => onIndex(index - 1)} aria-label="Anterior"
             className="absolute left-2 hidden h-11 w-11 place-items-center rounded-full bg-black/40 text-white sm:grid cursor-pointer"><FiChevronLeft className="h-6 w-6" /></button>

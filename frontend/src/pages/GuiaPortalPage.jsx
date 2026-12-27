@@ -1189,7 +1189,8 @@ function GuideDay({ guide }) {
       {albumSlot && (
         <AlbumSheet tourId={albumSlot.tourId} date={date} time={String(albumSlot.startTime).slice(0, 5)}
           label={`${formatClock(albumSlot.startTime)} · ${navLabel(date)}`} onClose={() => setAlbumSlot(null)}
-          onChanged={() => loadDay(date, true)} />
+          onChanged={() => loadDay(date, true)}
+          canReview={guide.isSupervisor || guide.isAdmin || (albumSlot.guides || []).some((g) => g.id === guide.id && g.status !== "declined")} />
       )}
       {contactId && <ContactSheet bookingId={contactId} canMail={guide.canMail} onClose={() => setContactId(null)} />}
     </div>

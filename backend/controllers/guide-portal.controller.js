@@ -57,13 +57,19 @@ async function attachSlotGuides(slots, date) {
 // Fotos del iPhone por revisar en cada horario (para el aviso en la tarjeta).
 async function attachPendingPhotos(slots, date) {
   const r = await pool.query(
-    `SELECT a.tour_id, to_char(a.start_time,'HH24:MI') AS t, count(p.id)::int AS n
-     FROM tour_albums a JOIN album_photos p ON p.album_id = a.id AND p.pending AND p.deleted_at IS NULL
+    `SELECT a.tour_id, to_char(a.start_time,'HH24:MI') AS t,
+            count(p.id) FILTER (WHERE p.pending)::int AS n,
+            count(p.id) FILTER (WHERE NOT p.pending)::int AS pub
+     FROM tour_albums a JOIN album_photos p ON p.album_id = a.id AND p.deleted_at IS NULL
      WHERE a.tour_date = $1::date GROUP BY 1, 2`,
     [date],
   );
-  const m = new Map(r.rows.map((x) => [`${x.tour_id}|${x.t}`, x.n]));
-  for (const s of slots) s.pendingPhotos = m.get(`${s.tourId}|${String(s.startTime).slice(0, 5)}`) || 0;
+  const m = new Map(r.rows.map((x) => [`${x.tour_id}|${x.t}`, x]));
+  for (const s of slots) {
+    const x = m.get(`${s.tourId}|${String(s.startTime).slice(0, 5)}`);
+    s.pendingPhotos = x?.n || 0;
+    s.photos = x?.pub || 0;
+  }
 }
 
 async function markMyStatus(slots, guideId, date) {
