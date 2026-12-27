@@ -133,8 +133,9 @@ function mesSiguiente(fecha) {
 /**
  * Suscripciones (categoría "Suscripciones"): con el último cobro de cada una se
  * calcula el siguiente (mismo día del mes que viene) y se avisa el día antes
- * a quien la paga. Solo las cobradas en los últimos 45 días (las canceladas
- * dejan de avisar solas).
+ * a quien la paga. Solo las personales (sin grupo) y cobradas en los últimos
+ * 45 días (las canceladas dejan de avisar solas). Si un cobro se adelanta, ese
+ * cobro pasa a ser la fecha base y el próximo aviso se corre con él.
  */
 export async function revisarSuscripciones() {
   const { fecha: hoy, hora } = hoyCR();
@@ -143,7 +144,8 @@ export async function revisarSuscripciones() {
     `SELECT m.usuario_id, m.comercio, m.monto::float AS monto, m.moneda, m.monto_original::float AS original,
             to_char(m.fecha AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS dia
      FROM ${S}.movimientos m JOIN ${S}.categorias c ON c.id = m.categoria_id
-     WHERE c.nombre = 'Suscripciones' AND NOT m.eliminado AND m.fecha > now() - interval '45 days'
+     WHERE c.nombre = 'Suscripciones' AND NOT m.eliminado AND m.grupo_id IS NULL -- solo personales (no las del negocio)
+       AND m.fecha > now() - interval '45 days'
      ORDER BY m.fecha`
   );
   const ultimo = new Map(); // usuario|suscripción → último cobro
