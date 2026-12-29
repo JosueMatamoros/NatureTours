@@ -149,7 +149,7 @@ export default function Navbar({ variant = "overlay" }) {
           </Link>
 
           {/* Desktop links */}
-          <div className="hidden lg:flex absolute left-1/2 -translate-x-1/2 items-center gap-0.5 xl:gap-1 whitespace-nowrap">
+          <div className="hidden lg:flex flex-1 min-w-0 justify-center items-center gap-0.5 xl:gap-1 whitespace-nowrap">
             {LINKS.map((item) => {
               const isLocation = item.isLocation;
 
@@ -202,7 +202,7 @@ export default function Navbar({ variant = "overlay" }) {
           </div>
 
           {/* Right actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <LanguageToggle dark={isOverlay} />
 
             {/* CTA */}

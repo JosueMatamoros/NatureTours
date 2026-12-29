@@ -293,9 +293,10 @@ export async function mailInbound(req, res) {
       if (!threadId) {
         threadId = (await pool.query(`SELECT id FROM mail_threads WHERE lower(contact_email) = $1 ORDER BY last_at DESC LIMIT 1`, [contact.email])).rows[0]?.id;
       }
-      // Un correo enviado a alguien que nunca escribió (confirmaciones, proveedores…)
-      // no abre conversación.
-      if (!threadId && out) { result.skipped++; continue; }
+      // Un correo enviado a alguien que nunca escribió (proveedores…) no abre
+      // conversación. Los automáticos (recordatorio, reseña…) sí la abren, oculta
+      // hasta que el cliente conteste: así su línea de contexto queda arriba.
+      if (!threadId && out && !autoKind(m.subject)) { result.skipped++; continue; }
 
       const name = out ? null : personName(contact.name, m.subject, m.body);
       if (!threadId) {
