@@ -12,6 +12,17 @@ import { pool } from "../db.js";
 import { r2Ready, putObject, removeObject, viewUrl } from "../utils/r2.js";
 import { albumForSlot } from "./albums.controller.js";
 
+// Memoria (Render: 512 MB): sin caché de libvips, un hilo, y una foto a la vez.
+// Una foto de 48 MP descomprimida pesa ~150 MB; el atajo manda varias seguidas.
+sharp.cache(false);
+sharp.concurrency(1);
+let queue = Promise.resolve();
+const oneAtATime = (fn) => {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => {});
+  return run;
+};
+
 const MAX_TOTAL_BYTES = 9.5 * 1024 ** 3;
 const TZ = "America/Costa_Rica";
 const sha = (s) => crypto.createHash("sha256").update(String(s)).digest();
@@ -73,7 +84,7 @@ export async function deviceSummary(req, res) {
 
 // Hash de diferencia 9×8 (64 bits) para detectar fotos casi iguales.
 async function dhash(buf) {
-  const px = await sharp(buf).rotate().greyscale().resize(9, 8, { fit: "fill" }).raw().toBuffer();
+  const px = await sharp(buf).greyscale().resize(9, 8, { fit: "fill" }).raw().toBuffer();
   let bits = "";
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += px[y * 9 + x] > px[y * 9 + x + 1] ? "1" : "0";
   return BigInt("0b" + bits).toString(16).padStart(16, "0");
@@ -87,7 +98,7 @@ const hamming = (a, b) => {
 // Nitidez (varianza del laplaciano) y brillo promedio, sobre una copia de 800 px.
 // Nítida ≈ 900–5000; movida/desenfocada < 120.
 async function quality(buf) {
-  const { data, info } = await sharp(buf).rotate().greyscale().resize(800, 800, { fit: "inside" }).raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(buf).greyscale().resize(800, 800, { fit: "inside" }).raw().toBuffer({ resolveWithObject: true });
   const w = info.width, h = info.height;
   let sum = 0, s = 0, s2 = 0, n = 0;
   for (let i = 0; i < data.length; i++) sum += data[i];
@@ -125,10 +136,15 @@ const remember = (ref, result, photoId = null) =>
   pool.query(`INSERT INTO device_uploads (ref, result, photo_id) VALUES ($1, $2, $3) ON CONFLICT (ref) DO NOTHING`, [ref, result, photoId]);
 
 // POST /api/albums/device/photo   cuerpo = la imagen; headers X-Photo-Ref, X-Photo-Taken (ISO)
-export async function devicePhoto(req, res) {
+export function devicePhoto(req, res) {
+  return oneAtATime(() => processDevicePhoto(req, res));
+}
+
+async function processDevicePhoto(req, res) {
   if (!r2Ready()) return res.status(503).type("text").send("fotos no configuradas");
   const ref = cleanRef(req.get("x-photo-ref"));
-  const buf = req.body;
+  let buf = req.body;
+  req.body = null;
   if (!ref || !Buffer.isBuffer(buf) || buf.length < 1000) return res.status(400).type("text").send("falta la foto");
   try {
     const seen = await pool.query(`SELECT result FROM device_uploads WHERE ref = $1`, [ref]);
@@ -139,13 +155,19 @@ export async function devicePhoto(req, res) {
     const slot = await slotFor(taken.toISOString());
     if (!slot) { await remember(ref, "sin-horario"); return res.type("text").send("sin-horario"); }
 
-    const q = await quality(buf);
+    // El original se descomprime UNA sola vez: a 3000 px; lo demás sale de ahí.
+    const full = await sharp(buf).rotate().resize(3000, 3000, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 86, mozjpeg: true }).toBuffer({ resolveWithObject: true });
+    buf = null;
+    const small = await sharp(full.data).resize(800, 800, { fit: "inside" }).jpeg({ quality: 90 }).toBuffer();
+
+    const q = await quality(small);
     if (q.mean < 18 || q.mean > 245) { await remember(ref, "oscura"); return res.type("text").send("oscura"); }
 
     const album = await albumForSlot(slot.tour_id, slot.date, slot.time);
     if (new Date(album.expires_at) <= new Date()) { await remember(ref, "vencida"); return res.type("text").send("vencida"); }
 
-    const hash = await dhash(buf);
+    const hash = await dhash(small);
     const others = await pool.query(`SELECT phash FROM album_photos WHERE album_id = $1 AND phash IS NOT NULL`, [album.id]);
     const closest = Math.min(64, ...others.rows.map((o) => hamming(hash, o.phash)));
     if (closest <= 2) { await remember(ref, "repetida"); return res.type("text").send("repetida"); }
@@ -154,9 +176,7 @@ export async function devicePhoto(req, res) {
     const tot = await pool.query(`SELECT coalesce(sum(bytes),0)::bigint AS total FROM album_photos`);
     if (Number(tot.rows[0].total) >= MAX_TOTAL_BYTES) return res.status(507).type("text").send("sin espacio");
 
-    const full = await sharp(buf).rotate().resize(3000, 3000, { fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 86, mozjpeg: true }).toBuffer({ resolveWithObject: true });
-    const thumb = await sharp(buf).rotate().resize(600, 600, { fit: "inside", withoutEnlargement: true })
+    const thumb = await sharp(full.data).resize(600, 600, { fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 75, mozjpeg: true }).toBuffer();
 
     const id = crypto.randomUUID();
