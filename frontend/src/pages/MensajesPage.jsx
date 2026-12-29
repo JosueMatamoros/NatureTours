@@ -17,6 +17,21 @@ const AUTO_LABEL = {
 };
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+// Mientras la pantalla está abierta: vuelve a pedir cada 20 s y al regresar a
+// la app (si no, un correo nuevo no aparece hasta salir y volver a entrar).
+function useLiveRefresh(fn, enabled = true) {
+  const ref = useRef(fn);
+  useEffect(() => { ref.current = fn; });
+  useEffect(() => {
+    if (!enabled) return;
+    const tick = () => { if (document.visibilityState === "visible") ref.current(); };
+    const iv = setInterval(tick, 20000);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", tick); window.removeEventListener("focus", tick); };
+  }, [enabled]);
+}
+
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
 const dayLabel = (ymd) => { const [, m, d] = ymd.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
 const clock = (hhmm) => { const [h, m] = String(hhmm || "").split(":").map(Number); return Number.isNaN(h) ? "" : `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
@@ -102,6 +117,9 @@ function Inbox({ onOpen, onNew, onBack }) {
     return () => { alive = false; clearTimeout(t); };
   }, [term]);
   useEffect(() => { if (!term && state.term === "") cache.inbox = state; }, [state, term]);
+  useLiveRefresh(() => {
+    mailThreads("").then((r) => { const next = { term: "", threads: r.threads || [] }; cache.inbox = next; setState(next); }).catch(() => {});
+  }, !term);
 
   const loading = state.term !== term;
   const [hint, setHint] = useState("");
@@ -240,6 +258,19 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
       .catch((e) => setError(e.message));
   }, [id, bookingId, onOpened]);
   useEffect(() => { load(); }, [load]);
+  // Solo reemplaza si llegó algo nuevo (no pierde traducciones ni parpadea).
+  useLiveRefresh(() => {
+    mailThread(id).then((r) => {
+      setData((d) => {
+        const a = d?.messages || [], b = r.messages || [];
+        if (a.length === b.length && a[a.length - 1]?.id === b[b.length - 1]?.id) return d;
+        const tr = new Map(a.map((m) => [m.id, m.translation]));
+        const next = { ...r, messages: b.map((m) => (m.translation != null || !tr.has(m.id) ? m : { ...m, translation: tr.get(m.id) })) };
+        cache.threads.set(id, next);
+        return next;
+      });
+    }).catch(() => {});
+  }, !!id && !sending);
 
   const [openTr, setOpenTr] = useState(() => new Set()); // traducciones desplegadas
   // Traducción automática debajo de cada mensaje (se guarda; solo se pide lo que falta).
