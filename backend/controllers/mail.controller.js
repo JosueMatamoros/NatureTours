@@ -13,6 +13,7 @@ import { transporter } from "./email.controller.js";
 import { parseOtaEmail } from "../ota/ota-parser.js";
 import { pushToMailUsers } from "../utils/push.js";
 import { computeBalanceDue } from "../utils/balance.js";
+import { findBookingByPhone, sendWhatsappReply } from "./whatsapp-inbox.controller.js";
 
 const OWN = () => String(process.env.EMAIL_USER || "").toLowerCase();
 
@@ -117,16 +118,20 @@ export async function linkOrphanThreads({ force = false } = {}) {
   if (!force && Date.now() - lastLinkRun < 60 * 1000) return 0;
   lastLinkRun = Date.now();
   const r = await pool.query(
-    `SELECT id, contact_email, contact_name,
+    `SELECT id, channel, contact_email, contact_name,
             coalesce((SELECT min(sent_at) FROM mail_messages m WHERE m.thread_id = mail_threads.id), created_at) AS created_at
      FROM mail_threads
      WHERE booking_id IS NULL AND last_at > now() - interval '45 days' LIMIT 50`,
   );
   let linked = 0;
   for (const t of r.rows) {
-    const bookingId = (await findBookingFor(t.contact_email)) || (await bookingByName(t.contact_name, t.created_at));
+    const wa = t.channel === "whatsapp";
+    const bookingId = wa
+      ? await findBookingByPhone(t.contact_email)
+      : (await findBookingFor(t.contact_email)) || (await bookingByName(t.contact_name, t.created_at));
     if (!bookingId) continue;
-    const other = await pool.query(`SELECT id FROM mail_threads WHERE booking_id = $1 AND id <> $2 ORDER BY last_at DESC LIMIT 1`, [bookingId, t.id]);
+    // Solo se juntan conversaciones del mismo canal (un WhatsApp no cae en un correo).
+    const other = await pool.query(`SELECT id FROM mail_threads WHERE booking_id = $1 AND id <> $2 AND channel = $3 ORDER BY last_at DESC LIMIT 1`, [bookingId, t.id, t.channel]);
     if (other.rowCount) await mergeThreads(t.id, other.rows[0].id);
     else await pool.query(`UPDATE mail_threads SET booking_id = $2 WHERE id = $1`, [t.id, bookingId]);
     linked++;
@@ -288,10 +293,10 @@ export async function mailInbound(req, res) {
         ? (await pool.query(`SELECT thread_id FROM mail_gmail_threads WHERE gmail_thread_id = $1`, [gThread])).rows[0]?.thread_id
         : null;
       if (!threadId && bookingId) {
-        threadId = (await pool.query(`SELECT id FROM mail_threads WHERE booking_id = $1 ORDER BY last_at DESC LIMIT 1`, [bookingId])).rows[0]?.id;
+        threadId = (await pool.query(`SELECT id FROM mail_threads WHERE booking_id = $1 AND channel = 'email' ORDER BY last_at DESC LIMIT 1`, [bookingId])).rows[0]?.id;
       }
       if (!threadId) {
-        threadId = (await pool.query(`SELECT id FROM mail_threads WHERE lower(contact_email) = $1 ORDER BY last_at DESC LIMIT 1`, [contact.email])).rows[0]?.id;
+        threadId = (await pool.query(`SELECT id FROM mail_threads WHERE lower(contact_email) = $1 AND channel = 'email' ORDER BY last_at DESC LIMIT 1`, [contact.email])).rows[0]?.id;
       }
       // Un correo enviado a alguien que nunca escribió (proveedores…) no abre
       // conversación. Los automáticos (recordatorio, reseña…) sí la abren, oculta
@@ -380,7 +385,7 @@ export async function listThreads(req, res) {
   linkOrphanThreads().catch((e) => console.error("linkOrphanThreads:", e.message));
   try {
     const r = await pool.query(
-      `SELECT t.id, t.subject, t.contact_email, t.contact_name, t.booking_id, t.last_at,
+      `SELECT t.id, t.channel, t.subject, t.contact_email, t.contact_name, t.booking_id, t.last_at,
               t.last_snippet, t.last_direction, t.unread, t.flagged,
               b.source, b.external_ref, to_char(b.tour_date,'YYYY-MM-DD') AS tour_date,
               to_char(b.start_time,'HH24:MI') AS tour_time,
@@ -402,7 +407,7 @@ export async function listThreads(req, res) {
     return res.json({
       ok: true,
       threads: r.rows.map((t) => ({
-        id: t.id, subject: t.subject, email: t.contact_email,
+        id: t.id, channel: t.channel, subject: t.subject, email: t.contact_email,
         name: t.booking_name || t.contact_name || null,
         lastAt: t.last_at, snippet: t.last_snippet, lastDirection: t.last_direction, unread: t.unread, flagged: t.flagged,
         booking: t.booking_id ? { id: t.booking_id, source: t.source, externalRef: t.external_ref, date: t.tour_date, time: t.tour_time } : null,
@@ -441,7 +446,7 @@ export async function getThread(req, res) {
     const booking = t.booking_id ? mapBooking(await bookingContact(t.booking_id)) : null;
     return res.json({
       ok: true,
-      thread: { id: t.id, subject: t.subject, email: t.contact_email, name: booking?.name || t.contact_name || null, booking, pending: t.unread > 0 },
+      thread: { id: t.id, channel: t.channel, subject: t.subject, email: t.contact_email, name: booking?.name || t.contact_name || null, booking, pending: t.unread > 0 },
       ai: aiReady(),
       messages: m.rows.map((x) => ({
         id: x.id, direction: x.direction, fromEmail: x.from_email, fromName: x.from_name,
@@ -525,9 +530,15 @@ export async function replyThread(req, res) {
   try {
     const t = await threadSummary(req.params.id);
     if (!t) return res.status(404).json({ ok: false, message: "No existe" });
+    if (t.channel === "whatsapp") {
+      if (images.length) return res.status(400).json({ ok: false, message: "Las fotos por WhatsApp se mandan desde el teléfono" });
+      await sendWhatsappReply(t, body, req.guide.name);
+      return res.json({ ok: true });
+    }
     await replyTo(t, body, req.guide.name, images);
     return res.json({ ok: true });
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ ok: false, message: err.message });
     console.error("replyThread error:", err);
     return res.status(500).json({ ok: false, message: "No se pudo enviar el correo" });
   }
@@ -568,7 +579,7 @@ export async function composeMail(req, res) {
 async function deliver({ to, name, subject, body, bookingId, sentBy, images = [] }) {
   {
     const existing = await pool.query(
-      `SELECT id FROM mail_threads WHERE lower(contact_email) = $1 ORDER BY last_at DESC LIMIT 1`,
+      `SELECT id FROM mail_threads WHERE lower(contact_email) = $1 AND channel = 'email' ORDER BY last_at DESC LIMIT 1`,
       [to],
     );
     let threadId = existing.rows[0]?.id;
@@ -686,11 +697,11 @@ export async function getContact(req, res) {
     }
     const t = c.email
       ? await pool.query(
-          `SELECT id, unread FROM mail_threads WHERE booking_id = $1 OR lower(contact_email) = lower($2)
+          `SELECT id, unread FROM mail_threads WHERE channel = 'email' AND (booking_id = $1 OR lower(contact_email) = lower($2))
            ORDER BY last_at DESC LIMIT 1`,
           [c.id, c.email],
         )
-      : await pool.query(`SELECT id, unread FROM mail_threads WHERE booking_id = $1 ORDER BY last_at DESC LIMIT 1`, [c.id]);
+      : await pool.query(`SELECT id, unread FROM mail_threads WHERE booking_id = $1 AND channel = 'email' ORDER BY last_at DESC LIMIT 1`, [c.id]);
     return res.json({ ok: true, contact: mapBooking(c), threadId: t.rows[0]?.id || null, ai: aiReady(), canMail: true });
   } catch (err) {
     console.error("getContact error:", err);
@@ -726,7 +737,7 @@ export async function updateContact(req, res) {
       );
     }
     // Las conversaciones con ese correo quedan unidas a la reserva.
-    if (email) await pool.query(`UPDATE mail_threads SET booking_id = $1 WHERE lower(contact_email) = $2 AND booking_id IS NULL`, [c.id, email]);
+    if (email) await pool.query(`UPDATE mail_threads SET booking_id = $1 WHERE lower(contact_email) = $2 AND booking_id IS NULL AND channel = 'email'`, [c.id, email]);
     return res.json({ ok: true, contact: mapBooking(await bookingContact(c.id)) });
   } catch (err) {
     console.error("updateContact error:", err);

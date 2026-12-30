@@ -31,6 +31,7 @@ import { widgetAuth, widgetToday } from "./controllers/widget.controller.js";
 import { migrarGastos } from "./gastos/esquema.js";
 import { iniciarAvisosProgramados } from "./gastos/programados.js";
 import { pool } from "./db.js";
+import { whatsappWebhook } from "./controllers/whatsapp-inbox.controller.js";
 import { startAbandonedCheckouts } from "./jobs/abandoned-checkouts.js";
 import { startClosePastSlots } from "./jobs/close-past-slots.js";
 
@@ -43,6 +44,8 @@ app.use(helmet());
 app.use(cookieParser());
 // Mensajes: lotes de correos desde Gmail y fotos adjuntas (más que los 100 KB por defecto).
 app.use("/api/mail", express.json({ limit: "20mb" }));
+// WhatsApp (YCloud): cuerpo crudo, la firma se valida sobre los bytes exactos.
+app.post("/api/whatsapp/webhook", express.raw({ type: () => true, limit: "1mb" }), whatsappWebhook);
 app.use(express.json());
 
 // CORS
@@ -297,6 +300,8 @@ const startupMigrations = [
   // Correos automáticos (recordatorio, reseña, confirmación…): en el chat solo una línea.
   `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS auto text`,
   `CREATE INDEX IF NOT EXISTS mail_messages_thread_idx ON mail_messages (thread_id, sent_at)`,
+  // WhatsApp en la misma bandeja: channel = 'whatsapp' y contact_email = teléfono (+506…).
+  `ALTER TABLE mail_threads ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'email'`,
   // Fotos del tour: un álbum por horario (QR en el teléfono del guía); las
   // fotos viven en Cloudflare R2 y se borran a los 3 días.
   // Ajustes del negocio que no van en el código (p. ej. el WiFi de los QR).

@@ -32,6 +32,11 @@ function useLiveRefresh(fn, enabled = true) {
   }, [enabled]);
 }
 
+// Conversación de WhatsApp (las demás son por correo).
+function WaChip() {
+  return <span className="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">WhatsApp</span>;
+}
+
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
 const dayLabel = (ymd) => { const [, m, d] = ymd.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
 const clock = (hhmm) => { const [h, m] = String(hhmm || "").split(":").map(Number); return Number.isNaN(h) ? "" : `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
@@ -204,6 +209,7 @@ function Inbox({ onOpen, onNew, onBack }) {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span className={`min-w-0 truncate ${t.unread ? "font-black text-slate-900" : "font-semibold text-slate-800"}`}>{t.name || t.email}</span>
+                  {t.channel === "whatsapp" && <WaChip />}
                   {t.booking
                     ? <SourceChip source={t.booking.source} />
                     : <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Sin reserva</span>}
@@ -349,7 +355,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         <BackButton onClick={onBack} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-black text-slate-900">{t ? t.name || t.email : "…"}</p>
-          <p className="truncate text-xs text-slate-500">{t?.email}</p>
+          <p className="flex items-center gap-1.5 truncate text-xs text-slate-500">{t?.channel === "whatsapp" && <WaChip />}{t?.email}</p>
         </div>
       </header>
 
@@ -468,10 +474,10 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         <div className="flex items-end gap-2">
           <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
             onChange={(e) => { addPhotos(e.target.files || []); e.target.value = ""; }} />
-          <button type="button" onClick={() => fileRef.current?.click()} disabled={photos.length >= 6} aria-label="Agregar fotos"
+          {t?.channel !== "whatsapp" && <button type="button" onClick={() => fileRef.current?.click()} disabled={photos.length >= 6} aria-label="Agregar fotos"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 disabled:opacity-40 cursor-pointer">
             <FiImage className="h-5 w-5" />
-          </button>
+          </button>}
           <textarea rows={Math.min(6, Math.max(1, text.split("\n").length))} value={text} onChange={(e) => setText(e.target.value)}
             placeholder={data?.ai ? "Escribe en español o en inglés…" : "Escribe una respuesta…"} aria-label="Respuesta"
             className="max-h-40 min-h-11 flex-1 resize-none rounded-2xl bg-white px-3.5 py-2.5 text-base text-slate-800 shadow-sm ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
