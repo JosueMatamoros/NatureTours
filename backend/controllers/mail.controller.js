@@ -13,7 +13,7 @@ import { transporter } from "./email.controller.js";
 import { parseOtaEmail } from "../ota/ota-parser.js";
 import { pushToMailUsers } from "../utils/push.js";
 import { computeBalanceDue } from "../utils/balance.js";
-import { findBookingByPhone, sendWhatsappReply, parseAudio, signMedia } from "./whatsapp-inbox.controller.js";
+import { findBookingByPhone, sendWhatsappReply, parseAudio, signMedia, notifyMail } from "./whatsapp-inbox.controller.js";
 
 const OWN = () => String(process.env.EMAIL_USER || "").toLowerCase();
 
@@ -347,12 +347,7 @@ export async function mailInbound(req, res) {
       // Aviso al celular solo de lo recibido en las últimas 6 horas (no del
       // historial que entra la primera vez).
       if (!out && Date.now() - sentAt.getTime() < 6 * 3600 * 1000) {
-        pushToMailUsers({
-          title: `✉️ ${name || contact.email}`,
-          body: snippet(body) || m.subject || "Mensaje nuevo",
-          url: `/asistencia/mensajes?c=${threadId}`,
-          tag: `mail-${threadId}`,
-        });
+        notifyMail({ threadId, channel: "email", name, contact: contact.email, text: snippet(body) || m.subject || "Mensaje nuevo" });
       }
     } catch (err) {
       console.error("mailInbound message error:", err);

@@ -60,6 +60,39 @@ export async function findBookingByPhone(phone) {
   return q.rows[0]?.id || null;
 }
 
+// Aviso al celular: quién, de qué reserva y qué dijo.
+//   💬 Rachel Richardson · WhatsApp
+//   Cabalgata · vie 2 ene 8:00 am · 2 personas (GetYourGuide)
+//   "We would like to reschedule…"
+const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
+const FUENTE = { web: "web", gyg: "GetYourGuide", viator: "Viator", manual: "manual" };
+export async function bookingLine(threadId) {
+  const q = await pool.query(
+    `SELECT tr.name, b.tour_date, to_char(b.start_time,'HH24:MI') AS hm, b.adults + b.children AS pax, b.source, b.status
+     FROM mail_threads t JOIN bookings b ON b.id = t.booking_id JOIN tours tr ON tr.id = b.tour_id
+     WHERE t.id = $1`, [threadId]);
+  const b = q.rows[0];
+  if (!b) return null;
+  const d = new Date(b.tour_date);
+  const [h, m] = b.hm.split(":").map(Number);
+  const tour = /horse|caball|cabalg/i.test(b.name) ? "Cabalgata" : /night|noct/i.test(b.name) ? "Caminata nocturna" : b.name;
+  const hora = `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+  return `${tour} · ${DIAS[d.getUTCDay()]} ${d.getUTCDate()} ${MESES[d.getUTCMonth()]} ${hora} · ${b.pax} persona${b.pax === 1 ? "" : "s"}`
+    + (FUENTE[b.source] ? ` (${FUENTE[b.source]})` : "") + (b.status === "cancelled" ? " · CANCELADA" : "");
+}
+
+export async function notifyMail({ threadId, channel, name, contact, text }) {
+  const line = await bookingLine(threadId).catch(() => null);
+  const msg = String(text || "").replace(/\s+/g, " ").trim();
+  pushToMailUsers({
+    title: `${channel === "whatsapp" ? "💬" : "✉️"} ${name || contact} · ${channel === "whatsapp" ? "WhatsApp" : "Correo"}`,
+    body: [line || "Sin reserva todavía", msg ? `“${msg.length > 110 ? msg.slice(0, 109) + "…" : msg}”` : null].filter(Boolean).join("\n"),
+    url: `/asistencia/mensajes?c=${threadId}`,
+    tag: `mail-${threadId}`,
+  });
+}
+
 // Texto que se guarda de un mensaje (los adjuntos van como una línea con su ícono).
 const MEDIA = { image: "📷 Foto", video: "🎥 Video", audio: "🎤 Audio", document: "📄 Documento", sticker: "Sticker", location: "📍 Ubicación", contacts: "👤 Contacto" };
 function bodyOf(m) {
@@ -189,12 +222,7 @@ export async function whatsappWebhook(req, res) {
       const c = await contentOf(m, threadId);
       const added = await store({ threadId, wamid, direction: "in", from: phone, to: own, name, sentAt, ...c });
       if (added && Date.now() - sentAt.getTime() < 6 * 3600 * 1000) {
-        pushToMailUsers({
-          title: `💬 ${name || phone}`,
-          body: snippet(c.body) || c.preview || "Mensaje nuevo",
-          url: `/asistencia/mensajes?c=${threadId}`,
-          tag: `mail-${threadId}`,
-        });
+        notifyMail({ threadId, channel: "whatsapp", name, contact: phone, text: c.body || c.preview || "Mensaje nuevo" });
       }
     } else if (evt.type === "whatsapp.smb.message.echoes") {
       // Contestado desde la app WhatsApp Business del teléfono.
