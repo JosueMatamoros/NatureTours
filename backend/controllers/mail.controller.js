@@ -13,7 +13,7 @@ import { transporter } from "./email.controller.js";
 import { parseOtaEmail } from "../ota/ota-parser.js";
 import { pushToMailUsers } from "../utils/push.js";
 import { computeBalanceDue } from "../utils/balance.js";
-import { findBookingByPhone, sendWhatsappReply } from "./whatsapp-inbox.controller.js";
+import { findBookingByPhone, sendWhatsappReply, parseAudio, signMedia } from "./whatsapp-inbox.controller.js";
 
 const OWN = () => String(process.env.EMAIL_USER || "").toLowerCase();
 
@@ -437,7 +437,7 @@ export async function getThread(req, res) {
     const t = await threadSummary(req.params.id);
     if (!t) return res.status(404).json({ ok: false, message: "No existe" });
     const m = await pool.query(
-      `SELECT id, direction, from_email, from_name, subject, body, attachments, images, sent_by, sent_at, translation, auto
+      `SELECT id, direction, from_email, from_name, subject, body, attachments, images, media, sent_by, sent_at, translation, auto
        FROM mail_messages WHERE thread_id = $1 ORDER BY sent_at, created_at`,
       [t.id],
     );
@@ -448,10 +448,11 @@ export async function getThread(req, res) {
       ok: true,
       thread: { id: t.id, channel: t.channel, subject: t.subject, email: t.contact_email, name: booking?.name || t.contact_name || null, booking, pending: t.unread > 0 },
       ai: aiReady(),
-      messages: m.rows.map((x) => ({
+      messages: await Promise.all(m.rows.map(async (x) => ({
         id: x.id, direction: x.direction, fromEmail: x.from_email, fromName: x.from_name,
         subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at, translation: x.translation ?? null, auto: x.auto || null,
-      })),
+        media: await signMedia(x.media),
+      }))),
     });
   } catch (err) {
     console.error("getThread error:", err);
@@ -525,14 +526,13 @@ export async function replyThread(req, res) {
   const body = String(req.body?.body || "").trim();
   let images;
   try { images = parseImages(req.body?.images); } catch (e) { return res.status(400).json({ ok: false, message: e.message }); }
-  if (!body && !images.length) return res.status(400).json({ ok: false, message: "Escribe el mensaje" });
+  if (!body && !images.length && !req.body?.audio) return res.status(400).json({ ok: false, message: "Escribe el mensaje" });
   if (body.length > 10000) return res.status(400).json({ ok: false, message: "Mensaje muy largo" });
   try {
     const t = await threadSummary(req.params.id);
     if (!t) return res.status(404).json({ ok: false, message: "No existe" });
     if (t.channel === "whatsapp") {
-      if (images.length) return res.status(400).json({ ok: false, message: "Las fotos por WhatsApp se mandan desde el teléfono" });
-      await sendWhatsappReply(t, body, req.guide.name);
+      await sendWhatsappReply(t, body, req.guide.name, { images, audio: parseAudio(req.body?.audio) });
       return res.json({ ok: true });
     }
     await replyTo(t, body, req.guide.name, images);

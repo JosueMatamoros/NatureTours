@@ -302,6 +302,8 @@ const startupMigrations = [
   `CREATE INDEX IF NOT EXISTS mail_messages_thread_idx ON mail_messages (thread_id, sent_at)`,
   // WhatsApp en la misma bandeja: channel = 'whatsapp' y contact_email = teléfono (+506…).
   `ALTER TABLE mail_threads ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'email'`,
+  // Adjuntos de WhatsApp guardados en R2: [{ kind, key, mime, name }].
+  `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS media jsonb`,
   // Fotos del tour: un álbum por horario (QR en el teléfono del guía); las
   // fotos viven en Cloudflare R2 y se borran a los 3 días.
   // Ajustes del negocio que no van en el código (p. ej. el WiFi de los QR).

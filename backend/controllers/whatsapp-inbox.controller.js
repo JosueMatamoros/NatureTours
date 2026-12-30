@@ -10,6 +10,7 @@
 import crypto from "node:crypto";
 import { pool } from "../db.js";
 import { pushToMailUsers } from "../utils/push.js";
+import { r2Ready, putObject, removeObject, viewUrl } from "../utils/r2.js";
 
 const env = (k) => process.env[k]?.trim() || "";
 const snippet = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 140);
@@ -74,6 +75,52 @@ function bodyOf(m) {
   return extra ? `${label}\n${extra}` : label;
 }
 
+// ─── Fotos, audios, videos y documentos ──────────────────────────────────────
+// Se bajan de YCloud (link con X-API-Key) y se guardan en R2 (wa/…). En el chat
+// se ven con links firmados. Se borran a los 30 días (R2 gratis: 10 GB).
+const KINDS = ["image", "audio", "video", "document", "sticker"];
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "audio/ogg": "ogg", "audio/mpeg": "mp3",
+  "audio/mp4": "m4a", "audio/aac": "aac", "audio/amr": "amr", "video/mp4": "mp4", "video/3gpp": "3gp", "application/pdf": "pdf" };
+const MAX_MEDIA = 16 * 1024 * 1024;
+
+async function saveIncomingMedia(m, threadId) {
+  if (!KINDS.includes(m.type) || !r2Ready()) return null;
+  const info = m[m.type] || {};
+  if (!info.link) return null;
+  try {
+    const r = await fetch(info.link, { headers: { "X-API-Key": env("WHATSAPP_API_KEY") } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (!buf.length || buf.length > MAX_MEDIA) throw new Error(`tamaño ${buf.length}`);
+    const mime = String(info.mime_type || r.headers.get("content-type") || "application/octet-stream").split(";")[0].trim();
+    const key = `wa/${threadId}/${crypto.randomUUID()}.${EXT[mime] || "bin"}`;
+    await putObject(key, buf, mime);
+    return [{ kind: m.type === "sticker" ? "image" : m.type, key, mime, name: info.filename || null }];
+  } catch (err) {
+    console.error("[whatsapp] no se pudo bajar el adjunto:", err.message);
+    return null;
+  }
+}
+
+// Links firmados para el chat (6 h).
+export async function signMedia(list) {
+  if (!Array.isArray(list) || !list.length) return [];
+  return Promise.all(list.map(async (x) => ({ kind: x.kind, mime: x.mime, name: x.name || null, url: await viewUrl(x.key) })));
+}
+
+let lastCleanup = 0;
+async function cleanupOldMedia() {
+  if (Date.now() - lastCleanup < 12 * 3600 * 1000 || !r2Ready()) return;
+  lastCleanup = Date.now();
+  const q = await pool.query(
+    `SELECT id, media FROM mail_messages WHERE media IS NOT NULL AND sent_at < now() - interval '30 days' LIMIT 500`);
+  for (const r of q.rows) {
+    for (const x of r.media || []) await removeObject(x.key).catch(() => {});
+    await pool.query(`UPDATE mail_messages SET media = NULL WHERE id = $1`, [r.id]);
+  }
+  if (q.rowCount) console.log(`[whatsapp] ${q.rowCount} adjunto(s) de más de 30 días borrados`);
+}
+
 async function threadFor(phone, { name, create, at }) {
   const ex = await pool.query(
     `SELECT id FROM mail_threads WHERE channel = 'whatsapp' AND contact_email = $1 ORDER BY last_at DESC LIMIT 1`,
@@ -90,12 +137,12 @@ async function threadFor(phone, { name, create, at }) {
   return r.rows[0].id;
 }
 
-async function store({ threadId, wamid, direction, from, to, name, body, sentAt, sentBy = null }) {
+async function store({ threadId, wamid, direction, from, to, name, body, sentAt, sentBy = null, media = null, preview = null }) {
   const ins = await pool.query(
-    `INSERT INTO mail_messages (thread_id, rfc_id, direction, from_email, from_name, to_email, subject, body, sent_at, sent_by)
-     VALUES ($1, $2, $3, $4, $5, $6, 'WhatsApp', $7, $8, $9)
+    `INSERT INTO mail_messages (thread_id, rfc_id, direction, from_email, from_name, to_email, subject, body, sent_at, sent_by, media)
+     VALUES ($1, $2, $3, $4, $5, $6, 'WhatsApp', $7, $8, $9, $10)
      ON CONFLICT DO NOTHING RETURNING id`,
-    [threadId, wamid, direction, from, name || null, to, body, sentAt, sentBy],
+    [threadId, wamid, direction, from, name || null, to, body, sentAt, sentBy, media ? JSON.stringify(media) : null],
   );
   if (!ins.rowCount) return false;
   await pool.query(
@@ -106,9 +153,20 @@ async function store({ threadId, wamid, direction, from, to, name, body, sentAt,
        unread = CASE WHEN $2 >= last_at THEN (CASE WHEN $4 = 'in' THEN 1 ELSE 0 END) ELSE unread END,
        contact_name = COALESCE(contact_name, $5)
      WHERE id = $1`,
-    [threadId, sentAt, snippet(body), direction, direction === "in" ? name || null : null],
+    [threadId, sentAt, snippet(body) || preview, direction, direction === "in" ? name || null : null],
   );
   return true;
+}
+
+// Ya está guardado (YCloud reintenta): no se vuelve a bajar el adjunto.
+const known = async (wamid) => (await pool.query(`SELECT 1 FROM mail_messages WHERE rfc_id = $1`, [wamid])).rowCount > 0;
+
+// Texto + adjunto. Si el adjunto se guardó, el texto es solo su pie de foto.
+async function contentOf(m, threadId) {
+  const media = await saveIncomingMedia(m, threadId);
+  const info = m[m.type] || {};
+  const body = media ? String(info.caption || (m.type === "document" ? info.filename || "" : "")) : bodyOf(m);
+  return { body, media, preview: MEDIA[m.type] || null };
 }
 
 // POST /api/whatsapp/webhook   (cuerpo crudo: la firma va sobre los bytes exactos)
@@ -123,16 +181,17 @@ export async function whatsappWebhook(req, res) {
       const m = evt.whatsappInboundMessage || {};
       if (m.groupId) return res.send("ok"); // grupos: no son clientes
       const phone = toE164(m.from);
-      const body = bodyOf(m);
-      if (!phone || !body) return res.send("ok");
+      const wamid = m.wamid || `yc:${m.id}`;
+      if (!phone || !bodyOf(m) || (await known(wamid))) return res.send("ok");
       const name = m.customerProfile?.name || null;
       const sentAt = m.sendTime && !Number.isNaN(Date.parse(m.sendTime)) ? new Date(m.sendTime) : new Date();
       const threadId = await threadFor(phone, { name, create: true, at: sentAt });
-      const added = await store({ threadId, wamid: m.wamid || `yc:${m.id}`, direction: "in", from: phone, to: own, name, body, sentAt });
+      const c = await contentOf(m, threadId);
+      const added = await store({ threadId, wamid, direction: "in", from: phone, to: own, name, sentAt, ...c });
       if (added && Date.now() - sentAt.getTime() < 6 * 3600 * 1000) {
         pushToMailUsers({
           title: `💬 ${name || phone}`,
-          body: snippet(body) || "Mensaje nuevo",
+          body: snippet(c.body) || c.preview || "Mensaje nuevo",
           url: `/asistencia/mensajes?c=${threadId}`,
           tag: `mail-${threadId}`,
         });
@@ -141,12 +200,14 @@ export async function whatsappWebhook(req, res) {
       // Contestado desde la app WhatsApp Business del teléfono.
       const m = evt.whatsappMessage || {};
       const phone = toE164(m.to);
-      const body = bodyOf(m);
-      if (!phone || !body) return res.send("ok");
+      const wamid = m.wamid || `yc:${m.id}`;
+      if (!phone || !bodyOf(m) || (await known(wamid))) return res.send("ok");
       const sentAt = new Date(m.sendTime || m.createTime || Date.now());
       const threadId = await threadFor(phone, { name: null, create: true, at: sentAt });
-      await store({ threadId, wamid: m.wamid || `yc:${m.id}`, direction: "out", from: own, to: phone, body, sentAt, sentBy: "Teléfono" });
+      const c = await contentOf(m, threadId);
+      await store({ threadId, wamid, direction: "out", from: own, to: phone, sentAt, sentBy: "Teléfono", ...c });
     }
+    cleanupOldMedia().catch((e) => console.error("[whatsapp] limpieza:", e.message));
     return res.send("ok");
   } catch (err) {
     console.error("whatsappWebhook error:", err);
@@ -154,9 +215,35 @@ export async function whatsappWebhook(req, res) {
   }
 }
 
-// Envía un texto por WhatsApp desde la app y lo guarda en la conversación.
-export async function sendWhatsappReply(t, body, sentBy) {
+// Manda por WhatsApp desde la app: texto, fotos (6 máx.) y/o una nota de voz.
+// Cada cosa es un mensaje aparte (así lo muestra WhatsApp); todo se guarda en la conversación.
+async function ycloudSend(payload) {
+  const r = await fetch("https://api.ycloud.com/v2/whatsapp/messages/sendDirectly", {
+    method: "POST",
+    headers: { "X-API-Key": env("WHATSAPP_API_KEY"), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || data.status === "failed") {
+    console.error("[whatsapp] envío:", r.status, data?.error?.message || data?.errorMessage || "");
+    throw Object.assign(new Error("WhatsApp no aceptó el mensaje"), { status: 502 });
+  }
+  return data.wamid || `yc:${data.id}`;
+}
+
+const AUDIO_RE = /^data:(audio\/(?:mp4|aac|mpeg|ogg|x-m4a))(?:;[^,]*)?;base64,([A-Za-z0-9+/=]+)$/;
+export function parseAudio(raw) {
+  if (!raw) return null;
+  const m = AUDIO_RE.exec(String(raw));
+  if (!m) throw Object.assign(new Error("Este formato de audio no lo acepta WhatsApp"), { status: 400 });
+  const buf = Buffer.from(m[2], "base64");
+  if (buf.length > MAX_MEDIA) throw Object.assign(new Error("El audio es muy largo"), { status: 400 });
+  return { mime: m[1] === "audio/x-m4a" ? "audio/mp4" : m[1], buf };
+}
+
+export async function sendWhatsappReply(t, body, sentBy, { images = [], audio = null } = {}) {
   if (!whatsappInboxReady()) throw Object.assign(new Error("WhatsApp no está configurado"), { status: 503 });
+  if ((images.length || audio) && !r2Ready()) throw Object.assign(new Error("No hay dónde guardar los adjuntos"), { status: 503 });
   // Fuera de las 24 h desde el último mensaje del cliente, WhatsApp solo deja mandar plantillas.
   const last = await pool.query(
     `SELECT max(sent_at) AS at FROM mail_messages WHERE thread_id = $1 AND direction = 'in'`, [t.id]);
@@ -165,15 +252,30 @@ export async function sendWhatsappReply(t, body, sentBy) {
     throw Object.assign(new Error("Pasaron más de 24 h desde su último mensaje: WhatsApp no deja escribirle desde aquí. Escríbele desde el teléfono."), { status: 409 });
   }
   const own = toE164(env("WHATSAPP_FROM"));
-  const r = await fetch("https://api.ycloud.com/v2/whatsapp/messages/sendDirectly", {
-    method: "POST",
-    headers: { "X-API-Key": env("WHATSAPP_API_KEY"), "Content-Type": "application/json" },
-    body: JSON.stringify({ from: own, to: t.contact_email, type: "text", text: { body } }),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok || data.status === "failed") {
-    console.error("sendWhatsappReply:", r.status, data?.error?.message || data?.errorMessage || "");
-    throw Object.assign(new Error("WhatsApp no aceptó el mensaje"), { status: 502 });
+  const base = { from: own, to: t.contact_email };
+  const put = async (buf, mime, ext) => {
+    const key = `wa/${t.id}/${crypto.randomUUID()}.${ext}`;
+    await putObject(key, buf, mime);
+    return { key, link: await viewUrl(key) };
+  };
+
+  // Fotos: la primera lleva el texto como pie de foto (si hay una sola).
+  const caption = images.length === 1 && body ? body : "";
+  if (body && !caption) {
+    const wamid = await ycloudSend({ ...base, type: "text", text: { body } });
+    await store({ threadId: t.id, wamid, direction: "out", from: own, to: t.contact_email, body, sentAt: new Date(), sentBy });
   }
-  await store({ threadId: t.id, wamid: data.wamid || `yc:${data.id}`, direction: "out", from: own, to: t.contact_email, body, sentAt: new Date(), sentBy });
+  for (const img of images) {
+    const { content, contentType } = img.attachment;
+    const f = await put(content, contentType, contentType === "image/png" ? "png" : "jpg");
+    const wamid = await ycloudSend({ ...base, type: "image", image: { link: f.link, ...(caption ? { caption } : {}) } });
+    await store({ threadId: t.id, wamid, direction: "out", from: own, to: t.contact_email, body: caption, sentAt: new Date(), sentBy,
+      media: [{ kind: "image", key: f.key, mime: contentType }], preview: MEDIA.image });
+  }
+  if (audio) {
+    const f = await put(audio.buf, audio.mime, EXT[audio.mime] || "m4a");
+    const wamid = await ycloudSend({ ...base, type: "audio", audio: { link: f.link } });
+    await store({ threadId: t.id, wamid, direction: "out", from: own, to: t.contact_email, body: "", sentAt: new Date(), sentBy,
+      media: [{ kind: "audio", key: f.key, mime: audio.mime }], preview: MEDIA.audio });
+  }
 }

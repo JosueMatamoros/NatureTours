@@ -3,7 +3,7 @@
 // ?c=<id> abre una conversación; "Nuevo" escribe a cualquier correo.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FiAlertCircle, FiArrowLeft, FiCheck, FiEdit, FiGlobe, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX } from "react-icons/fi";
+import { FiAlertCircle, FiArrowLeft, FiCheck, FiEdit, FiGlobe, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX, FiMic, FiFileText } from "react-icons/fi";
 import SourceChip from "../components/SourceChip";
 import { guideMe, mailCompose, mailAssist, mailContact, mailFlag, mailTranslate, mailReply, mailThread, mailThreads } from "../../services/guide.api";
 
@@ -230,6 +230,90 @@ function Inbox({ onOpen, onNew, onBack }) {
   );
 }
 
+// ─── Nota de voz (WhatsApp) ───────────────────────────────────────────────────
+// iPhone graba en audio/mp4 (AAC), que WhatsApp acepta. Chrome solo graba webm,
+// que WhatsApp no acepta: ahí el botón avisa.
+const AUDIO_TYPES = ["audio/mp4", "audio/aac", "audio/ogg;codecs=opus", "audio/mpeg"];
+function VoiceButton({ disabled, onSend, onError }) {
+  const [rec, setRec] = useState(null); // { start } mientras graba
+  const recRef = useRef(null); // { mr, chunks, type }
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    if (!rec) return;
+    const iv = setInterval(() => setSecs(Math.floor((Date.now() - rec.start) / 1000)), 250);
+    return () => clearInterval(iv);
+  }, [rec]);
+
+  async function start() {
+    const type = typeof MediaRecorder !== "undefined" && AUDIO_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
+    if (!type) return onError("Este navegador no graba audio en un formato que acepte WhatsApp. Usa el iPhone.");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream, { mimeType: type });
+      const chunks = [];
+      mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      mr.start();
+      setSecs(0);
+      recRef.current = { mr, chunks, type };
+      setRec({ start: Date.now() });
+    } catch { onError("No se pudo usar el micrófono."); }
+  }
+  function stop(send) {
+    const r = recRef.current;
+    if (!r) return;
+    recRef.current = null;
+    setRec(null);
+    r.mr.onstop = () => {
+      r.mr.stream.getTracks().forEach((t) => t.stop());
+      if (!send) return;
+      const blob = new Blob(r.chunks, { type: r.type.split(";")[0] });
+      const fr = new FileReader();
+      fr.onload = () => onSend(String(fr.result).replace(/^data:[^;,]+/, `data:${r.type.split(";")[0]}`));
+      fr.readAsDataURL(blob);
+    };
+    r.mr.stop();
+  }
+
+  if (rec) {
+    return (
+      <div className="flex h-11 flex-1 items-center gap-2 rounded-2xl bg-white px-3 shadow-sm ring-1 ring-red-200">
+        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+        <span className="flex-1 text-sm font-semibold tabular-nums text-slate-700">Grabando {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span>
+        <button type="button" onClick={() => stop(false)} aria-label="Cancelar audio" className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 cursor-pointer"><FiX className="h-5 w-5" /></button>
+        <button type="button" onClick={() => stop(true)} aria-label="Enviar audio" className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-600 text-white cursor-pointer"><FiSend className="h-4 w-4" /></button>
+      </div>
+    );
+  }
+  return (
+    <button type="button" onClick={start} disabled={disabled} aria-label="Grabar nota de voz"
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 disabled:opacity-40 cursor-pointer">
+      <FiMic className="h-5 w-5" />
+    </button>
+  );
+}
+
+// Adjuntos de WhatsApp en una burbuja.
+function MediaList({ media, out }) {
+  return (
+    <div className="mb-1.5 space-y-1">
+      {media.map((x, i) => x.kind === "image" ? (
+        <a key={i} href={x.url} target="_blank" rel="noreferrer">
+          <img src={x.url} alt="Foto" loading="lazy" className="max-h-72 w-full rounded-xl object-cover" />
+        </a>
+      ) : x.kind === "audio" ? (
+        <audio key={i} src={x.url} controls preload="metadata" className="w-60 max-w-full" />
+      ) : x.kind === "video" ? (
+        <video key={i} src={x.url} controls preload="metadata" playsInline className="max-h-72 w-full rounded-xl" />
+      ) : (
+        <a key={i} href={x.url} target="_blank" rel="noreferrer"
+          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${out ? "bg-white/15" : "bg-slate-100"}`}>
+          <FiFileText className="h-4 w-4 shrink-0" /> <span className="truncate">{x.name || "Documento"}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 // ─── Conversación ─────────────────────────────────────────────────────────────
 // Con `id`: conversación existente. Con `bookingId` (desde "Contactar" en una
 // reserva sin conversación): chat vacío; el primer mensaje la crea.
@@ -338,6 +422,13 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
 
   const t = data?.thread;
   const b = t?.booking;
+  const wa = t?.channel === "whatsapp";
+
+  async function sendAudio(audio) {
+    setSending(true); setError("");
+    try { await mailReply(id, "", [], audio); await load(); }
+    catch (e) { setError(e.message); } finally { setSending(false); }
+  }
 
   // Teclado abierto (iPhone/Android): la barra de escribir queda pegada a él.
   const [kb, setKb] = useState(false);
@@ -406,7 +497,8 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
                     ))}
                   </div>
                 )}
-                {(m.body || !m.images?.length) && (
+                {m.media?.length > 0 && <MediaList media={m.media} out={out} />}
+                {(m.body || (!m.images?.length && !m.media?.length)) && (
                   <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.body || <span className="italic opacity-70">(sin texto)</span>}</p>
                 )}
                 {trOpen && m.translation && (
@@ -474,19 +566,21 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         <div className="flex items-end gap-2">
           <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
             onChange={(e) => { addPhotos(e.target.files || []); e.target.value = ""; }} />
-          {t?.channel !== "whatsapp" && <button type="button" onClick={() => fileRef.current?.click()} disabled={photos.length >= 6} aria-label="Agregar fotos"
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={photos.length >= 6} aria-label="Agregar fotos"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 disabled:opacity-40 cursor-pointer">
             <FiImage className="h-5 w-5" />
-          </button>}
+          </button>
           <textarea rows={Math.min(6, Math.max(1, text.split("\n").length))} value={text} onChange={(e) => setText(e.target.value)}
             placeholder={data?.ai ? "Escribe en español o en inglés…" : "Escribe una respuesta…"} aria-label="Respuesta"
             className="max-h-40 min-h-11 flex-1 resize-none rounded-2xl bg-white px-3.5 py-2.5 text-base text-slate-800 shadow-sm ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <button type="button" onClick={send} disabled={(!draft && !photos.length) || sending || waiting} aria-label="Enviar"
+          {wa && id && !draft && !photos.length
+            ? <VoiceButton disabled={sending} onSend={sendAudio} onError={setError} />
+            : <button type="button" onClick={send} disabled={(!draft && !photos.length) || sending || waiting} aria-label="Enviar"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
             {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <FiSend className="h-4 w-4" />}
-          </button>
+          </button>}
         </div>
-        {!kb && <p className="mt-1.5 text-center text-[11px] text-slate-400">Le llega como correo desde el Gmail de Nature Tours.</p>}
+        {!kb && <p className="mt-1.5 text-center text-[11px] text-slate-400">{wa ? "Le llega por WhatsApp desde el número de Nature Tours." : "Le llega como correo desde el Gmail de Nature Tours."}</p>}
       </div>
     </>
   );
