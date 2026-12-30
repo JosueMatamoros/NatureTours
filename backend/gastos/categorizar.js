@@ -33,8 +33,10 @@ const PALABRAS_CLAVE = [
 
 /** Para SINPE se aprende de la descripción, no del texto "SINPE · ...". */
 export function claveDe(mov) {
-  const texto = mov.tipo === "SINPE" ? String(mov.comercio || "").replace(/^SINPE\s*·\s*/, "") : mov.comercio;
-  if (mov.tipo === "SINPE" && /sin descripci/i.test(mov.comercio || "")) return "";
+  // Si alguien le cambió el nombre, la regla se aprende con el que manda el banco.
+  const comercio = mov.comercio_banco || mov.comercio;
+  const texto = mov.tipo === "SINPE" ? String(comercio || "").replace(/^SINPE\s*·\s*/, "") : comercio;
+  if (mov.tipo === "SINPE" && /sin descripci/i.test(comercio || "")) return "";
   return normalizar(texto);
 }
 

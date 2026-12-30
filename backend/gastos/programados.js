@@ -141,7 +141,7 @@ export async function revisarSuscripciones() {
   const { fecha: hoy, hora } = hoyCR();
   if (hora < HORA_AVISOS) return;
   const q = await pool.query(
-    `SELECT m.usuario_id, m.comercio, m.monto::float AS monto, m.moneda, m.monto_original::float AS original,
+    `SELECT m.usuario_id, m.comercio, coalesce(m.comercio_banco, m.comercio) AS banco, m.monto::float AS monto, m.moneda, m.monto_original::float AS original,
             to_char(m.fecha AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS dia
      FROM ${S}.movimientos m JOIN ${S}.categorias c ON c.id = m.categoria_id
      WHERE c.nombre = 'Suscripciones' AND NOT m.eliminado AND m.grupo_id IS NULL -- solo personales (no las del negocio)
@@ -149,7 +149,7 @@ export async function revisarSuscripciones() {
      ORDER BY m.fecha`
   );
   const ultimo = new Map(); // usuario|suscripción → último cobro
-  for (const r of q.rows) ultimo.set(`${r.usuario_id}|${nombreSuscripcion(r.comercio)}`, r);
+  for (const r of q.rows) ultimo.set(`${r.usuario_id}|${nombreSuscripcion(r.banco)}`, r); // agrupa por el nombre del banco
   for (const [key, r] of ultimo) {
     const proximo = mesSiguiente(r.dia);
     if (diasEntre(hoy, proximo) !== 1) continue;

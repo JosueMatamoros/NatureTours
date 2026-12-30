@@ -495,7 +495,7 @@ router.patch("/movimientos/:id/categoria", h(async (req, res) => {
     );
     // Aplica a los demás gastos del mismo comercio que nadie clasificó a mano
     const otros = await db.query(
-      `SELECT id, comercio, tipo FROM ${S}.movimientos
+      `SELECT id, comercio, comercio_banco, tipo FROM ${S}.movimientos
        WHERE id <> $1 AND NOT manual AND NOT eliminado AND ${m.grupo_id ? "grupo_id = $2" : "usuario_id = $2 AND grupo_id IS NULL"}
          AND categoria_id IS DISTINCT FROM $3`,
       [id, dueño.val, categoriaId]
@@ -509,7 +509,7 @@ router.patch("/movimientos/:id/categoria", h(async (req, res) => {
 
 // Mandar un gasto a un grupo (o devolverlo a personal con grupoId = null).
 // Editar un gasto agregado a mano (incluye pagos de guías): descripción, monto y, en grupos, quién pagó.
-// Los de la tarjeta: monto y quién pagó (dueño de la tarjeta ↔ caja chica), no la descripción.
+// Los de la tarjeta: nombre, monto y quién pagó (dueño de la tarjeta ↔ caja chica).
 router.patch("/movimientos/:id", h(async (req, res) => {
   const id = validar(uuid, req.params.id);
   const b = validar(z.object({
@@ -522,9 +522,8 @@ router.patch("/movimientos/:id", h(async (req, res) => {
   if (m.origen !== "manual") {
     // De la tarjeta solo se cambia quién pagó: la caja chica o de vuelta el dueño de la tarjeta
     // (el gasto sigue siendo de esa persona, así el correo del banco no lo duplica).
-    // El monto sí se puede corregir a mano (p. ej. el correo trajo otro monto);
-    // la descripción queda como la mandó el banco.
-    if (b.comercio !== undefined) throw err("La descripción de un gasto del banco no se puede cambiar");
+    // El monto y el nombre también se pueden cambiar; el nombre original del
+    // banco queda en comercio_banco (con él se siguen aprendiendo las categorías).
     if (b.pagadoPor && b.pagadoPor !== CAJA && b.pagadoPor !== m.usuario_id)
       throw err("Un gasto de tarjeta solo lo pudo pagar el dueño de la tarjeta o la caja chica");
   }
@@ -544,7 +543,9 @@ router.patch("/movimientos/:id", h(async (req, res) => {
     if (persona && m.ref_externa) // evita chocar con un gasto eliminado de la misma referencia
       await db.query(`DELETE FROM ${S}.movimientos WHERE usuario_id = $1 AND ref_externa = $2 AND eliminado AND id <> $3`, [persona, m.ref_externa, id]);
     await db.query(
-      `UPDATE ${S}.movimientos SET comercio = coalesce($2, comercio), monto = coalesce($3, monto),
+      `UPDATE ${S}.movimientos SET
+         comercio_banco = CASE WHEN $2::text IS NOT NULL AND origen <> 'manual' THEN coalesce(comercio_banco, comercio) ELSE comercio_banco END,
+         comercio = coalesce($2, comercio), monto = coalesce($3, monto),
          monto_original = coalesce($6, monto_original), moneda = coalesce($7, moneda),
          usuario_id = coalesce($4, usuario_id), caja = coalesce($5, caja) WHERE id = $1`,
       [id, b.comercio ?? null, c?.monto ?? null, persona, caja, c?.original ?? null, c?.moneda ?? null]);

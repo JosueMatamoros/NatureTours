@@ -152,6 +152,7 @@ export async function migrarGastos() {
      )`,
     // Zona del gasto (chachagua / ciudad / viaje / ninguna)
     `ALTER TABLE ${S}.movimientos ADD COLUMN IF NOT EXISTS zona text`,
+    `ALTER TABLE ${S}.movimientos ADD COLUMN IF NOT EXISTS comercio_banco text`, // nombre original del banco si se renombró
     // Lo que otros me deben de un gasto que pagué yo (no cuenta como gasto mío)
     `CREATE TABLE IF NOT EXISTS ${S}.cobros (
        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
