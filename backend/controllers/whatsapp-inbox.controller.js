@@ -60,10 +60,10 @@ export async function findBookingByPhone(phone) {
   return q.rows[0]?.id || null;
 }
 
-// Aviso al celular: quién, de qué reserva y qué dijo.
-//   💬 Rachel Richardson · WhatsApp
+// Aviso al celular: quién, de qué reserva (si tiene) y qué dijo.
+//   Rachel Richardson 🟢
 //   Cabalgata · vie 2 ene 8:00 am · 2 personas (GetYourGuide)
-//   "We would like to reschedule…"
+//   We would like to reschedule…
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
 const FUENTE = { web: "web", gyg: "GetYourGuide", viator: "Viator", manual: "manual" };
@@ -85,9 +85,10 @@ export async function bookingLine(threadId) {
 export async function notifyMail({ threadId, channel, name, contact, text }) {
   const line = await bookingLine(threadId).catch(() => null);
   const msg = String(text || "").replace(/\s+/g, " ").trim();
+  // Nombre primero y luego el canal: 🟢 (se parece a WhatsApp) o ✉️ (correo).
   pushToMailUsers({
-    title: `${channel === "whatsapp" ? "💬" : "✉️"} ${name || contact} · ${channel === "whatsapp" ? "WhatsApp" : "Correo"}`,
-    body: [line || "Sin reserva todavía", msg ? `“${msg.length > 110 ? msg.slice(0, 109) + "…" : msg}”` : null].filter(Boolean).join("\n"),
+    title: `${name || contact} ${channel === "whatsapp" ? "🟢" : "✉️"}`,
+    body: [line, msg.length > 120 ? msg.slice(0, 119) + "…" : msg].filter(Boolean).join("\n") || "Mensaje nuevo",
     url: `/asistencia/mensajes?c=${threadId}`,
     tag: `mail-${threadId}`,
   });
