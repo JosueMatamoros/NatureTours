@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiAlertCircle, FiArrowLeft, FiCheck, FiEdit, FiGlobe, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX, FiMic, FiFileText } from "react-icons/fi";
+import { FaWhatsapp } from "react-icons/fa";
 import SourceChip from "../components/SourceChip";
 import { guideMe, mailCompose, mailAssist, mailContact, mailFlag, mailTranslate, mailReply, mailThread, mailThreads } from "../../services/guide.api";
 
@@ -32,10 +33,11 @@ function useLiveRefresh(fn, enabled = true) {
   }, [enabled]);
 }
 
-// Conversación de WhatsApp (las demás son por correo).
-function WaChip() {
-  return <span className="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">WhatsApp</span>;
+// Conversación de WhatsApp (las demás son por correo): el logo, sin texto, para no cortar el nombre.
+function WaIcon({ className = "h-4 w-4" }) {
+  return <FaWhatsapp className={`shrink-0 text-[#25D366] ${className}`} aria-label="WhatsApp" role="img" />;
 }
+const CANALES = [["all", "Todos"], ["whatsapp", "WhatsApp"], ["email", "Correo"]];
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
 const dayLabel = (ymd) => { const [, m, d] = ymd.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
@@ -104,6 +106,8 @@ const cache = { inbox: null, threads: new Map() };
 
 function Inbox({ onOpen, onNew, onBack }) {
   const [q, setQ] = useState("");
+  const [canal, setCanal] = useState(() => cache.canal || "all");
+  useEffect(() => { cache.canal = canal; }, [canal]);
   const [state, setState] = useState(() => cache.inbox || { term: null, threads: [] });
   const term = q.trim();
 
@@ -127,6 +131,7 @@ function Inbox({ onOpen, onNew, onBack }) {
   }, !term);
 
   const loading = state.term !== term;
+  const shown = canal === "all" ? state.threads : state.threads.filter((t) => (t.channel || "email") === canal);
   const [hint, setHint] = useState("");
 
   // Mantener presionado → marcar/desmarcar "hay que hacer algo".
@@ -155,7 +160,7 @@ function Inbox({ onOpen, onNew, onBack }) {
         <BackButton onClick={onBack} />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-black leading-tight text-slate-900">Mensajes</h1>
-          <p className="text-xs font-medium text-slate-400">Correos de clientes</p>
+          <p className="text-xs font-medium text-slate-400">Correo y WhatsApp de clientes</p>
         </div>
         <button type="button" onClick={onNew}
           className="inline-flex h-11 items-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-sm shadow-emerald-600/30 hover:bg-emerald-700 cursor-pointer">
@@ -171,6 +176,15 @@ function Inbox({ onOpen, onNew, onBack }) {
           className="h-11 w-full rounded-xl bg-white pl-10 pr-3 text-base text-slate-800 shadow-sm ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       </div>
 
+      <div role="tablist" aria-label="Filtrar por canal" className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-200/60 p-1">
+        {CANALES.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={canal === k} onClick={() => setCanal(k)}
+            className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-bold transition cursor-pointer ${canal === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+            {k === "whatsapp" && <WaIcon />}{k === "email" && <FiMail className="h-4 w-4" />}{label}
+          </button>
+        ))}
+      </div>
+
       <div className="mb-8 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
         {loading && state.term === null ? (
           [0, 1, 2, 3].map((i) => (
@@ -179,14 +193,14 @@ function Inbox({ onOpen, onNew, onBack }) {
               <span className="flex-1 space-y-2 py-1"><span className="block h-3.5 w-1/2 animate-pulse rounded bg-slate-100" /><span className="block h-3 w-4/5 animate-pulse rounded bg-slate-100" /></span>
             </div>
           ))
-        ) : state.threads.length === 0 ? (
+        ) : shown.length === 0 ? (
           <div className="px-6 py-14 text-center">
             <span className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400"><FiMail className="h-6 w-6" /></span>
-            <p className="font-semibold text-slate-700">{term ? "Sin resultados" : "Aún no hay mensajes"}</p>
+            <p className="font-semibold text-slate-700">{term || canal !== "all" ? "Sin resultados" : "Aún no hay mensajes"}</p>
             {!term && <p className="mt-1 text-sm text-slate-400">Los correos que escriban los clientes van a aparecer aquí.</p>}
           </div>
         ) : (
-          state.threads.map((t) => (
+          shown.map((t) => (
             <button key={t.id} type="button"
               onClick={() => {
                 if (press.current.fired) { press.current.fired = false; return; }
@@ -208,11 +222,9 @@ function Inbox({ onOpen, onNew, onBack }) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
+                  {t.channel === "whatsapp" && <WaIcon className="h-[18px] w-[18px]" />}
                   <span className={`min-w-0 truncate ${t.unread ? "font-black text-slate-900" : "font-semibold text-slate-800"}`}>{t.name || t.email}</span>
-                  {t.channel === "whatsapp" && <WaChip />}
-                  {t.booking
-                    ? <SourceChip source={t.booking.source} />
-                    : <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Sin reserva</span>}
+                  {t.booking && <SourceChip source={t.booking.source} />}
                   <span className={`ml-auto shrink-0 text-xs ${t.unread ? "font-bold text-emerald-700" : "text-slate-400"}`}>{whenShort(t.lastAt)}</span>
                 </span>
                 {t.booking && (
@@ -446,7 +458,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         <BackButton onClick={onBack} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-black text-slate-900">{t ? t.name || t.email : "…"}</p>
-          <p className="flex items-center gap-1.5 truncate text-xs text-slate-500">{t?.channel === "whatsapp" && <WaChip />}{t?.email}</p>
+          <p className="flex items-center gap-1.5 truncate text-xs text-slate-500">{t?.channel === "whatsapp" && <WaIcon className="h-3.5 w-3.5" />}{t?.email}</p>
         </div>
       </header>
 
