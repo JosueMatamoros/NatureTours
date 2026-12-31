@@ -1,7 +1,7 @@
 // Bandeja de mensajes (/asistencia/mensajes): conversaciones por correo con
 // los clientes. Solo para quien tiene el permiso (Josué y Andrés).
 // ?c=<id> abre una conversación; "Nuevo" escribe a cualquier correo.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiAlertCircle, FiArrowLeft, FiCheck, FiEdit, FiGlobe, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX, FiMic, FiFileText } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
@@ -442,19 +442,46 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
     catch (e) { setError(e.message); } finally { setSending(false); }
   }
 
-  // Teclado abierto (iPhone/Android): la barra de escribir queda pegada a él.
-  const [kb, setKb] = useState(false);
+  // La conversación ocupa justo lo que se ve (visualViewport): encabezado y barra de
+  // escribir (con la traducción) quedan fijos y solo se desplazan los mensajes. Con el
+  // teclado abierto en iPhone la página ya no se puede bajar a un espacio en blanco.
+  const [vp, setVp] = useState(null); // { top, h }
+  const kb = !!vp && window.innerHeight - vp.h > 120;
   useEffect(() => {
     const vv = window.visualViewport;
-    if (!vv) return;
-    const on = () => setKb(window.innerHeight - vv.height > 120);
+    const html = document.documentElement, body = document.body;
+    const antes = [html.style.overflow, body.style.overflow];
+    html.style.overflow = "hidden"; body.style.overflow = "hidden";
+    if (!vv) return () => { [html.style.overflow, body.style.overflow] = antes; };
+    const on = () => {
+      setVp({ top: vv.offsetTop, h: vv.height });
+      if (vv.offsetTop === 0 && window.scrollY) window.scrollTo(0, 0);
+    };
+    on();
     vv.addEventListener("resize", on);
-    return () => vv.removeEventListener("resize", on);
+    vv.addEventListener("scroll", on);
+    return () => {
+      vv.removeEventListener("resize", on);
+      vv.removeEventListener("scroll", on);
+      [html.style.overflow, body.style.overflow] = antes;
+    };
   }, []);
 
+  // Abajo de todo al abrir, al llegar un mensaje y cuando el teclado achica la vista
+  // (si ya estaba abajo); si estaba leyendo más arriba, no lo mueve.
+  const scrollRef = useRef(null);
+  const abajo = useRef(true);
+  const nMsgs = data?.messages?.length ?? 0;
+  const vpH = vp?.h, nTr = openTr.size, hayPrep = !!prep;
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && abajo.current) el.scrollTop = el.scrollHeight;
+  }, [nMsgs, vpH, nTr, hayPrep]);
+
   return (
-    <>
-      <header className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 flex items-center gap-3 border-b border-slate-200 bg-slate-50/95 px-4 py-3">
+    <div className="fixed inset-x-0 z-30 mx-auto flex max-w-lg flex-col bg-slate-50 px-4 pt-[env(safe-area-inset-top)]"
+      style={vp ? { top: vp.top, height: vp.h } : { top: 0, height: "100dvh" }}>
+      <header className="-mx-4 flex shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
         <BackButton onClick={onBack} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-black text-slate-900">{t ? t.name || t.email : "…"}</p>
@@ -464,7 +491,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
 
       {b && (
         <button type="button" onClick={() => onGoBooking(b)}
-          className="mt-3 flex w-full items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 text-left shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer">
+          className="mt-3 flex w-full shrink-0 items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 text-left shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><FiCalendar className="h-4 w-4" /></span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold text-slate-800">{b.tourName}</span><SourceChip source={b.source} /></span>
@@ -473,9 +500,10 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
           <span className="text-xs font-semibold text-emerald-700">Ver</span>
         </button>
       )}
-      {t && !b && <p className="mt-3 rounded-2xl bg-slate-100 px-3.5 py-2.5 text-xs text-slate-500">Esta conversación no está unida a ninguna reserva.</p>}
+      {t && !b && <p className="mt-3 shrink-0 rounded-2xl bg-slate-100 px-3.5 py-2.5 text-xs text-slate-500">Esta conversación no está unida a ninguna reserva.</p>}
 
-      <div className="flex-1 space-y-3 py-4">
+      <div ref={scrollRef} onScroll={(e) => { const el = e.currentTarget; abajo.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
+        className="-mx-4 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
         {!data && !error && [0, 1].map((i) => <div key={i} className={`h-20 w-3/4 animate-pulse rounded-2xl bg-slate-200/70 ${i ? "ml-auto" : ""}`} />)}
         {data && data.messages.length === 0 && data.thread.email && (
           <div className="px-6 py-10 text-center">
@@ -541,7 +569,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         <div ref={endRef} />
       </div>
 
-      <div className={`sticky bottom-0 -mx-4 border-t border-slate-200 bg-slate-50/95 px-4 pt-3 ${kb ? "pb-2" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
+      <div className={`-mx-4 shrink-0 border-t border-slate-200 bg-slate-50 px-4 pt-3 ${kb ? "pb-2" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
         {error && <p role="alert" className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {photos.length > 0 && (
           <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
@@ -594,7 +622,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         </div>
         {!kb && <p className="mt-1.5 text-center text-[11px] text-slate-400">{wa ? "Le llega por WhatsApp desde el número de Nature Tours." : "Le llega como correo desde el Gmail de Nature Tours."}</p>}
       </div>
-    </>
+    </div>
   );
 }
 
