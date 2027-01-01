@@ -565,8 +565,8 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   const [escribiendo, setEscribiendo] = useState(false);
   const tactil = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
   const kb = !!vp && (Math.max(window.innerHeight, vp.max) - vp.h > 120 || (tactil && escribiendo));
-  // Con el teclado abierto casi no queda lugar: se esconde la reserva, los mensajes no se mueven y
-  // tocarlos (o el encabezado) cierra el teclado; ahí se vuelve a poder bajar y subir.
+  // Con el teclado abierto casi no queda lugar: se esconde la reserva y tocar el encabezado cierra el
+  // teclado. Los mensajes se siguen pudiendo subir y bajar mientras se escribe (pedido 01/01).
   const cerrarTeclado = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); };
   useEffect(() => {
     const vv = window.visualViewport;
@@ -695,8 +695,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
       {t && !b && !kb && <p className="mt-3 shrink-0 rounded-2xl bg-slate-100 px-3.5 py-2.5 text-xs text-slate-500">Esta conversación no está unida a ninguna reserva.</p>}
 
       <div ref={scrollRef} onScroll={(e) => { const el = e.currentTarget; abajo.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
-        onPointerDown={kb ? cerrarTeclado : undefined}
-        className={`-mx-4 min-h-0 flex-1 space-y-3 overscroll-contain px-4 py-4 ${kb ? "touch-none overflow-hidden" : "overflow-y-auto"}`}>
+        className="-mx-4 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
         {!data && !error && [0, 1].map((i) => <div key={i} className={`h-20 w-3/4 animate-pulse rounded-2xl bg-slate-200/70 ${i ? "ml-auto" : ""}`} />)}
         {data && data.messages.length === 0 && data.thread.email && (
           <div className="px-6 py-10 text-center">
