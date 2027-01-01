@@ -143,7 +143,7 @@ export async function linkOrphanThreads({ force = false } = {}) {
 // Contacto de una reserva (nombre, correo, teléfono), sea web, manual u OTA.
 async function bookingContact(bookingId) {
   const q = await pool.query(
-    `SELECT b.id, b.source, b.external_ref, b.ota_email, b.manual_email,
+    `SELECT b.id, b.tour_id, b.source, b.external_ref, b.ota_email, b.manual_email,
             to_char(b.tour_date,'YYYY-MM-DD') AS date, to_char(b.start_time,'HH24:MI') AS time,
             b.adults + b.children AS pax, b.status, t.name AS tour_name,
             CASE WHEN b.source = 'web' THEN pc.name ELSE b.manual_name END AS name,
@@ -165,7 +165,7 @@ async function bookingContact(bookingId) {
 function mapBooking(r) {
   if (!r) return null;
   return {
-    id: r.id, source: r.source, externalRef: r.external_ref, date: r.date, time: r.time,
+    id: r.id, tourId: r.tour_id, source: r.source, externalRef: r.external_ref, date: r.date, time: r.time,
     pax: Number(r.pax), cancelled: r.status === "cancelled", tourName: r.tour_name,
     name: r.name || null, phone: r.phone || null, email: r.email || null,
     // Viator/GYG: el correo es de relevo (llega como mensaje en su app).
