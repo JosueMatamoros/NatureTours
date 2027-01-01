@@ -461,6 +461,9 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   // teclado abierto en iPhone la página ya no se puede bajar a un espacio en blanco.
   const [vp, setVp] = useState(null); // { top, h }
   const kb = !!vp && window.innerHeight - vp.h > 120;
+  // Con el teclado abierto casi no queda lugar: se esconde la reserva, los mensajes no se mueven y
+  // tocarlos (o el encabezado) cierra el teclado; ahí se vuelve a poder bajar y subir.
+  const cerrarTeclado = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); };
   useEffect(() => {
     const vv = window.visualViewport;
     const html = document.documentElement, body = document.body;
@@ -495,7 +498,8 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   return (
     <div className="fixed inset-x-0 z-30 mx-auto flex max-w-lg flex-col bg-slate-50 px-4 pt-[env(safe-area-inset-top)]"
       style={vp ? { top: vp.top, height: vp.h } : { top: 0, height: "100dvh" }}>
-      <header className="-mx-4 flex shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
+      <header onPointerDown={kb ? cerrarTeclado : undefined}
+        className={`-mx-4 flex shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 ${kb ? "py-2" : "py-3"}`}>
         <BackButton onClick={onBack} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-black text-slate-900">{t ? t.name || t.email : "…"}</p>
@@ -503,7 +507,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         </div>
       </header>
 
-      {b && (
+      {b && !kb && (
         <button type="button" onClick={() => onGoBooking(b)}
           className="mt-3 flex w-full shrink-0 items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 text-left shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><FiCalendar className="h-4 w-4" /></span>
@@ -514,10 +518,11 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
           <span className="text-xs font-semibold text-emerald-700">Ver</span>
         </button>
       )}
-      {t && !b && <p className="mt-3 shrink-0 rounded-2xl bg-slate-100 px-3.5 py-2.5 text-xs text-slate-500">Esta conversación no está unida a ninguna reserva.</p>}
+      {t && !b && !kb && <p className="mt-3 shrink-0 rounded-2xl bg-slate-100 px-3.5 py-2.5 text-xs text-slate-500">Esta conversación no está unida a ninguna reserva.</p>}
 
       <div ref={scrollRef} onScroll={(e) => { const el = e.currentTarget; abajo.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
-        className="-mx-4 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
+        onPointerDown={kb ? cerrarTeclado : undefined}
+        className={`-mx-4 min-h-0 flex-1 space-y-3 overscroll-contain px-4 py-4 ${kb ? "touch-none overflow-hidden" : "overflow-y-auto"}`}>
         {!data && !error && [0, 1].map((i) => <div key={i} className={`h-20 w-3/4 animate-pulse rounded-2xl bg-slate-200/70 ${i ? "ml-auto" : ""}`} />)}
         {data && data.messages.length === 0 && data.thread.email && (
           <div className="px-6 py-10 text-center">
@@ -609,7 +614,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
                 : "Revisando…"}
             </div>
             {plain ? null
-              : ready ? <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-[15px] leading-relaxed text-slate-800">{prep.final}</p>
+              : ready ? <p className={`${kb ? "max-h-24" : "max-h-40"} overflow-y-auto whitespace-pre-wrap break-words text-[15px] leading-relaxed text-slate-800`}>{prep.final}</p>
               : prep?.error ? <p className="text-sm text-red-700">{prep.error} Se enviará como lo escribiste.</p>
               : <span className="block h-4 w-3/4 animate-pulse rounded bg-violet-200/70" />}
             <button type="button" onClick={() => setPlain((v) => !v)}
