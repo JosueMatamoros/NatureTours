@@ -3,7 +3,7 @@
 // ?c=<id> abre una conversación; "Nuevo" escribe a cualquier correo.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FiAlertCircle, FiArrowLeft, FiCamera, FiCheck, FiDollarSign, FiEdit, FiGlobe, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX, FiMic, FiFileText } from "react-icons/fi";
+import { FiAlertCircle, FiArrowLeft, FiCamera, FiCheck, FiDollarSign, FiZap, FiEdit, FiGlobe, FiMail, FiPaperclip, FiSearch, FiSend, FiCalendar, FiImage, FiX, FiMic, FiFileText } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import SourceChip from "../components/SourceChip";
 import { albumForSlot, guideMe, payLink, mailCompose, mailAssist, mailContact, mailFlag, mailTranslate, mailReply, mailThread, mailThreads } from "../../services/guide.api";
@@ -345,7 +345,7 @@ function MediaList({ media, out }) {
 // reserva sin conversación): chat vacío; el primer mensaje la crea.
 // Acción rápida «Pago»: el link del saldo de la reserva (con la comisión de PayPal, en el idioma
 // de la reserva) o un link con monto y concepto a mano. Deja el texto en la caja; no lo envía.
-function PayQuickSheet({ booking, onClose, onText }) {
+function PayQuickSheet({ booking, onClose, onText, onPhotos }) {
   const [mode, setMode] = useState(null); // null | "custom"
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -377,27 +377,36 @@ function PayQuickSheet({ booking, onClose, onText }) {
   const option = "flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-left ring-1 ring-slate-200 transition hover:bg-slate-50 active:scale-[0.99] disabled:opacity-60 cursor-pointer";
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Link de pago" onClick={(e) => e.stopPropagation()}
+      <div role="dialog" aria-modal="true" aria-label="Acciones rápidas" onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-t-3xl bg-slate-50 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
         <div className="mb-3 flex items-center gap-3">
-          <p className="min-w-0 flex-1 text-lg font-black text-slate-900">Link de pago</p>
+          <p className="min-w-0 flex-1 text-lg font-black text-slate-900">{mode === "custom" ? "Monto personalizado" : "Acciones rápidas"}</p>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"><FiX className="h-5 w-5" /></button>
         </div>
         {mode !== "custom" ? (
           <div className="space-y-2">
+            {onPhotos && (
+              <button type="button" onClick={onPhotos} className={option}>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700"><FiCamera className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold text-slate-800">Fotos del tour</span>
+                  <span className="block text-xs text-slate-500">El link del álbum de su horario</span>
+                </span>
+              </button>
+            )}
             <button type="button" onClick={balance} disabled={busy} className={option}>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-                {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-700" /> : <FiCalendar className="h-5 w-5" />}
+                {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-700" /> : <FiDollarSign className="h-5 w-5" />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-bold text-slate-800">Saldo de la reserva</span>
+                <span className="block font-bold text-slate-800">Link de pago · saldo</span>
                 <span className="block text-xs text-slate-500">Lo que falta pagar de {booking.tourName}, con la comisión de PayPal</span>
               </span>
             </button>
             <button type="button" onClick={() => { setMode("custom"); setErr(""); }} className={option}>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><FiEdit className="h-5 w-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block font-bold text-slate-800">Monto personalizado</span>
+                <span className="block font-bold text-slate-800">Link de pago · monto personalizado</span>
                 <span className="block text-xs text-slate-500">Vos ponés el monto y el concepto</span>
               </span>
             </button>
@@ -574,6 +583,23 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
     };
   }, []);
 
+  // Con el teclado abierto, arrastrar el dedo (por ejemplo sobre la caja de escribir) movía toda la
+  // página en iPhone y la vista daba saltos: mientras está el teclado, nada se arrastra salvo una caja
+  // que de verdad tenga más texto del que se ve (lo escrito, la vista previa traducida).
+  const rootRef = useRef(null);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || !kb) return;
+    const frena = (e) => {
+      for (let n = e.target; n && n !== el; n = n.parentElement) {
+        if (n.scrollHeight > n.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(n).overflowY)) return;
+      }
+      e.preventDefault();
+    };
+    el.addEventListener("touchmove", frena, { passive: false });
+    return () => el.removeEventListener("touchmove", frena);
+  }, [kb]);
+
   // Abajo de todo al abrir, al llegar un mensaje y cuando el teclado achica la vista
   // (si ya estaba abajo); si estaba leyendo más arriba, no lo mueve.
   const scrollRef = useRef(null);
@@ -595,7 +621,11 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
     setError("");
     try {
       const r = await albumForSlot(b.tourId, b.date, b.time);
-      const msg = `Here are the photos from your tour 📸\n${r.url}\nYou can download them for the next 3 days.`;
+      // Hasta cuándo se puede bajar, según el álbum (el tour pudo ser hace un par de días).
+      const until = r.expiresAt && !Number.isNaN(Date.parse(r.expiresAt))
+        ? new Date(r.expiresAt).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/Costa_Rica" })
+        : null;
+      const msg = `Here are the photos from your tour 📸\n${r.url}${until ? `\nYou can download them until ${until}.` : ""}`;
       setText((v) => (v.trim() ? `${v.trimEnd()}\n\n${msg}` : msg));
     } catch (e) {
       setError(e.message || "No se pudo abrir el álbum");
@@ -605,7 +635,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   }
 
   return (
-    <div className="fixed inset-x-0 z-30 mx-auto flex max-w-lg flex-col bg-slate-50 px-4 pt-[env(safe-area-inset-top)]"
+    <div ref={rootRef} className="fixed inset-x-0 z-30 mx-auto flex max-w-lg flex-col bg-slate-50 px-4 pt-[env(safe-area-inset-top)]"
       style={vp ? { top: vp.top, height: vp.h } : { top: 0, height: "100dvh" }}>
       <header onPointerDown={kb ? cerrarTeclado : undefined}
         className={`-mx-4 flex shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 ${kb ? "py-2" : "py-3"}`}>
@@ -627,23 +657,16 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
           </span>
           <span className="text-xs font-semibold text-emerald-700">Ver</span>
         </button>
-        {/* Acciones rápidas: dejan el texto listo en la caja para revisarlo y enviarlo. */}
-        {b.tourId && (
-          <button type="button" onClick={sharePhotos} disabled={photosBusy} aria-label="Poner el link de las fotos del tour"
-            className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl bg-white text-[11px] font-bold text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 active:scale-[0.97] disabled:opacity-60 cursor-pointer">
-            {photosBusy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-600" /> : <FiCamera className="h-4 w-4 text-emerald-700" />}
-            Fotos
-          </button>
-        )}
-        <button type="button" onClick={() => setPaySheet(true)} aria-label="Poner un link de pago"
-          className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl bg-white text-[11px] font-bold text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 active:scale-[0.97] cursor-pointer">
-          <FiDollarSign className="h-4 w-4 text-emerald-700" />
-          Pago
+        {/* Acciones rápidas (fotos, pago): dejan el texto listo en la caja para revisarlo y enviarlo. */}
+        <button type="button" onClick={() => setPaySheet(true)} aria-label="Acciones rápidas"
+          className="grid w-14 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-600 shadow-sm ring-1 ring-amber-200 transition hover:bg-amber-100 active:scale-[0.97] cursor-pointer">
+          {photosBusy ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-amber-200 border-t-amber-600" /> : <FiZap className="h-5 w-5" />}
         </button>
         </div>
       )}
       {paySheet && b && (
         <PayQuickSheet booking={b} onClose={() => setPaySheet(false)}
+          onPhotos={b.tourId ? () => { setPaySheet(false); void sharePhotos(); } : null}
           onText={(msg) => { setText((v) => (v.trim() ? `${v.trimEnd()}\n\n${msg}` : msg)); setPaySheet(false); }} />
       )}
       {t && !b && !kb && <p className="mt-3 shrink-0 rounded-2xl bg-slate-100 px-3.5 py-2.5 text-xs text-slate-500">Esta conversación no está unida a ninguna reserva.</p>}
@@ -717,7 +740,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         <div ref={endRef} />
       </div>
 
-      <div className={`-mx-4 shrink-0 border-t border-slate-200 bg-slate-50 px-4 pt-3 ${kb ? "pb-2" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
+      <div className={`-mx-4 shrink-0 border-t border-slate-200 bg-slate-50 px-4 ${kb ? "pt-2 pb-1" : "pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
         {error && <p role="alert" className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {photos.length > 0 && (
           <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
