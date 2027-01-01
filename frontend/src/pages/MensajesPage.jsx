@@ -558,8 +558,13 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   // La conversación ocupa justo lo que se ve (visualViewport): encabezado y barra de
   // escribir (con la traducción) quedan fijos y solo se desplazan los mensajes. Con el
   // teclado abierto en iPhone la página ya no se puede bajar a un espacio en blanco.
-  const [vp, setVp] = useState(null); // { top, h }
-  const kb = !!vp && window.innerHeight - vp.h > 120;
+  const [vp, setVp] = useState(null); // { top, h, max }
+  // ¿Está el teclado? En iPhone con iOS nuevo `innerHeight` se achica junto con la vista y la resta
+  // daba 0: el teclado abierto no se notaba (se veían la reserva, el ⚡ y el espacio de abajo). Se
+  // compara con el alto más grande visto y, en un teléfono, basta con estar escribiendo.
+  const [escribiendo, setEscribiendo] = useState(false);
+  const tactil = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+  const kb = !!vp && (Math.max(window.innerHeight, vp.max) - vp.h > 120 || (tactil && escribiendo));
   // Con el teclado abierto casi no queda lugar: se esconde la reserva, los mensajes no se mueven y
   // tocarlos (o el encabezado) cierra el teclado; ahí se vuelve a poder bajar y subir.
   const cerrarTeclado = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); };
@@ -569,8 +574,12 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
     const antes = [html.style.overflow, body.style.overflow];
     html.style.overflow = "hidden"; body.style.overflow = "hidden";
     if (!vv) return () => { [html.style.overflow, body.style.overflow] = antes; };
+    let ancho = vv.width, max = vv.height;
     const on = () => {
-      setVp({ top: vv.offsetTop, h: vv.height });
+      // Al girar el teléfono el alto más grande vuelve a empezar.
+      if (Math.abs(vv.width - ancho) > 40) { ancho = vv.width; max = vv.height; }
+      max = Math.max(max, vv.height);
+      setVp({ top: vv.offsetTop, h: vv.height, max });
       if (vv.offsetTop === 0 && window.scrollY) window.scrollTo(0, 0);
     };
     on();
@@ -583,10 +592,24 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
     };
   }, []);
 
+  const rootRef = useRef(null);
+  // Escribiendo = el foco está en una caja de texto de la conversación (no en un botón).
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const mira = () => requestAnimationFrame(() => {
+      const a = document.activeElement;
+      setEscribiendo(!!a && el.contains(a) && (a.tagName === "TEXTAREA" || a.isContentEditable
+        || (a.tagName === "INPUT" && !/^(button|submit|checkbox|radio|file|range|color)$/i.test(a.type))));
+    });
+    el.addEventListener("focusin", mira);
+    el.addEventListener("focusout", mira);
+    return () => { el.removeEventListener("focusin", mira); el.removeEventListener("focusout", mira); };
+  }, []);
+
   // Con el teclado abierto, arrastrar el dedo (por ejemplo sobre la caja de escribir) movía toda la
   // página en iPhone y la vista daba saltos: mientras está el teclado, nada se arrastra salvo una caja
   // que de verdad tenga más texto del que se ve (lo escrito, la vista previa traducida).
-  const rootRef = useRef(null);
   useEffect(() => {
     const el = rootRef.current;
     if (!el || !kb) return;
