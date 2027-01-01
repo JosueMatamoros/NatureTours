@@ -370,6 +370,15 @@ function useRevenueShown() {
 function DayRevenueCard({ revenue }) {
   const [open, setOpen] = useState(false);
   const shown = useRevenueShown();
+  // Safari deja pintado un rectángulo más oscuro detrás de un texto con filter/transform aunque el
+  // blur ya sea 0: al terminar la animación se quitan del todo y el número queda limpio.
+  const [settled, setSettled] = useState(false);
+  if (!shown && settled) setSettled(false);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setSettled(true), 550); // también con "reducir movimiento" (sin transición)
+    return () => clearTimeout(t);
+  }, [shown]);
   const total = Number(revenue.total) || 0;
   const rows = REVENUE_ROWS
     .filter((r) => revenue.bySource?.[r.key] != null)
@@ -398,7 +407,7 @@ function DayRevenueCard({ revenue }) {
           <span className="relative mt-0.5 block">
             <span
               aria-hidden={!shown}
-              className={`block select-none text-[2rem] font-black leading-none tabular-nums tracking-tight transition-[filter,opacity,transform] duration-500 ease-out motion-reduce:transition-none ${shown ? "scale-100 opacity-100 blur-[0px]" : "scale-[0.97] opacity-70 blur-[10px]"}`}
+              className={`inline-block select-none text-[2rem] font-black leading-none tabular-nums tracking-tight ${settled ? "" : `transition-[filter,opacity,transform] duration-500 ease-out motion-reduce:transition-none ${shown ? "scale-100 opacity-100 blur-[0px]" : "scale-[0.97] opacity-70 blur-[10px]"}`}`}
             >
               {money(total)}
             </span>
