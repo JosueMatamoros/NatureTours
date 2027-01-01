@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import NotificationsBell from "../components/ui/NotificationsBell";
 import { SlotHorsesSheet } from "../components/horses/SlotHorses";
@@ -347,8 +347,29 @@ function money(n) {
   return `$${v.toLocaleString("en-US", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 }
 
+// El monto del día nace tapado (borroso, "Toca para ver") para que nadie lo lea por encima del
+// hombro. Tocado, queda a la vista mientras se use la app (en todos los días); al salir de la app
+// (se va a segundo plano o se recarga) se vuelve a tapar.
+let revenueShown = false;
+const revenueListeners = new Set();
+function setRevenueShown(v) {
+  revenueShown = v;
+  revenueListeners.forEach((fn) => fn());
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => { if (document.hidden && revenueShown) setRevenueShown(false); });
+}
+function useRevenueShown() {
+  return useSyncExternalStore(
+    (fn) => { revenueListeners.add(fn); return () => revenueListeners.delete(fn); },
+    () => revenueShown,
+    () => false,
+  );
+}
+
 function DayRevenueCard({ revenue }) {
   const [open, setOpen] = useState(false);
+  const shown = useRevenueShown();
   const total = Number(revenue.total) || 0;
   const rows = REVENUE_ROWS
     .filter((r) => revenue.bySource?.[r.key] != null)
@@ -363,8 +384,9 @@ function DayRevenueCard({ revenue }) {
 
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
+        onClick={() => { if (!shown) setRevenueShown(true); else setOpen((o) => !o); }}
+        aria-expanded={shown ? open : undefined}
+        aria-label={shown ? undefined : "Generado del día: tocá para ver"}
         aria-controls="day-revenue-breakdown"
         className="relative flex w-full items-center gap-3 px-5 py-4 text-left transition active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white/70"
       >
@@ -373,18 +395,31 @@ function DayRevenueCard({ revenue }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-100/90">Generado del día</span>
-          <span className="mt-0.5 block text-[2rem] font-black leading-none tabular-nums tracking-tight">{money(total)}</span>
+          <span className="relative mt-0.5 block">
+            <span
+              aria-hidden={!shown}
+              className={`block select-none text-[2rem] font-black leading-none tabular-nums tracking-tight transition-[filter,opacity,transform] duration-500 ease-out motion-reduce:transition-none ${shown ? "scale-100 opacity-100 blur-[0px]" : "scale-[0.97] opacity-70 blur-[10px]"}`}
+            >
+              {money(total)}
+            </span>
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute inset-y-0 left-0 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-bold ring-1 ring-white/25 backdrop-blur-sm transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${shown ? "scale-95 opacity-0" : "scale-100 opacity-100"}`}
+            >
+              <FiEye className="h-4 w-4" /> Toca para ver
+            </span>
+          </span>
         </span>
         <span
-          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15 transition-transform duration-300 ease-out motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15 transition-transform duration-300 ease-out motion-reduce:transition-none ${shown && open ? "rotate-180" : ""}`}
         >
-          <FiChevronDown className="h-4 w-4" />
+          {shown ? <FiChevronDown className="h-4 w-4" /> : <FiEyeOff className="h-4 w-4" />}
         </span>
       </button>
 
       <div
         id="day-revenue-breakdown"
-        className={`relative grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+        className={`relative grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${shown && open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
       >
         <div className="overflow-hidden">
           <div className="mx-4 mb-4 space-y-3 rounded-2xl bg-black/15 p-4 ring-1 ring-white/10">
