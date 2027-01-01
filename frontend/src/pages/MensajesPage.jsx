@@ -324,7 +324,7 @@ function MediaList({ media, out }) {
     <div className="mb-1.5 space-y-1">
       {media.map((x, i) => x.kind === "image" ? (
         <a key={i} href={x.url} target="_blank" rel="noreferrer">
-          <img src={x.url} alt="Foto" loading="lazy" className="max-h-72 w-full rounded-xl object-cover" />
+          <img src={x.url} alt="Foto" loading="lazy" className="max-h-72 w-full rounded-xl object-cover object-top" />
         </a>
       ) : x.kind === "audio" ? (
         <audio key={i} src={x.url} controls preload="metadata" className="w-60 max-w-full" />
@@ -546,7 +546,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
                   <div className={`mb-1.5 grid gap-1 ${m.images.length > 1 ? "grid-cols-2" : ""}`}>
                     {m.images.map((src, i) => (
                       <a key={i} href={src} target="_blank" rel="noreferrer">
-                        <img src={src} alt={`Foto ${i + 1}`} loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
+                        <img src={src} alt={`Foto ${i + 1}`} loading="lazy" className="aspect-square w-full rounded-xl object-cover object-top" />
                       </a>
                     ))}
                   </div>
