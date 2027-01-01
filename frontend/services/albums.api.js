@@ -57,9 +57,8 @@ export async function uploadAlbumPhotos(token, files, by, onProgress) {
         await put(items[k].put, full.blob);
         await put(items[k].thumbPut, thumb.blob);
         ok.push({ key: items[k].key, thumbKey: items[k].thumbKey, width: full.w, height: full.h });
-      } catch { failed++; }
-      done++;
-      onProgress?.(done, list.length);
+        onProgress?.(++done, list.length, i + k, true);
+      } catch { failed++; onProgress?.(++done, list.length, i + k, false); }
     }));
     if (ok.length) await req(`/api/albums/public/${token}/photos`, { method: "POST", body: JSON.stringify({ photos: ok, by }) });
   }

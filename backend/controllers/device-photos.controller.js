@@ -3,9 +3,8 @@
 //  - Antes pregunta cuáles ya se procesaron (GET /known) para no subirlas dos veces.
 //  - Cada foto cae en el horario según la hora en que se tomó.
 //  - Se descartan las negras/blancas (bolsillo) y las idénticas a otra ya subida.
-//  - Las movidas o muy parecidas entran marcadas para que en la revisión salgan
-//    sin seleccionar. TODO entra "por revisar": el cliente no ve nada hasta que
-//    un guía/owner las publica.
+//  - Desde el 1 ene 2027 se publican solas, sin revisión: además se descartan las
+//    movidas y las muy parecidas a otra (lo que antes la revisión dejaba sin marcar).
 import crypto from "node:crypto";
 import sharp from "sharp";
 import { pool } from "../db.js";
@@ -172,6 +171,7 @@ async function processDevicePhoto(req, res) {
     const closest = Math.min(64, ...others.rows.map((o) => hamming(hash, o.phash)));
     if (closest <= 2) { await remember(ref, "repetida"); return res.type("text").send("repetida"); }
     const flag = q.sharp < 120 ? "movida" : closest <= 8 ? "parecida" : null;
+    if (flag) { await remember(ref, flag); return res.type("text").send(flag); }
 
     const tot = await pool.query(`SELECT coalesce(sum(bytes),0)::bigint AS total FROM album_photos`);
     if (Number(tot.rows[0].total) >= MAX_TOTAL_BYTES) return res.status(507).type("text").send("sin espacio");
@@ -186,7 +186,7 @@ async function processDevicePhoto(req, res) {
     await putObject(thumbKey, thumb);
     const ins = await pool.query(
       `INSERT INTO album_photos (id, album_id, key, thumb_key, width, height, bytes, uploaded_by, pending, flag, phash, taken_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'Nature Tours', true, $8, $9, $10) RETURNING id`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'Nature Tours', false, $8, $9, $10) RETURNING id`,
       [id, album.id, key, thumbKey, full.info.width, full.info.height, full.data.length + thumb.length, flag, hash, taken.toISOString()],
     );
     await remember(ref, flag || "ok", ins.rows[0].id);

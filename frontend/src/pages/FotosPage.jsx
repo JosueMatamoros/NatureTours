@@ -1,10 +1,10 @@
 // Fotos del tour (/fotos/:token): la abren los clientes con el QR del guía o
-// con el link del correo. Escogen su grupo, ven, suben, guardan y borran fotos.
+// con el link del correo. Ven, suben, guardan y borran fotos (sin escoger grupo).
 // Se borra todo a los 3 días.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ZoomImage from "../components/albums/ZoomImage";
 import { useParams } from "react-router-dom";
-import { FiCamera, FiCheck, FiChevronLeft, FiChevronRight, FiDownload, FiLock, FiTrash2, FiUsers, FiX } from "react-icons/fi";
+import { FiCamera, FiCheck, FiChevronLeft, FiChevronRight, FiDownload, FiLock, FiTrash2, FiX } from "react-icons/fi";
 import { deleteAlbumPhoto, getAlbum, uploadAlbumPhotos } from "../../services/albums.api";
 import { getGuideToken } from "../../services/guide.api";
 
@@ -12,7 +12,7 @@ const ES = typeof navigator !== "undefined" && /^es\b/i.test(navigator.language 
 const L = ES ? {
   title: "Fotos de tu tour", privTitle: "Álbum privado de tu tour", privDel: "Solo lo ven las personas de este tour. Las fotos se borran solas el", who: "¿De qué grupo eres?",
   whoNote: "Así sabemos quién subió cada foto.", skip: "Prefiero no decir", guide: "Soy el guía",
-  add: "Subir fotos", uploading: (d, t) => `Subiendo ${d} de ${t}…`, empty: "Todavía no hay fotos",
+  add: "Subir fotos", uploading: (d, t) => `Subiendo ${d} de ${t}…`, upNote: "No cierres esta página hasta que termine.", upTitle: (t) => `Subiendo ${t} foto${t === 1 ? "" : "s"}`, loadingPhoto: "Cargando…", empty: "Todavía no hay fotos",
   emptyNote: "Toca «Subir fotos» para compartir las tuyas con el grupo.", saveAll: (n) => `Guardar todas (${n})`,
   preparing: (d, t) => `Preparando ${d} de ${t}…`, ready: (n) => `¡Listas! Guardar ${n} fotos`, save: "Guardar", saved: "Guardada", savedAll: (n) => `${n} fotos guardadas`,
   del: "Borrar", delAsk: "¿Borrar esta foto para todos?", yes: "Sí, borrar", no: "Cancelar", by: "Subida por",
@@ -22,7 +22,7 @@ const L = ES ? {
 } : {
   title: "Your tour photos", privTitle: "Private album for your tour", privDel: "Only people on this tour can see it. Photos are deleted automatically on", who: "Which group are you with?",
   whoNote: "So we know who shared each photo.", skip: "Rather not say", guide: "I'm the guide",
-  add: "Add photos", uploading: (d, t) => `Uploading ${d} of ${t}…`, empty: "No photos yet",
+  add: "Add photos", uploading: (d, t) => `Uploading ${d} of ${t}…`, upNote: "Keep this page open until it finishes.", upTitle: (t) => `Uploading ${t} photo${t === 1 ? "" : "s"}`, loadingPhoto: "Loading…", empty: "No photos yet",
   emptyNote: "Tap “Add photos” to share yours with the group.", saveAll: (n) => `Save all (${n})`,
   preparing: (d, t) => `Preparing ${d} of ${t}…`, ready: (n) => `Ready! Save ${n} photos`, save: "Save", saved: "Saved", savedAll: (n) => `${n} photos saved`,
   del: "Delete", delAsk: "Delete this photo for everyone?", yes: "Yes, delete", no: "Cancel", by: "Shared by",
@@ -66,8 +66,9 @@ export default function FotosPage() {
   const [error, setError] = useState(null);
   const isGuide = !!getGuideToken();
   const byKey = `nt_album_by_${token}`;
-  const [by, setBy] = useState(() => store.get(byKey) ?? (isGuide ? "Guía" : null));
-  const [up, setUp] = useState(null); // { done, total }
+  // Ya no se pregunta el grupo: el guía queda como «Guía»; quien ya lo había escogido, igual.
+  const by = isGuide ? "Guía" : store.get(byKey) || null;
+  const [up, setUp] = useState(null); // { done, total, items: [{ src, state: "up" | "ok" | "err" }] }
   const [notice, setNotice] = useState("");
   const [viewer, setViewer] = useState(null); // índice abierto
   // Guardar todas: las preparadas se quedan listas (no se vuelven a preparar) mientras
@@ -88,20 +89,24 @@ export default function FotosPage() {
   const photos = useMemo(() => data?.photos || [], [data]);
   const a = data?.album;
 
-  function pickGroup(name) {
-    store.set(byKey, name);
-    setBy(name);
-  }
-
+  // Al volver del selector de fotos se ve al instante qué se está subiendo: un
+  // aviso con barra arriba y cada foto en la galería con su rueda hasta que entra.
   async function onFiles(list) {
     if (!list.length) return;
     setNotice("");
+    const items = list.map((f) => ({ src: URL.createObjectURL(f), state: "up" }));
+    setUp({ done: 0, total: list.length, items });
+    window.scrollTo({ top: 0, behavior: "smooth" });
     try {
-      const r = await uploadAlbumPhotos(token, list, by || null, (done, total) => setUp({ done, total }));
+      const r = await uploadAlbumPhotos(token, list, by, (done, total, i, ok) => setUp((u) => u && ({
+        ...u, done, total,
+        items: i == null ? u.items : u.items.map((it, j) => (j === i ? { ...it, state: ok ? "ok" : "err" } : it)),
+      })));
       if (r.failed) setNotice(L.failed(r.failed));
     } catch (e) { setNotice(e.message); }
+    await load();
+    items.forEach((it) => URL.revokeObjectURL(it.src));
     setUp(null);
-    load();
   }
 
   const photoIds = photos.map((p) => p.id).join(",");
@@ -175,29 +180,21 @@ export default function FotosPage() {
         )}
       </header>
 
-      {/* ¿De qué grupo eres? (una sola vez) */}
-      {data && by == null && (
-        <section className="mb-5 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-          <p className="flex items-center gap-2 font-black text-slate-800"><FiUsers className="h-4 w-4 text-emerald-600" /> {L.who}</p>
-          <p className="mt-0.5 text-xs text-slate-500">{L.whoNote}</p>
-          <div className="mt-3 grid gap-2">
-            {data.groups.map((g) => (
-              <button key={g.id} type="button" onClick={() => pickGroup(g.name)}
-                className="flex min-h-12 items-center justify-between rounded-2xl bg-slate-50 px-4 py-2.5 text-left ring-1 ring-slate-200 transition hover:bg-emerald-50 hover:ring-emerald-300 active:scale-[0.99] cursor-pointer">
-                <span className="font-bold text-slate-800">{g.name}</span>
-                <span className="text-xs font-semibold text-slate-500">{L.people(g.pax)}</span>
-              </button>
-            ))}
-            <button type="button" onClick={() => pickGroup("")}
-              className="min-h-11 rounded-2xl px-4 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50 cursor-pointer">{L.skip}</button>
+      {/* Subiendo: se ve apenas se eligen las fotos. */}
+      {up && (
+        <div role="status" className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 mb-3 bg-slate-50/95 px-4 py-2">
+          <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-emerald-200">
+            <div className="flex items-center gap-2.5">
+              <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600" />
+              <p className="min-w-0 flex-1 text-sm font-black text-slate-800">{L.upTitle(up.total)}</p>
+              <span className="shrink-0 text-sm font-bold tabular-nums text-emerald-700">{up.done}/{up.total}</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-100">
+              <div className="h-full rounded-full bg-emerald-600 transition-[width] duration-300" style={{ width: `${Math.max(4, Math.round((up.done / up.total) * 100))}%` }} />
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">{L.upNote}</p>
           </div>
-        </section>
-      )}
-      {by && (
-        <p className="-mt-1 mb-3 flex items-center gap-2 text-xs text-slate-500">
-          <FiCheck className="h-3.5 w-3.5 text-emerald-600" /> {by}
-          <button type="button" onClick={() => setBy(null)} className="font-semibold text-emerald-700 underline-offset-2 hover:underline cursor-pointer">{L.change}</button>
-        </p>
+        </div>
       )}
 
       {notice && <p role="alert" className="mb-3 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{notice}</p>}
@@ -205,7 +202,7 @@ export default function FotosPage() {
       {/* Galería */}
       {!data ? (
         <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 9 }, (_, i) => <div key={i} className="aspect-square animate-pulse rounded-xl bg-slate-200" />)}</div>
-      ) : photos.length === 0 ? (
+      ) : photos.length === 0 && !up ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
           <FiCamera className="mx-auto h-8 w-8 text-slate-300" />
           <p className="mt-3 font-black text-slate-700">{L.empty}</p>
@@ -214,6 +211,16 @@ export default function FotosPage() {
       ) : (
         <>
           <div className="grid grid-cols-3 gap-1.5">
+            {up?.items.map((it, i) => (
+              <div key={`up-${i}`} className="relative aspect-square overflow-hidden rounded-xl bg-slate-200">
+                <img src={it.src} alt="" className={`h-full w-full object-cover transition-opacity ${it.state === "up" ? "opacity-50" : ""}`} />
+                <span className="absolute inset-0 grid place-items-center">
+                  {it.state === "up" ? <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/50 border-t-white" />
+                    : it.state === "ok" ? <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-600 text-white"><FiCheck className="h-4 w-4" /></span>
+                    : <span className="grid h-7 w-7 place-items-center rounded-full bg-red-600 text-white"><FiX className="h-4 w-4" /></span>}
+                </span>
+              </div>
+            ))}
             {photos.map((p, i) => (
               <button key={p.id} type="button" onClick={() => setViewer(i)} aria-label={`Foto ${i + 1}`}
                 className="relative aspect-square overflow-hidden rounded-xl bg-slate-200 cursor-pointer">
@@ -221,7 +228,7 @@ export default function FotosPage() {
               </button>
             ))}
           </div>
-          <div className="mt-4">
+          {photos.length > 0 && <div className="mt-4">
             {ready?.saved ? (
               <button type="button" onClick={saveReady}
                 className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-50 font-black text-emerald-700 ring-1 ring-emerald-200 cursor-pointer">
@@ -235,10 +242,18 @@ export default function FotosPage() {
             ) : (
               <button type="button" onClick={prepareAll} disabled={!!bulk && !bulk.files}
                 className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white font-bold text-slate-800 ring-1 ring-slate-200 disabled:opacity-70 cursor-pointer">
-                <FiDownload className="h-5 w-5" /> {bulk && !bulk.files ? L.preparing(bulk.done, bulk.total) : L.saveAll(photos.length)}
+                {bulk && !bulk.files
+                  ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-600" />
+                  : <FiDownload className="h-5 w-5" />}
+                {bulk && !bulk.files ? L.preparing(bulk.done, bulk.total) : L.saveAll(photos.length)}
               </button>
             )}
-          </div>
+            {bulk && !bulk.files && (
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuemin={0} aria-valuemax={bulk.total} aria-valuenow={bulk.done}>
+                <div className="h-full rounded-full bg-emerald-600 transition-[width] duration-300" style={{ width: `${Math.max(4, Math.round((bulk.done / Math.max(1, bulk.total)) * 100))}%` }} />
+              </div>
+            )}
+          </div>}
         </>
       )}
 
@@ -339,7 +354,7 @@ function Viewer({ photos, index, onIndex, onClose, onDelete, saved, onSaved }) {
           <div className="flex gap-2">
             <button type="button" onClick={async () => { if (file && (await saveFiles([file], [p]))) onSaved(p.id); }} disabled={!file}
               className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl font-bold disabled:opacity-60 cursor-pointer ${saved ? "bg-emerald-500 text-white" : "bg-white text-slate-900"}`}>
-              {saved ? <FiCheck className="h-5 w-5" /> : <FiDownload className="h-5 w-5" />} {saved ? L.saved : L.save}
+              {saved ? <FiCheck className="h-5 w-5" /> : !file ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" /> : <FiDownload className="h-5 w-5" />} {saved ? L.saved : !file ? L.loadingPhoto : L.save}
             </button>
             <button type="button" onClick={() => setAsk(true)} aria-label={L.del}
               className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-4 font-bold text-white cursor-pointer">
