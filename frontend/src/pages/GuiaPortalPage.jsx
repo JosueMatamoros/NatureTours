@@ -404,7 +404,7 @@ function DayRevenueCard({ revenue }) {
             </span>
             <span
               aria-hidden
-              className={`pointer-events-none absolute inset-y-0 left-0 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-bold ring-1 ring-white/25 backdrop-blur-sm transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${shown ? "scale-95 opacity-0" : "scale-100 opacity-100"}`}
+              className={`pointer-events-none absolute inset-y-0 left-0 inline-flex items-center gap-1.5 rounded-full bg-emerald-900/30 px-3 text-sm font-bold ring-1 ring-white/25 transition-[opacity,transform,visibility] duration-300 ease-out motion-reduce:transition-none ${shown ? "invisible scale-95 opacity-0" : "visible scale-100 opacity-100"}`}
             >
               <FiEye className="h-4 w-4" /> Toca para ver
             </span>
