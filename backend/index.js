@@ -304,6 +304,14 @@ const startupMigrations = [
   `ALTER TABLE mail_threads ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'email'`,
   // Adjuntos de WhatsApp guardados en R2: [{ kind, key, mime, name }].
   `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS media jsonb`,
+  // Reacciones de WhatsApp sobre el mensaje ({ in: "👍", out: "❤️" }), no como mensaje aparte.
+  `ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS reactions jsonb`,
+  // Los «Reaccionó 👍» que entraron antes como mensaje (no dicen a qué mensaje eran).
+  `DELETE FROM mail_messages WHERE body ~ '^Reaccionó \\S+$' AND media IS NULL
+     AND thread_id IN (SELECT id FROM mail_threads WHERE channel = 'whatsapp')`,
+  `UPDATE mail_threads t SET last_snippet = (SELECT left(regexp_replace(coalesce(m.body, ''), '\\s+', ' ', 'g'), 160)
+       FROM mail_messages m WHERE m.thread_id = t.id AND m.auto IS NULL ORDER BY m.sent_at DESC LIMIT 1)
+     WHERE t.channel = 'whatsapp' AND t.last_snippet ~ '^Reaccionó \\S+$'`,
   // Fotos del tour: un álbum por horario (QR en el teléfono del guía); las
   // fotos viven en Cloudflare R2 y se borran a los 3 días.
   // Ajustes del negocio que no van en el código (p. ej. el WiFi de los QR).

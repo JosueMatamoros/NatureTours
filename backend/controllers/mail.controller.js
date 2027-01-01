@@ -432,7 +432,7 @@ export async function getThread(req, res) {
     const t = await threadSummary(req.params.id);
     if (!t) return res.status(404).json({ ok: false, message: "No existe" });
     const m = await pool.query(
-      `SELECT id, direction, from_email, from_name, subject, body, attachments, images, media, sent_by, sent_at, translation, auto
+      `SELECT id, direction, from_email, from_name, subject, body, attachments, images, media, sent_by, sent_at, translation, auto, reactions
        FROM mail_messages WHERE thread_id = $1 ORDER BY sent_at, created_at`,
       [t.id],
     );
@@ -445,7 +445,7 @@ export async function getThread(req, res) {
       ai: aiReady(),
       messages: await Promise.all(m.rows.map(async (x) => ({
         id: x.id, direction: x.direction, fromEmail: x.from_email, fromName: x.from_name,
-        subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at, translation: x.translation ?? null, auto: x.auto || null,
+        subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at, translation: x.translation ?? null, auto: x.auto || null, reactions: x.reactions || null,
         media: await signMedia(x.media),
       }))),
     });

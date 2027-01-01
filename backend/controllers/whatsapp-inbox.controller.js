@@ -100,7 +100,6 @@ function bodyOf(m) {
   if (m.type === "text") return String(m.text?.body || "");
   if (m.type === "button") return String(m.button?.text || "");
   if (m.type === "interactive") return String(m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || "");
-  if (m.type === "reaction") return m.reaction?.emoji ? `Reaccionó ${m.reaction.emoji}` : "";
   if (m.type === "template") return "Plantilla enviada";
   const label = MEDIA[m.type];
   if (!label) return "";
@@ -204,6 +203,22 @@ async function contentOf(m, threadId) {
 }
 
 // POST /api/whatsapp/webhook   (cuerpo crudo: la firma va sobre los bytes exactos)
+// Una reacción (👍 ❤️ …) va sobre el mensaje al que reaccionaron, no como mensaje aparte.
+// side: "in" = el cliente, "out" = el teléfono. Emoji vacío = la quitó.
+async function react(m, side) {
+  const r = m.reaction || {};
+  const target = r.messageId || r.message_id || r.wamid;
+  if (!target) return;
+  const emoji = String(r.emoji || "").trim();
+  await pool.query(
+    `UPDATE mail_messages SET reactions = NULLIF(
+       CASE WHEN $3::text = '' THEN coalesce(reactions, '{}'::jsonb) - $2::text
+            ELSE coalesce(reactions, '{}'::jsonb) || jsonb_build_object($2::text, $3::text) END, '{}'::jsonb)
+     WHERE rfc_id = $1`,
+    [String(target), side, emoji],
+  );
+}
+
 export async function whatsappWebhook(req, res) {
   const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from("");
   if (!validSignature(raw, req.get("ycloud-signature"))) return res.status(401).send("firma inválida");
@@ -214,6 +229,7 @@ export async function whatsappWebhook(req, res) {
     if (evt.type === "whatsapp.inbound_message.received") {
       const m = evt.whatsappInboundMessage || {};
       if (m.groupId) return res.send("ok"); // grupos: no son clientes
+      if (m.type === "reaction") { await react(m, "in"); return res.send("ok"); }
       const phone = toE164(m.from);
       const wamid = m.wamid || `yc:${m.id}`;
       if (!phone || !bodyOf(m) || (await known(wamid))) return res.send("ok");
@@ -228,6 +244,7 @@ export async function whatsappWebhook(req, res) {
     } else if (evt.type === "whatsapp.smb.message.echoes") {
       // Contestado desde la app WhatsApp Business del teléfono.
       const m = evt.whatsappMessage || {};
+      if (m.type === "reaction") { await react(m, "out"); return res.send("ok"); }
       const phone = toE164(m.to);
       const wamid = m.wamid || `yc:${m.id}`;
       if (!phone || !bodyOf(m) || (await known(wamid))) return res.send("ok");

@@ -305,6 +305,20 @@ function VoiceButton({ disabled, onSend, onError }) {
 }
 
 // Adjuntos de WhatsApp en una burbuja.
+// Las reacciones de WhatsApp sobre un mensaje, pegadas abajo de la burbuja como en WhatsApp.
+// { in: emoji del cliente, out: emoji del teléfono }
+function Reactions({ r, out }) {
+  const emojis = [r?.in, r?.out].filter(Boolean);
+  if (!emojis.length) return null;
+  const who = [r?.in && `el cliente ${r.in}`, r?.out && `el teléfono ${r.out}`].filter(Boolean).join(", ");
+  return (
+    <span role="img" aria-label={`Reaccionó ${who}`}
+      className={`relative -mt-2 inline-flex h-6 items-center gap-0.5 rounded-full bg-white px-1.5 text-sm leading-none shadow-sm ring-1 ring-slate-200 ${out ? "mr-3" : "ml-3"}`}>
+      {emojis.join("")}
+    </span>
+  );
+}
+
 function MediaList({ media, out }) {
   return (
     <div className="mb-1.5 space-y-1">
@@ -526,7 +540,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
           }
           const trOpen = openTr.has(m.id);
           return (
-            <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
+            <div key={m.id} className={`flex flex-col ${out ? "items-end" : "items-start"}`}>
               <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm ${out ? "rounded-br-md bg-emerald-600 text-white" : "rounded-bl-md bg-white text-slate-800 ring-1 ring-slate-200"}`}>
                 {m.images?.length > 0 && (
                   <div className={`mb-1.5 grid gap-1 ${m.images.length > 1 ? "grid-cols-2" : ""}`}>
@@ -563,6 +577,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
                   )}
                 </div>
               </div>
+              <Reactions r={m.reactions} out={out} />
             </div>
           );
         })}
