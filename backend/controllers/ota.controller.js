@@ -5,6 +5,7 @@ import { pool } from "../db.js";
 import { parseOtaEmail } from "../ota/ota-parser.js";
 import { notifyBooking } from "../utils/whatsapp.js";
 import { pushBookingToAdmins } from "../utils/push.js";
+import { releaseSlotIfEmpty } from "../utils/slot-assign.js";
 import { parseViatorAdvice, recordViatorAdvice } from "../utils/viator-advice.js";
 import { saveAdviceLines, reviewAdvice, sendAdviceReview } from "../utils/viator-review.js";
 import { parseGygPayment, recordGygPayment, reviewGygPayment, sendGygReview } from "../utils/gyg-payment.js";
@@ -75,6 +76,10 @@ export async function otaInbound(req, res) {
       ).rowCount > 0;
       if (!fresh) return res.json({ ok: true, action: "amend-duplicate", ref: parsed.externalRef });
       const delta = parsed.added - parsed.removed;
+      // Horario de antes del cambio: si la reserva se va a otro día u hora, puede quedar vacío.
+      const before = (await pool.query(
+        `SELECT tour_id, to_char(tour_date, 'YYYY-MM-DD') AS tour_date, to_char(start_time, 'HH24:MI') AS start_time
+         FROM bookings WHERE external_ref = $1`, [parsed.externalRef])).rows[0];
       // Al quitar personas, primero adultos (dejando al menos 1) y luego niños.
       // Deja un comentario en la reserva con lo que había antes, p. ej.
       // "✏️ Cambio: 8:00 AM → 12:00 PM" / "24 dic → 25 dic" / "6 → 2 personas".
@@ -110,6 +115,7 @@ export async function otaInbound(req, res) {
         return res.status(409).json({ ok: false, message: "Reserva no encontrada para el cambio" });
       }
       pushBookingToAdmins(q.rows[0].id, "amended");
+      if (before) releaseSlotIfEmpty({ tourId: before.tour_id, tourDate: before.tour_date, startTime: before.start_time });
       return res.json({ ok: true, action: "amended", ref: parsed.externalRef, changes: parsed.changes });
     }
 
@@ -136,10 +142,14 @@ export async function otaInbound(req, res) {
         `UPDATE bookings
          SET status = 'cancelled', cancelled_at = now(), updated_at = now()
          WHERE external_ref = $1 AND status <> 'cancelled'
-         RETURNING id`,
+         RETURNING id, tour_id, to_char(tour_date, 'YYYY-MM-DD') AS tour_date, to_char(start_time, 'HH24:MI') AS start_time`,
         [parsed.externalRef],
       );
-      if (q.rowCount) { notifyBooking(q.rows[0].id, "cancelled"); pushBookingToAdmins(q.rows[0].id, "cancelled"); }
+      if (q.rowCount) {
+        const r = q.rows[0];
+        notifyBooking(r.id, "cancelled"); pushBookingToAdmins(r.id, "cancelled");
+        releaseSlotIfEmpty({ tourId: r.tour_id, tourDate: r.tour_date, startTime: r.start_time });
+      }
       // Siempre se recuerda la cancelación: si la confirmación llega (o se
       // procesa) después, la reserva se crea ya cancelada.
       await pool.query(

@@ -7,7 +7,7 @@
 //    queda asignado y confirmado. Se puede cancelar mientras nadie lo tome.
 import { z } from "zod";
 import { pool } from "../db.js";
-import { pushAssignmentToGuide, pushGuideReplyToAdmins, pushOfferToGuides } from "./push.js";
+import { pushAssignmentToGuide, pushGuideReplyToAdmins, pushOfferToGuides, pushUnassignToGuide } from "./push.js";
 
 export const slotSchema = z.object({
   tourId: z.number().int().positive(),
@@ -57,6 +57,35 @@ async function clearDecline({ tourId, tourDate, startTime, guideId }) {
     `DELETE FROM slot_declines WHERE tour_id = $1 AND tour_date = $2::date AND start_time = $3::time AND guide_id = $4`,
     [tourId, tourDate, startTime, guideId],
   );
+}
+
+/**
+ * Si el horario se quedó sin reservas (se canceló o se movió la última), se limpia como si nunca
+ * hubiera tenido guía: se quita la asignación, las publicaciones abiertas y los "No puedo", y al
+ * guía le llega un aviso. Si después entra otra reserva, se asigna desde cero. Solo hoy en adelante.
+ * Nunca lanza: se llama después de cancelar o mover, sin bloquear esa respuesta.
+ */
+export async function releaseSlotIfEmpty({ tourId, tourDate, startTime }) {
+  try {
+    if (!tourId || !tourDate || !startTime) return;
+    const slot = [tourId, tourDate, String(startTime).slice(0, 5)];
+    const q = await pool.query(
+      `SELECT $2::date >= (now() AT TIME ZONE 'America/Costa_Rica')::date AS upcoming,
+              EXISTS (SELECT 1 FROM bookings WHERE tour_id = $1 AND tour_date = $2::date AND start_time = $3::time
+                        AND status NOT IN ('cancelled', 'expired')) AS busy`,
+      slot,
+    );
+    if (!q.rows[0].upcoming || q.rows[0].busy) return;
+    const gone = await pool.query(
+      `DELETE FROM slot_guides WHERE tour_id = $1 AND tour_date = $2::date AND start_time = $3::time RETURNING guide_id`,
+      slot,
+    );
+    await pool.query(`DELETE FROM slot_declines WHERE tour_id = $1 AND tour_date = $2::date AND start_time = $3::time`, slot);
+    await cancelOpenOffers({ tourId, tourDate: slot[1], startTime: slot[2] });
+    for (const r of gone.rows) pushUnassignToGuide({ guideId: r.guide_id, tourId, tourDate: slot[1], startTime: slot[2] });
+  } catch (err) {
+    console.error("releaseSlotIfEmpty error:", err);
+  }
 }
 
 async function cancelOpenOffers({ tourId, tourDate, startTime }) {

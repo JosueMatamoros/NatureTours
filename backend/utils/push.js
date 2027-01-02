@@ -314,6 +314,25 @@ export async function pushAssignmentToGuide({ guideId, tourId, tourDate, startTi
   }
 }
 
+// Se canceló (o se movió) la última reserva del horario: el guía queda libre.
+export async function pushUnassignToGuide({ guideId, tourId, tourDate, startTime }) {
+  try {
+    const q = await pool.query(`select name from tours where id = $1`, [tourId]);
+    const tourName = q.rows[0]?.name;
+    if (!tourName) return;
+    await pushToGuide(guideId, (sub) => ({
+      title: `❌ ${firstName(sub.guide_name) || "Hola"}, se canceló un tour`,
+      body: `${tourName}\n${whenLabel(tourDate, startTime)}\nSe cancelaron las reservas de ese horario: ya no tenés que ir.`,
+      image: TOUR_IMAGE[tourId],
+      url: `/asistencia?fecha=${tourDate}`,
+      tag: `assign-${tourId}-${tourDate}-${startTime}`,
+      actions: [{ action: "open", title: "Ver mi día" }],
+    }));
+  } catch (err) {
+    console.error("pushUnassignToGuide error:", err);
+  }
+}
+
 // Tour publicado: le llega a cada guía elegido; el primero que lo toma se lo queda.
 export async function pushOfferToGuides({ guideIds, tourId, tourDate, startTime }) {
   try {

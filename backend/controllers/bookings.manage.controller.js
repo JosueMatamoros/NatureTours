@@ -5,6 +5,7 @@
 import { pool } from "../db.js";
 import { z } from "zod";
 import { computeBalanceDue, computePaid } from "../utils/balance.js";
+import { releaseSlotIfEmpty } from "../utils/slot-assign.js";
 
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
 
@@ -248,10 +249,13 @@ export async function cancelReservation(req, res) {
       `UPDATE bookings
        SET status = 'cancelled', cancelled_at = now(), updated_at = now()
        WHERE id = $1
-       RETURNING id`,
+       RETURNING id, tour_id, to_char(tour_date, 'YYYY-MM-DD') AS tour_date, to_char(start_time, 'HH24:MI') AS start_time`,
       [id],
     );
     if (q.rowCount === 0) return res.status(404).json({ ok: false, message: "Reserva no encontrada" });
+    const r = q.rows[0];
+    // Si era la última del horario, el guía queda libre (y se le avisa).
+    releaseSlotIfEmpty({ tourId: r.tour_id, tourDate: r.tour_date, startTime: r.start_time });
     return res.json({ ok: true, id });
   } catch (err) {
     console.error("cancelReservation error:", err);
@@ -289,12 +293,15 @@ export async function moveReservation(req, res) {
            updated_at = now()
        WHERE id = $1
          AND (tour_date <> $2::date OR start_time <> $3::time)
-       RETURNING id`,
+       RETURNING id, tour_id, to_char(moved_from_date, 'YYYY-MM-DD') AS from_date, to_char(moved_from_time, 'HH24:MI') AS from_time`,
       [id, tourDate, startTime],
     );
     if (q.rowCount === 0) {
       return res.status(400).json({ ok: false, message: "Reserva no encontrada o mismo destino" });
     }
+    const r = q.rows[0];
+    // El horario de donde salió puede haber quedado vacío.
+    releaseSlotIfEmpty({ tourId: r.tour_id, tourDate: r.from_date, startTime: r.from_time });
     return res.json({ ok: true, id });
   } catch (err) {
     console.error("moveReservation error:", err);
