@@ -3,7 +3,7 @@
 // un resultado van a ese día. Guías: solo código exacto, de hoy en adelante, y
 // solo ven la info del resultado (el servidor aplica las mismas reglas).
 import React, { useEffect, useRef, useState } from "react";
-import { FiSearch, FiX } from "react-icons/fi";
+import { FiMessageSquare, FiSearch, FiX } from "react-icons/fi";
 import SourceChip from "../SourceChip";
 import { guideSearch } from "../../../services/guide.api";
 
@@ -18,7 +18,7 @@ function whenLabel(ymd, hhmm) {
 
 // Dueños: fila tocable (va al día). Guías: solo información.
 function Row({ owner, onClick, children }) {
-  const cls = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left";
+  const cls = "flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-left";
   return owner ? (
     <button type="button" onClick={onClick} className={`${cls} transition hover:bg-slate-50 cursor-pointer`}>{children}</button>
   ) : (
@@ -26,7 +26,9 @@ function Row({ owner, onClick, children }) {
   );
 }
 
-export default function BookingSearchBar({ owner = false, onPick }) {
+// onContact: las canceladas no salen en la lista del día, así que se contactan desde aquí
+// (los datos del cliente siguen guardados).
+export default function BookingSearchBar({ owner = false, onPick, onContact }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   // Resultados guardados con el texto que los pidió: si no coincide con lo
@@ -102,7 +104,8 @@ export default function BookingSearchBar({ owner = false, onPick }) {
               ) : (
                 <div className="pt-1.5">
                   {results.map((r) => (
-                    <Row key={r.id} owner={owner} onClick={() => pick(r)}>
+                    <div key={r.id} className="flex items-center gap-1">
+                    <Row owner={owner} onClick={() => pick(r)}>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className={`truncate font-bold ${r.cancelled ? "text-slate-400 line-through" : "text-slate-900"}`}>{r.name || "Sin nombre"}</span>
@@ -115,6 +118,13 @@ export default function BookingSearchBar({ owner = false, onPick }) {
                         </p>
                       </div>
                     </Row>
+                    {r.cancelled && onContact && (
+                      <button type="button" onClick={() => { close(); onContact(r); }}
+                        className="mr-1.5 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-violet-50 px-3 text-xs font-bold text-violet-700 ring-1 ring-violet-200 transition hover:bg-violet-100 cursor-pointer">
+                        <FiMessageSquare className="h-3.5 w-3.5" /> Contactar
+                      </button>
+                    )}
+                    </div>
                   ))}
                 </div>
               )}
