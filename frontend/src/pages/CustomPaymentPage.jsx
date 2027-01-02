@@ -475,7 +475,7 @@ export default function CustomPaymentPage({ kind = "custom" }) {
                     <p className="text-sm text-red-600">{ui.config}</p>
                   ) : (
                     <PayPalScriptProvider
-                      options={{ clientId: PAYPAL_CLIENT_ID, currency: "USD", intent: "capture", ...(lang === "es" && { locale: "es_XC" }) }}
+                      options={{ clientId: PAYPAL_CLIENT_ID, currency: "USD", intent: "capture", ...(lang === "es" && { locale: "es_ES" }) }}
                     >
                       <PayPalButtons
                         style={{ layout: "vertical" }}

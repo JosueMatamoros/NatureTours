@@ -33,8 +33,8 @@ export default function PayPalCheckout({
           clientId: PAYPAL_CLIENT_ID,
           currency: "USD",
           intent: "capture",
-          // Botones de PayPal en español en /es/... (es_XC = Latinoamérica).
-          ...(es && { locale: "es_XC" }),
+          // Botones de PayPal en español en /es/... OJO: es_XC lo rechaza el SDK ("Invalid country for locale") y no salen los botones; es_ES sí carga (revisado 1 ene 2027).
+          ...(es && { locale: "es_ES" }),
         }}
       >
         <PayPalButtons
