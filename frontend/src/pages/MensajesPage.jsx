@@ -345,7 +345,7 @@ function MediaList({ media, out }) {
 // reserva sin conversación): chat vacío; el primer mensaje la crea.
 // Acción rápida «Pago»: el link del saldo de la reserva (con la comisión de PayPal, en el idioma
 // de la reserva) o un link con monto y concepto a mano. Deja el texto en la caja; no lo envía.
-function PayQuickSheet({ booking, onClose, onText, onPhotos }) {
+function PayQuickSheet({ booking, onClose, onText, onPhotos, es = false }) {
   const [mode, setMode] = useState(null); // null | "custom"
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -363,15 +363,17 @@ function PayQuickSheet({ booking, onClose, onText, onPhotos }) {
 
   async function balance() {
     setBusy(true); setErr("");
-    try { const r = await payLink(booking.id, true); onText(r.text); }
+    try { const r = await payLink(booking.id, true, false, es ? "es" : undefined); onText(r.text); }
     catch (e) { setErr(e.message || "No se pudo crear el link"); }
     finally { setBusy(false); }
   }
   function custom() {
     if (amt < 1) { setErr("Poné un monto de al menos $1"); return; }
     if (!concept.trim()) { setErr("Poné el concepto"); return; }
-    const url = `${window.location.origin}/service?${new URLSearchParams({ description: concept.trim(), amount: amt.toFixed(2), ...(fee ? { fee: "1" } : {}) })}`;
-    onText(`Here is the payment link (${concept.trim()}, $${total.toFixed(2)}${fee ? " incl. PayPal fee" : ""}): ${url}`);
+    const url = `${window.location.origin}${es ? "/es/servicio" : "/service"}?${new URLSearchParams({ description: concept.trim(), amount: amt.toFixed(2), ...(fee ? { fee: "1" } : {}) })}`;
+    onText(es
+      ? `Aquí está el link de pago (${concept.trim()}, $${total.toFixed(2)}${fee ? " con la comisión de PayPal" : ""}): ${url}`
+      : `Here is the payment link (${concept.trim()}, $${total.toFixed(2)}${fee ? " incl. PayPal fee" : ""}): ${url}`);
   }
 
   const option = "flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-left ring-1 ring-slate-200 transition hover:bg-slate-50 active:scale-[0.99] disabled:opacity-60 cursor-pointer";
@@ -497,7 +499,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
       .then((r) => {
         if (!alive || !r.translations) return;
         // Los que no se pudieron traducir se quedan solo con el original.
-        setData((d) => ({ ...d, messages: d.messages.map((m) => (m.translation != null ? m : { ...m, translation: r.translations[m.id] ?? "" })) }));
+        setData((d) => ({ ...d, messages: d.messages.map((m) => (m.translation != null ? m : { ...m, translation: r.translations[m.id] ?? "", lang: r.langs?.[m.id] ?? m.lang ?? null })) }));
       })
       .catch(() => {
         if (alive) setData((d) => ({ ...d, messages: d.messages.map((m) => (m.translation != null ? m : { ...m, translation: "" })) }));
@@ -510,8 +512,13 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
   const [prep, setPrep] = useState(null); // { original, final, action, target } | { original, loading } | { original, error }
   const [plain, setPlain] = useState(false); // enviar tal cual lo escribí
   const draft = text.trim();
+  // Conversación en español (el último mensaje del cliente con idioma detectado): las acciones
+  // rápidas arman su texto en español. La IA igual revisa lo que escribimos.
+  const lastLang = data?.messages?.filter((m) => m.direction === "in" && m.lang).at(-1)?.lang || null;
+  const spanish = lastLang === "es";
+  const useAi = !!data?.ai;
   useEffect(() => {
-    if (!data?.ai || !draft || plain) { setPrep(null); return; }
+    if (!useAi || !draft || plain) { setPrep(null); return; }
     let alive = true;
     setPrep((p) => (p?.original === draft && !p.error ? p : { original: draft, loading: true }));
     const t = setTimeout(() => {
@@ -520,9 +527,9 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         .catch((e) => { if (alive) setPrep({ original: draft, error: e.message }); });
     }, 1200);
     return () => { alive = false; clearTimeout(t); };
-  }, [draft, data?.ai, id, plain]);
+  }, [draft, useAi, id, plain]);
   const ready = prep && prep.original === draft && prep.final;
-  const waiting = !!(data?.ai && draft && !plain && !ready && !prep?.error);
+  const waiting = !!(useAi && draft && !plain && !ready && !prep?.error);
 
   async function send() {
     if ((!draft && !photos.length) || sending || waiting) return;
@@ -646,9 +653,11 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
       const r = await albumForSlot(b.tourId, b.date, b.time);
       // Hasta cuándo se puede bajar, según el álbum (el tour pudo ser hace un par de días).
       const until = r.expiresAt && !Number.isNaN(Date.parse(r.expiresAt))
-        ? new Date(r.expiresAt).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/Costa_Rica" })
+        ? new Date(r.expiresAt).toLocaleDateString(spanish ? "es-CR" : "en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/Costa_Rica" })
         : null;
-      const msg = `Here are the photos from your tour 📸\n${r.url}${until ? `\nYou can download them until ${until}.` : ""}`;
+      const msg = spanish
+        ? `Aquí están las fotos de tu tour 📸\n${r.url}${until ? `\nLas puedes descargar hasta el ${until}.` : ""}`
+        : `Here are the photos from your tour 📸\n${r.url}${until ? `\nYou can download them until ${until}.` : ""}`;
       setText((v) => (v.trim() ? `${v.trimEnd()}\n\n${msg}` : msg));
     } catch (e) {
       setError(e.message || "No se pudo abrir el álbum");
@@ -688,7 +697,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
         </div>
       )}
       {paySheet && b && (
-        <PayQuickSheet booking={b} onClose={() => setPaySheet(false)}
+        <PayQuickSheet booking={b} es={spanish} onClose={() => setPaySheet(false)}
           onPhotos={b.tourId ? () => { setPaySheet(false); void sharePhotos(); } : null}
           onText={(msg) => { setText((v) => (v.trim() ? `${v.trimEnd()}\n\n${msg}` : msg)); setPaySheet(false); }} />
       )}
@@ -777,7 +786,7 @@ function Conversation({ id, bookingId, onBack, onGoBooking, onOpened }) {
             ))}
           </div>
         )}
-        {data?.ai && draft && (
+        {useAi && draft && (
           <div className="mb-2 rounded-2xl bg-violet-50 px-3.5 py-2.5 ring-1 ring-violet-200">
             <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-violet-700">
               <FiGlobe className="h-3.5 w-3.5" />

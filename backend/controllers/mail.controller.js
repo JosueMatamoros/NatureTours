@@ -445,7 +445,7 @@ export async function getThread(req, res) {
       ai: aiReady(),
       messages: await Promise.all(m.rows.map(async (x) => ({
         id: x.id, direction: x.direction, fromEmail: x.from_email, fromName: x.from_name,
-        subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at, translation: x.translation ?? null, auto: x.auto || null, reactions: x.reactions || null,
+        subject: x.subject, body: x.body, attachments: x.attachments, images: x.images || [], sentBy: x.sent_by, sentAt: x.sent_at, translation: x.translation ?? null, lang: x.lang || null, auto: x.auto || null, reactions: x.reactions || null,
         media: await signMedia(x.media),
       }))),
     });
@@ -624,7 +624,8 @@ export async function payLink(req, res) {
     if (!row || !c) return res.status(404).json({ ok: false, message: "Reserva no encontrada" });
     const due = computeBalanceDue(row);
     if (due <= 0) return res.status(400).json({ ok: false, message: "Esta reserva no debe nada" });
-    const es = row.tour_language === "es";
+    // El chat puede pedir el idioma (conversación en español); si no, el de la reserva.
+    const es = req.body?.lang ? req.body.lang === "es" : row.tour_language === "es";
     const [y, mo, d] = c.date.split("-").map(Number);
     const when = es ? `${d} ${MES_ES[mo - 1]} ${clock12(c.time)}` : `${MES_EN[mo - 1]} ${d}, ${clock12(c.time)}`;
     const desc = `${es ? "Saldo" : "Balance"} · ${c.tour_name} · ${when}${c.name ? ` · ${c.name}` : ""}`;
@@ -754,15 +755,17 @@ export async function translateThread(req, res) {
       [req.params.id],
     );
     const translations = {};
+    const langs = {};
     let failed = 0;
     await Promise.all(r.rows.map(async (m) => {
       try {
         const { lang, translation } = await readMessage(m.body);
         await pool.query(`UPDATE mail_messages SET translation = $2, lang = $3 WHERE id = $1`, [m.id, translation, lang]);
         translations[m.id] = translation;
+        langs[m.id] = lang;
       } catch (e) { failed++; console.error("translate msg:", e.message); }
     }));
-    return res.json({ ok: true, translations, failed });
+    return res.json({ ok: true, translations, langs, failed });
   } catch (err) {
     console.error("translateThread error:", err);
     return res.status(500).json({ ok: false, message: "No se pudo traducir" });
