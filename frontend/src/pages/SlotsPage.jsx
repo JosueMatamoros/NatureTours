@@ -11,6 +11,8 @@ import {
   FiLock,
   FiUnlock,
   FiSliders,
+  FiExternalLink,
+  FiX,
 } from "react-icons/fi";
 import CalendarPicker from "../components/checkout/CalendarPicker";
 import SourceChip from "../components/SourceChip";
@@ -63,6 +65,40 @@ function Toast({ toast, onClose }) {
         <div className="flex items-start gap-3">
           <p className="flex-1 text-sm font-medium">{toast.message}</p>
           <button onClick={onClose} className="opacity-60 hover:opacity-100 text-xs cursor-pointer">✕</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Replicar en GetYourGuide / Viator ───────────────────────────────────────
+// Los cambios de aquí no llegan solos a las OTAs: tras bloquear o cambiar cupos queda este aviso
+// con el link directo para hacerlo a mano. GYG abre en ese día; Viator no acepta la fecha en la URL
+// (revisado 1 ene 2027), así que abre la disponibilidad y ahí se elige el día.
+const gygUrl = (day) => `https://supplier.getyourguide.com/manage/availability?filter_date_from=${day}&filter_date_to=${day}`;
+const VIATOR_URL = "https://supplier.viator.com/availability/";
+
+function ReplicateBar({ change, onClose }) {
+  if (!change) return null;
+  const btn = "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold text-white transition active:scale-[0.98] cursor-pointer";
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:bottom-4" role="region" aria-label="Replicar en GetYourGuide y Viator">
+      <div className="mx-auto max-w-xl rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200">
+        <div className="mb-3 flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold uppercase tracking-wide text-amber-600">Replicalo en las OTAs</p>
+            <p className="text-sm font-semibold text-slate-800">{change.label}</p>
+            <p className="mt-0.5 text-xs text-slate-500">{change.hint}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"><FiX className="h-4 w-4" /></button>
+        </div>
+        <div className="flex gap-2">
+          <a href={gygUrl(change.day)} target="_blank" rel="noopener noreferrer" className={`${btn} bg-[#ff5533] hover:bg-[#e84a2a]`}>
+            GetYourGuide <FiExternalLink className="h-4 w-4" />
+          </a>
+          <a href={VIATOR_URL} target="_blank" rel="noopener noreferrer" className={`${btn} bg-[#186b6d] hover:bg-[#13585a]`}>
+            Viator <FiExternalLink className="h-4 w-4" />
+          </a>
         </div>
       </div>
     </div>
@@ -243,6 +279,8 @@ export default function SlotsPage() {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
   const [actionLoading, setActionLoading] = useState({});
+  const [replicate, setReplicate] = useState(null); // { day, label, hint }
+  const viatorHint = (day) => `En Viator elegí el ${fullDate(day)} en el calendario.`;
 
   function showToast(type, message) {
     setToast({ type, message });
@@ -329,6 +367,11 @@ export default function SlotsPage() {
           : prev.filter((b) => b.day !== selectedDay)
       );
       showToast("success", block ? "Día bloqueado" : "Día desbloqueado");
+      setReplicate({
+        day: selectedDay,
+        label: `${block ? "Bloqueaste" : "Desbloqueaste"} todo el ${fullDate(selectedDay)}`,
+        hint: `${viatorHint(selectedDay)} ${block ? "«Mark all as: Sold out» (Not operating cancela las reservas)." : "Volvé a dejar los horarios disponibles."}`,
+      });
     } catch (e) {
       showToast("error", e.message);
     } finally {
@@ -361,6 +404,14 @@ export default function SlotsPage() {
         showToast("success", `Horario ${slot}: ${capacity} cupos`);
       }
       applyOverrideLocal(slot, phantom);
+      setReplicate({
+        day: selectedDay,
+        label: capacity === 0 ? `Bloqueaste las ${slot} del ${fullDate(selectedDay)}`
+          : `Las ${slot} del ${fullDate(selectedDay)} quedaron con ${capacity} cupo${capacity === 1 ? "" : "s"}`,
+        hint: capacity === 0
+          ? `${viatorHint(selectedDay)} En ese horario tocá «Sold out» (Not operating cancela las reservas).`
+          : `${viatorHint(selectedDay)} Ajustá el cupo de ese horario en cada OTA.`,
+      });
     } catch (e) {
       showToast("error", e.message);
     } finally {
@@ -379,8 +430,9 @@ export default function SlotsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Toast toast={toast} onClose={() => setToast(null)} />
+      <ReplicateBar change={replicate} onClose={() => setReplicate(null)} />
 
-      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className={`mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8 ${replicate ? "pb-48" : ""}`}>
         {/* Header */}
         <div className="mb-6 flex items-center gap-3">
           <button
